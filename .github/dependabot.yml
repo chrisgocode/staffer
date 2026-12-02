@@ -8,6 +8,10 @@ version: 2
 updates:
   - package-ecosystem: "bun"
     directory: "/"
+    # Commit as `deps: …` so release-please cuts a release for the bump and
+    # lists it under Dependencies.
+    commit-message:
+      prefix: "deps"
     schedule:
       interval: "weekly"
     cooldown:
@@ -22,6 +26,8 @@ updates:
 
   - package-ecosystem: "github-actions"
     directory: "/"
+    commit-message:
+      prefix: "deps"
     schedule:
       interval: "weekly"
     cooldown:
