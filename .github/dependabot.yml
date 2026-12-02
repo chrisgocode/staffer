@@ -24,6 +24,22 @@ updates:
           - "patch"
     open-pull-requests-limit: 10
 
+  # The holiday scraper. Without its own entry, its security updates came in
+  # as "Bump …", which release-please ignores.
+  - package-ecosystem: "uv"
+    directory: "/parser"
+    commit-message:
+      prefix: "deps"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    groups:
+      parser-minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
+
   - package-ecosystem: "github-actions"
     directory: "/"
     commit-message:
