@@ -5,8 +5,8 @@ description = "Scrapes BU academic calendar and uploads holidays to Convex"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "beautifulsoup4>=4.12.0",
-    "requests>=2.31.0",
-    "python-dotenv>=1.0.0",
+    "beautifulsoup4>=4.15.0",
+    "requests>=2.34.2",
+    "python-dotenv>=1.2.4",
     "dotenv>=0.9.9",
 ]
