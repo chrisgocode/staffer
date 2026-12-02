@@ -14,7 +14,7 @@ interface DayColumnProps {
 	draggingShift: Id<"staffShifts"> | null;
 	tempShift: Shift | null;
 	blockedRanges: BlockedTimeRange[] | null;
-	containerRef?: React.RefObject<HTMLDivElement>;
+	containerRef?: React.RefObject<HTMLDivElement | null>;
 	onDragOver: (e: React.DragEvent) => void;
 	onDragLeave: () => void;
 	onDrop: (e: React.DragEvent) => void;
