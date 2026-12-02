@@ -11,7 +11,7 @@ interface ScheduleGridProps {
 	draggingShift: Id<"staffShifts"> | null;
 	tempShift: Shift | null;
 	blockedRanges: Record<number, BlockedTimeRange[]> | null;
-	containerRef: React.RefObject<HTMLDivElement>;
+	containerRef: React.RefObject<HTMLDivElement | null>;
 	onDeleteShift: (args: { shiftId: Id<"staffShifts"> }) => void;
 	onShiftClick: (shiftId: Id<"staffShifts">) => void;
 	onShiftDragStart: (e: React.DragEvent, shift: Shift) => void;
