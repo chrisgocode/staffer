@@ -62,7 +62,6 @@ export function CreateEventDialog({
 			endTime: formData.endTime,
 			location: formData.location,
 			spotsTotal,
-			spotsAvailable: spotsTotal,
 		}).then(
 			() =>
 				toast.success("Event Created", {

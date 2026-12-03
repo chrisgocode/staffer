@@ -82,12 +82,6 @@ function EditEventForm({
 			return;
 		}
 
-		const spotsDifference = spotsTotal - event.spotsTotal;
-		const newSpotsAvailable = Math.max(
-			0,
-			event.spotsAvailable + spotsDifference,
-		);
-
 		updateEvent({
 			eventId: event._id,
 			title: formData.title,
@@ -97,7 +91,6 @@ function EditEventForm({
 			endTime: formData.endTime,
 			location: formData.location,
 			spotsTotal,
-			spotsAvailable: newSpotsAvailable,
 		}).then(
 			() =>
 				toast.success("Event Updated", {

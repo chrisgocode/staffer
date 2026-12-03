@@ -1,0 +1,4 @@
+[test]
+root = "tests"
+# Convex functions run in UTC; pin the test clock zone so date math matches production.
+preload = ["./tests/support/setup.ts"]

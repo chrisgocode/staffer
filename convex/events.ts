@@ -1,6 +1,28 @@
-import { v } from "convex/values";
-import { mutation, query } from "./_generated/server";
+import { ConvexError, v } from "convex/values";
+import { dateInNewYork } from "../lib/read-only-schedule";
+import type { Id } from "./_generated/dataModel";
+import { type MutationCtx, mutation, query } from "./_generated/server";
 import { getActiveIdentity, requireEventManager } from "./permissions";
+
+function assertValidSpotsTotal(spotsTotal: number) {
+	if (!Number.isInteger(spotsTotal) || spotsTotal < 1) {
+		throw new ConvexError("Total spots must be a whole number greater than 0");
+	}
+}
+
+/** Open spots are whatever capacity the event's scheduled signups leave over. */
+async function openSpots(
+	ctx: MutationCtx,
+	eventId: Id<"events">,
+	spotsTotal: number,
+) {
+	const signups = await ctx.db
+		.query("signups")
+		.withIndex("by_event_id", (q) => q.eq("eventId", eventId))
+		.collect();
+	const scheduled = signups.filter((s) => s.status === "SCHEDULED").length;
+	return Math.max(0, spotsTotal - scheduled);
+}
 
 const eventSchema = v.object({
 	_id: v.id("events"),
@@ -35,13 +57,10 @@ export const listUpcomingEvents = query({
 	returns: v.array(eventSchema),
 	handler: async (ctx) => {
 		if (!(await getActiveIdentity(ctx))) return [];
-		const today = new Date();
-		today.setHours(0, 0, 0, 0);
-		const todayStr = today.toISOString().split("T")[0];
-
+		// Events are dated in New York; the server clock is UTC.
 		const events = await ctx.db
 			.query("events")
-			.withIndex("by_date", (q) => q.gte("date", todayStr))
+			.withIndex("by_date", (q) => q.gte("date", dateInNewYork()))
 			.order("asc")
 			.collect();
 
@@ -58,15 +77,12 @@ export const getEventsByDateRange = query({
 	returns: v.array(eventSchema),
 	handler: async (ctx, args) => {
 		if (!(await getActiveIdentity(ctx))) return [];
-		const startedBeforeRangeEnd = await ctx.db
+		return await ctx.db
 			.query("events")
-			.withIndex("by_start_and_end_time", (q) =>
-				q.lte("startTime", args.endDate),
+			.withIndex("by_date", (q) =>
+				q.gte("date", args.startDate).lte("date", args.endDate),
 			)
 			.collect();
-		return startedBeforeRangeEnd.filter(
-			(event) => event.endTime >= args.startDate,
-		);
 	},
 });
 
@@ -80,7 +96,6 @@ export const createEvent = mutation({
 		startTime: v.string(),
 		endTime: v.string(),
 		spotsTotal: v.number(),
-		spotsAvailable: v.number(),
 	},
 	returns: v.id("events"),
 	handler: async (ctx, args) => {
@@ -89,6 +104,7 @@ export const createEvent = mutation({
 		if (args.startTime >= args.endTime) {
 			throw new Error("Event end time must be after start time");
 		}
+		assertValidSpotsTotal(args.spotsTotal);
 
 		return await ctx.db.insert("events", {
 			title: args.title,
@@ -99,7 +115,7 @@ export const createEvent = mutation({
 			endTime: args.endTime,
 			createdBy: user._id,
 			spotsTotal: args.spotsTotal,
-			spotsAvailable: args.spotsAvailable,
+			spotsAvailable: args.spotsTotal,
 			updatedAt: Date.now(),
 		});
 	},
@@ -116,7 +132,6 @@ export const updateEvent = mutation({
 		startTime: v.optional(v.string()),
 		endTime: v.optional(v.string()),
 		spotsTotal: v.optional(v.number()),
-		spotsAvailable: v.optional(v.number()),
 	},
 	returns: v.null(),
 	handler: async (ctx, args) => {
@@ -149,9 +164,17 @@ export const updateEvent = mutation({
 		if (args.date !== undefined) updateData.date = args.date;
 		if (args.startTime !== undefined) updateData.startTime = args.startTime;
 		if (args.endTime !== undefined) updateData.endTime = args.endTime;
-		if (args.spotsTotal !== undefined) updateData.spotsTotal = args.spotsTotal;
-		if (args.spotsAvailable !== undefined)
-			updateData.spotsAvailable = args.spotsAvailable;
+		if (args.spotsTotal !== undefined) {
+			// Derive open spots on the server: a client-computed value goes stale
+			// as soon as a signup is confirmed or cancelled while the form is open.
+			assertValidSpotsTotal(args.spotsTotal);
+			updateData.spotsTotal = args.spotsTotal;
+			updateData.spotsAvailable = await openSpots(
+				ctx,
+				args.eventId,
+				args.spotsTotal,
+			);
+		}
 
 		// Validate that endTime is strictly after startTime
 		// Check the final state, using updated values if provided or existing values otherwise
@@ -178,6 +201,11 @@ export const deleteEvent = mutation({
 	handler: async (ctx, args) => {
 		await requireEventManager(ctx);
 
+		const signups = await ctx.db
+			.query("signups")
+			.withIndex("by_event_id", (q) => q.eq("eventId", args.eventId))
+			.collect();
+		await Promise.all(signups.map((s) => ctx.db.delete("signups", s._id)));
 		await ctx.db.delete("events", args.eventId);
 		return null;
 	},

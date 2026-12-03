@@ -156,6 +156,10 @@ export const updateUserAvatar = mutation({
 		await ctx.db.patch("users", userId, {
 			imageId: args.storageId,
 		});
+		// The replaced file is no longer referenced anywhere.
+		if (activeUser.imageId && activeUser.imageId !== args.storageId) {
+			await ctx.storage.delete(activeUser.imageId);
+		}
 
 		return null;
 	},
@@ -171,6 +175,9 @@ export const deleteUserAvatar = mutation({
 		await ctx.db.patch("users", userId, {
 			imageId: undefined,
 		});
+		if (activeUser.imageId) {
+			await ctx.storage.delete(activeUser.imageId);
+		}
 
 		return null;
 	},
