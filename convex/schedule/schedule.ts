@@ -31,9 +31,15 @@ function assertValidShift(dayOfWeek: number, startTime: string, endTime: string)
 	}
 }
 
-export const storeClassSchedule = internalMutation({
+/**
+ * Applies a parsed schedule upload. Only the user's latest pending upload is
+ * applied; an upload superseded or deleted while parsing is ignored. A PDF
+ * with no classes is discarded and the previous schedule stays in force.
+ */
+export const finishScheduleUpload = internalMutation({
 	args: {
 		userId: v.id("users"),
+		storageId: v.id("_storage"),
 		classSchedule: v.array(
 			v.object({
 				days: v.string(),
@@ -45,8 +51,28 @@ export const storeClassSchedule = internalMutation({
 	},
 	returns: v.null(),
 	handler: async (ctx, args) => {
-		await ctx.db.patch("users", args.userId, {
+		const user = await ctx.db.get("users", args.userId);
+		if (!user || user.pendingScheduleFileId !== args.storageId) return null;
+
+		const filename = user.pendingScheduleFilename;
+		if (args.classSchedule.length === 0) {
+			await ctx.storage.delete(args.storageId);
+			await ctx.db.patch("users", user._id, {
+				pendingScheduleFileId: undefined,
+				pendingScheduleFilename: undefined,
+				scheduleUploadError: `No classes were found in ${filename ?? "that PDF"}. Your previous schedule was kept.`,
+			});
+			return null;
+		}
+
+		if (user.scheduleFileId) await ctx.storage.delete(user.scheduleFileId);
+		await ctx.db.patch("users", user._id, {
+			scheduleFileId: args.storageId,
+			scheduleFilename: filename,
 			classSchedule: args.classSchedule,
+			pendingScheduleFileId: undefined,
+			pendingScheduleFilename: undefined,
+			scheduleUploadError: undefined,
 		});
 		return null;
 	},

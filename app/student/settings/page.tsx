@@ -28,6 +28,7 @@ import {
 	AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import AvatarUpload from "@/components/ui/avatar-upload";
+import { getConvexErrorMessage } from "@/lib/convex-error";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -228,10 +229,12 @@ export default function Settings() {
 			// Save the storage ID and filename to the user record
 			await uploadSchedule({ storageId, filename: file.name });
 
-			toast.success("Schedule uploaded successfully!");
+			toast.success("Schedule uploaded. Reading your classes…");
 		} catch (error) {
 			console.error(error);
-			toast.error("Failed to upload schedule. Please try again.");
+			toast.error(
+				getConvexErrorMessage(error, "Failed to upload schedule. Please try again."),
+			);
 		} finally {
 			setIsUploadingSchedule(false);
 		}
@@ -509,6 +512,18 @@ export default function Settings() {
 									</Dropzone>
 								)}
 							</div>
+							{user.pendingScheduleFileId && (
+								<p className="text-sm text-muted-foreground">
+									Reading {user.pendingScheduleFilename ?? "your schedule"}…
+								</p>
+							)}
+							{user.scheduleUploadError && (
+								<Alert variant="destructive">
+									<AlertCircleIcon />
+									<AlertTitle>Schedule not updated</AlertTitle>
+									<AlertDescription>{user.scheduleUploadError}</AlertDescription>
+								</Alert>
+							)}
 							<p className="text-xs text-muted-foreground">
 								Upload your class schedule from Student Link (PDF format, max
 								1MB)

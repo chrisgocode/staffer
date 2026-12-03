@@ -1,10 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { api } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
-import { type Backend, newBackend, signIn } from "./support/convex";
+import { type Backend, newBackend, rejectionOf, signIn } from "./support/convex";
+import { textPdf } from "./support/pdf";
 
-function upload(t: Backend) {
-	return t.run((ctx) => ctx.storage.store(new Blob(["avatar"])));
+function upload(t: Backend, blob = new Blob(["avatar"], { type: "image/png" })) {
+	return t.run((ctx) => ctx.storage.store(blob));
 }
 
 function stored(t: Backend, id: Id<"_storage">) {
@@ -38,5 +39,182 @@ describe("profile avatar", () => {
 		await student.as.mutation(api.users.updateUserAvatar, { storageId: file });
 
 		expect(await stored(t, file)).toBe(true);
+	});
+});
+
+describe("file ownership", () => {
+	test("a user cannot take over, view, or delete another user's files", async () => {
+		const t = newBackend();
+		const victim = await signIn(t, { name: "Vic Victim", role: "STUDENT" });
+		const attacker = await signIn(t, { name: "Ann Attacker", role: "STUDENT" });
+		const avatar = await upload(t);
+		await victim.as.mutation(api.users.updateUserAvatar, { storageId: avatar });
+		const schedule = await t.run((ctx) =>
+			ctx.storage.store(new Blob(["%PDF"], { type: "application/pdf" })),
+		);
+		await t.run((ctx) =>
+			ctx.db.patch("users", victim.userId, { scheduleFileId: schedule }),
+		);
+
+		const errors = await Promise.all(
+			[avatar, schedule].flatMap((storageId) => [
+				rejectionOf(attacker.as.mutation(api.users.updateUserAvatar, { storageId })),
+				rejectionOf(attacker.as.mutation(api.users.uploadSchedule, { storageId })),
+			]),
+		);
+		expect(new Set(errors)).toEqual(new Set(["This file belongs to another user"]));
+		await attacker.as.mutation(api.users.deleteUserAvatar, {});
+		await attacker.as.mutation(api.users.deleteSchedule, {});
+
+		expect(await stored(t, avatar)).toBe(true);
+		expect(await stored(t, schedule)).toBe(true);
+		expect(await attacker.as.query(api.users.getScheduleUrl, {})).toBeNull();
+	});
+});
+
+describe("upload checks", () => {
+	test("avatars must be raster images of at most 5 MB", async () => {
+		const t = newBackend();
+		const student = await signIn(t, { name: "Sam Student", role: "STUDENT" });
+		const svg = await upload(t, new Blob(["<svg/>"], { type: "image/svg+xml" }));
+		const html = await upload(t, new Blob(["<b>"], { type: "text/html" }));
+		const huge = await upload(
+			t,
+			new Blob([new Uint8Array(5 * 1024 * 1024 + 1)], { type: "image/png" }),
+		);
+
+		const errors = await Promise.all(
+			[svg, html].map((storageId) =>
+				rejectionOf(student.as.mutation(api.users.updateUserAvatar, { storageId })),
+			),
+		);
+		expect(new Set(errors)).toEqual(
+			new Set(["Avatars must be PNG, JPEG, GIF, or WebP images"]),
+		);
+		expect(
+			await rejectionOf(
+				student.as.mutation(api.users.updateUserAvatar, { storageId: huge }),
+			),
+		).toContain("Avatars must be 5 MB or smaller");
+		expect(
+			(await student.as.query(api.users.getCurrentUser, {}))?.imageUrl,
+		).toBeUndefined();
+	});
+
+	test("schedules must be PDFs of at most 1 MB", async () => {
+		const t = newBackend();
+		const student = await signIn(t, { name: "Sam Student", role: "STUDENT" });
+		const png = await upload(t);
+		const huge = await upload(
+			t,
+			new Blob([new Uint8Array(1024 * 1024 + 1)], { type: "application/pdf" }),
+		);
+
+		expect(
+			await rejectionOf(
+				student.as.mutation(api.users.uploadSchedule, { storageId: png }),
+			),
+		).toContain("Schedules must be PDF files");
+		expect(
+			await rejectionOf(
+				student.as.mutation(api.users.uploadSchedule, { storageId: huge }),
+			),
+		).toContain("Schedules must be 1 MB or smaller");
+		expect(await student.as.query(api.users.getScheduleUrl, {})).toBeNull();
+	});
+});
+
+function classPdf(days: string) {
+	return new Blob(
+		[
+			textPdf([
+				`Days: ${days}`,
+				"Start: 10:10 am",
+				"End: 11:00 am",
+				"Dates: 01/20/2026 - 05/01/2026",
+			]),
+		],
+		{ type: "application/pdf" },
+	);
+}
+
+/** Runs the scheduled schedule-parse action to completion. */
+function settle(t: Backend) {
+	return t.finishAllScheduledFunctions(() => {});
+}
+
+describe("class schedule upload", () => {
+	test("a parsed PDF replaces the previous schedule and its file", async () => {
+		const t = newBackend();
+		const student = await signIn(t, { name: "Sam Student", role: "STUDENT" });
+		const first = await upload(t, classPdf("MoWe"));
+		const second = await upload(t, classPdf("TuTh"));
+
+		await student.as.mutation(api.users.uploadSchedule, {
+			storageId: first,
+			filename: "fall.pdf",
+		});
+		await settle(t);
+		await student.as.mutation(api.users.uploadSchedule, {
+			storageId: second,
+			filename: "spring.pdf",
+		});
+		await settle(t);
+
+		const user = await student.as.query(api.users.getCurrentUser, {});
+		expect(user?.scheduleFilename).toBe("spring.pdf");
+		expect(user?.classSchedule?.map((c) => c.days)).toEqual(["TuTh"]);
+		expect(user?.scheduleUploadError).toBeUndefined();
+		expect(await stored(t, first)).toBe(false);
+	});
+
+	test("a PDF with no classes keeps the previous schedule and reports why", async () => {
+		const t = newBackend();
+		const student = await signIn(t, { name: "Sam Student", role: "STUDENT" });
+		const good = await upload(t, classPdf("MoWe"));
+		const unreadable = await upload(
+			t,
+			new Blob([textPdf(["Unofficial transcript"])], { type: "application/pdf" }),
+		);
+
+		await student.as.mutation(api.users.uploadSchedule, {
+			storageId: good,
+			filename: "fall.pdf",
+		});
+		await settle(t);
+		await student.as.mutation(api.users.uploadSchedule, {
+			storageId: unreadable,
+			filename: "transcript.pdf",
+		});
+		await settle(t);
+
+		const user = await student.as.query(api.users.getCurrentUser, {});
+		expect(user?.scheduleFilename).toBe("fall.pdf");
+		expect(user?.classSchedule?.map((c) => c.days)).toEqual(["MoWe"]);
+		expect(user?.scheduleUploadError).toContain("transcript.pdf");
+		expect(await stored(t, good)).toBe(true);
+		expect(await stored(t, unreadable)).toBe(false);
+	});
+
+	test("only the latest of two quick uploads is applied", async () => {
+		const t = newBackend();
+		const student = await signIn(t, { name: "Sam Student", role: "STUDENT" });
+		const older = await upload(t, classPdf("MoWe"));
+		const newer = await upload(t, classPdf("TuTh"));
+
+		await student.as.mutation(api.users.uploadSchedule, {
+			storageId: older,
+			filename: "older.pdf",
+		});
+		await student.as.mutation(api.users.uploadSchedule, {
+			storageId: newer,
+			filename: "newer.pdf",
+		});
+		await settle(t);
+
+		const user = await student.as.query(api.users.getCurrentUser, {});
+		expect(user?.scheduleFilename).toBe("newer.pdf");
+		expect(user?.classSchedule?.map((c) => c.days)).toEqual(["TuTh"]);
+		expect(await stored(t, older)).toBe(false);
 	});
 });

@@ -86,12 +86,9 @@ function parseScheduleText(text: string): ClassSchedule[] {
 	return schedule;
 }
 
-export async function parsePDF(url: string): Promise<ClassSchedule[]> {
-	const parser = new PDFParse({ url: url });
-
+export async function parsePDF(data: Uint8Array): Promise<ClassSchedule[]> {
+	const parser = new PDFParse({ data });
 	const scheduleText = await parser.getText();
-
-	// Parse the text and return the schedule
 	return parseScheduleText(scheduleText.text);
 }
 
@@ -99,35 +96,26 @@ export const parseSchedulePDF = internalAction({
 	args: {
 		userId: v.id("users"),
 		storageId: v.id("_storage"),
-		oldScheduleFileId: v.optional(v.id("_storage")),
 	},
 	returns: v.null(),
 	handler: async (ctx, args) => {
+		// An unreadable file is reported the same way as a PDF with no classes.
+		let classSchedule: ClassSchedule[] = [];
 		try {
-			// Get the PDF URL from storage
-			const pdfUrl = await ctx.storage.getUrl(args.storageId);
-			if (!pdfUrl) {
-				throw new Error("PDF not found in storage");
-			}
-
-			const schedule = await parsePDF(pdfUrl);
-
-			console.info(`Parsed ${schedule.length} classes from schedule PDF`);
-
-			// Store the data via internal mutation
-			await ctx.runMutation(internal.schedule.schedule.storeClassSchedule, {
-				userId: args.userId,
-				classSchedule: schedule,
-			});
-
-			// Only delete the old file after successful parsing
-			if (args.oldScheduleFileId) {
-				await ctx.storage.delete(args.oldScheduleFileId);
+			const file = await ctx.storage.get(args.storageId);
+			if (file) {
+				classSchedule = await parsePDF(new Uint8Array(await file.arrayBuffer()));
+				console.info(`Parsed ${classSchedule.length} classes from schedule PDF`);
 			}
 		} catch (error) {
 			console.error("Failed to parse schedule PDF:", error);
 		}
 
+		await ctx.runMutation(internal.schedule.schedule.finishScheduleUpload, {
+			userId: args.userId,
+			storageId: args.storageId,
+			classSchedule,
+		});
 		return null;
 	},
 });

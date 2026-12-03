@@ -23,6 +23,11 @@ export default defineSchema({
 		calendarToken: v.optional(v.string()),
 		scheduleFileId: v.optional(v.id("_storage")),
 		scheduleFilename: v.optional(v.string()),
+		// A new schedule PDF waiting to be parsed. It replaces scheduleFileId
+		// only once parsing finds classes in it.
+		pendingScheduleFileId: v.optional(v.id("_storage")),
+		pendingScheduleFilename: v.optional(v.string()),
+		scheduleUploadError: v.optional(v.string()),
 		classSchedule: v.optional(
 			v.array(
 				v.object({
@@ -102,7 +107,10 @@ export default defineSchema({
 	})
 		.index("email", ["email"])
 		.index("by_role", ["role"])
-		.index("by_calendar_token", ["calendarToken"]),
+		.index("by_calendar_token", ["calendarToken"])
+		.index("by_image_id", ["imageId"])
+		.index("by_schedule_file_id", ["scheduleFileId"])
+		.index("by_pending_schedule_file_id", ["pendingScheduleFileId"]),
 
 	accessGrants: defineTable({
 		email: v.string(),
