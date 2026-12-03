@@ -9,6 +9,28 @@ import {
 } from "../permissions";
 import { doesShiftConflict, getAllBlockedRanges } from "./conflictUtils";
 
+const SHIFT_TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/**
+ * Shifts are weekday, zero-padded "HH:MM" ranges. Padding matters: class
+ * conflict checks compare times as strings, so "9:00" would sort after "12:30".
+ */
+function assertValidShift(dayOfWeek: number, startTime: string, endTime: string) {
+	if (!Number.isInteger(dayOfWeek) || dayOfWeek < 0 || dayOfWeek > 4) {
+		throw new Error(
+			`Invalid dayOfWeek: ${dayOfWeek}. Must be an integer between 0 (Monday) and 4 (Friday).`,
+		);
+	}
+	for (const time of [startTime, endTime]) {
+		if (!SHIFT_TIME.test(time)) {
+			throw new Error(`Invalid shift time: ${time}. Expected HH:MM.`);
+		}
+	}
+	if (startTime >= endTime) {
+		throw new Error("Shift must end after it starts");
+	}
+}
+
 export const storeClassSchedule = internalMutation({
 	args: {
 		userId: v.id("users"),
@@ -376,6 +398,7 @@ export const addShift = mutation({
 	returns: v.id("staffShifts"),
 	handler: async (ctx, args) => {
 		await requireAdmin(ctx);
+		assertValidShift(args.dayOfWeek, args.startTime, args.endTime);
 
 		// Get the schedule to determine semester
 		const schedule = await ctx.db.get("staffSchedules", args.scheduleId);
@@ -441,6 +464,7 @@ export const updateShift = mutation({
 		const updatedDayOfWeek = args.dayOfWeek ?? existingShift.dayOfWeek;
 		const updatedStartTime = args.startTime ?? existingShift.startTime;
 		const updatedEndTime = args.endTime ?? existingShift.endTime;
+		assertValidShift(updatedDayOfWeek, updatedStartTime, updatedEndTime);
 
 		// Get the schedule to determine semester
 		const schedule = await ctx.db.get("staffSchedules", existingShift.scheduleId);
@@ -514,18 +538,8 @@ export const publishSchedule = mutation({
 
 		// Validate each shift against student's class schedule
 		for (const shift of args.shifts) {
-			// Validate dayOfWeek is an integer between 0 and 4 (inclusive)
-			if (!Number.isInteger(shift.dayOfWeek)) {
-				throw new Error(
-					`Invalid dayOfWeek: ${shift.dayOfWeek}. Must be an integer between 0 (Monday) and 4 (Friday).`,
-				);
-			}
+			assertValidShift(shift.dayOfWeek, shift.startTime, shift.endTime);
 			const dayOfWeek = shift.dayOfWeek;
-			if (dayOfWeek < 0 || dayOfWeek > 4) {
-				throw new Error(
-					`Invalid dayOfWeek: ${dayOfWeek}. Must be between 0 (Monday) and 4 (Friday).`,
-				);
-			}
 
 			const user = await ctx.db.get("users", shift.userId);
 			if (!user) {

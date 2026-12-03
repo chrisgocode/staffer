@@ -1,4 +1,4 @@
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
 import {
@@ -123,6 +123,13 @@ export const editSignupEvent = mutation({
 			timeslots: [{ startTime: args.timeSlotStart, endTime: args.timeSlotEnd }],
 			status: "PENDING",
 		});
+
+		// A confirmed signup going back to PENDING releases the spot it held.
+		if (signup.status === "SCHEDULED") {
+			await ctx.db.patch("events", event._id, {
+				spotsAvailable: Math.min(event.spotsTotal, event.spotsAvailable + 1),
+			});
+		}
 
 		return null;
 	},
@@ -602,6 +609,15 @@ export const confirmSignup = mutation({
 		}
 
 		const previousStatus = signup.status;
+		const event = await ctx.db.get("events", signup.eventId);
+		if (
+			event &&
+			previousStatus !== "SCHEDULED" &&
+			args.confirmed &&
+			event.spotsAvailable <= 0
+		) {
+			throw new ConvexError("This event is full");
+		}
 
 		// Update the signup status based on confirmation
 		await ctx.db.patch("signups", args.signupId, {
@@ -609,11 +625,10 @@ export const confirmSignup = mutation({
 		});
 
 		// Adjust spotsAvailable if status changes across scheduled boundary
-		const event = await ctx.db.get("events", signup.eventId);
 		if (event) {
 			if (previousStatus !== "SCHEDULED" && args.confirmed) {
 				// PENDING -> SCHEDULED: consume a spot
-				const newSpotsAvailable = Math.max(0, event.spotsAvailable - 1);
+				const newSpotsAvailable = event.spotsAvailable - 1;
 				await ctx.db.patch("events", signup.eventId, {
 					spotsAvailable: newSpotsAvailable,
 				});

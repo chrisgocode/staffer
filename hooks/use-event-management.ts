@@ -4,6 +4,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
+import { getConvexErrorMessage } from "@/lib/convex-error";
 import type { EventSignup } from "@/lib/types";
 
 export function useEventManagement(eventId: Id<"events"> | undefined) {
@@ -23,7 +24,8 @@ export function useEventManagement(eventId: Id<"events"> | undefined) {
 				toast.success("Signup Approved", {
 					description: "The student has been scheduled for this event",
 				}),
-			() => toast.error("Failed to approve signup"),
+			(error: unknown) =>
+				toast.error(getConvexErrorMessage(error, "Failed to approve signup")),
 		);
 	};
 

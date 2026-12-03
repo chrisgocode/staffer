@@ -1,0 +1,227 @@
+import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
+import { api } from "../convex/_generated/api";
+import { createEvent, newBackend, signIn, rejectionOf } from "./support/convex";
+
+afterEach(() => {
+	setSystemTime();
+});
+
+async function setup() {
+	const t = newBackend();
+	const admin = await signIn(t, { name: "Ada Admin", role: "ADMIN" });
+	const student = await signIn(t, { name: "Sam Student", role: "STUDENT" });
+	const { token } = await student.as.mutation(
+		api.calendar.generateCalendarToken,
+		{},
+	);
+	const fetchFeed = async (feedToken = token) => {
+		const response = await t.fetch(`/calendar/${feedToken}.ics`);
+		return { response, ics: await response.text() };
+	};
+	return { t, admin, student, token, fetchFeed };
+}
+
+/** Splits an ICS body into its VEVENTs, each as a list of property lines. */
+function vevents(ics: string) {
+	return [...ics.matchAll(/BEGIN:VEVENT\r\n([\s\S]*?)\r\nEND:VEVENT/g)].map(
+		(match) => match[1].split("\r\n"),
+	);
+}
+
+describe("calendar ICS feed", () => {
+	test("serves an empty, uncached calendar for a student with nothing scheduled", async () => {
+		const { fetchFeed } = await setup();
+		const { response, ics } = await fetchFeed();
+
+		expect(response.status).toBe(200);
+		expect(response.headers.get("Content-Type")).toBe("text/calendar; charset=utf-8");
+		expect(response.headers.get("Cache-Control")).toContain("no-store");
+		expect(ics.startsWith("BEGIN:VCALENDAR\r\n")).toBe(true);
+		expect(ics.endsWith("\r\nEND:VCALENDAR")).toBe(true);
+		expect(vevents(ics)).toEqual([]);
+	});
+
+	test("rejects malformed feed URLs", async () => {
+		const { t } = await setup();
+		const response = await t.fetch("/calendar/not-a-feed");
+		expect(response.status).toBe(404);
+	});
+
+	test("unknown, regenerated, and revoked tokens serve no events", async () => {
+		const { t, admin, student, token, fetchFeed } = await setup();
+		const eventId = await createEvent(t, admin.userId);
+		const signupId = await student.as.mutation(api.signups.signupForEvent, {
+			eventId,
+			timeSlotStart: "10:00",
+			timeSlotEnd: "11:00",
+		});
+		await admin.as.mutation(api.signups.confirmSignup, { signupId, confirmed: true });
+		expect(vevents((await fetchFeed()).ics)).toHaveLength(1);
+
+		expect(vevents((await fetchFeed("unknown")).ics)).toEqual([]);
+
+		const { token: fresh } = await student.as.mutation(
+			api.calendar.generateCalendarToken,
+			{},
+		);
+		expect(vevents((await fetchFeed(token)).ics)).toEqual([]);
+		expect(vevents((await fetchFeed(fresh)).ics)).toHaveLength(1);
+
+		await t.run((ctx) =>
+			ctx.db
+				.query("accessGrants")
+				.withIndex("by_user", (q) => q.eq("userId", student.userId))
+				.unique()
+				.then((grant) => ctx.db.patch("accessGrants", grant!._id, { status: "REVOKED" })),
+		);
+		expect(vevents((await fetchFeed(fresh)).ics)).toEqual([]);
+	});
+
+	test("includes only confirmed event signups, with escaped text", async () => {
+		const { t, admin, student, fetchFeed } = await setup();
+		const eventId = await t.run((ctx) =>
+			ctx.db.insert("events", {
+				title: "Tours; Q&A, Day 1",
+				description: "Line one\nLine two",
+				location: "Room 101, Main Hall",
+				date: "2026-03-10",
+				startTime: "10:00",
+				endTime: "14:00",
+				spotsTotal: 2,
+				spotsAvailable: 2,
+				updatedAt: Date.UTC(2026, 2, 1, 12),
+				createdBy: admin.userId,
+			}),
+		);
+		const signupId = await student.as.mutation(api.signups.signupForEvent, {
+			eventId,
+			timeSlotStart: "10:00",
+			timeSlotEnd: "11:30",
+		});
+		expect(vevents((await fetchFeed()).ics)).toEqual([]);
+
+		await admin.as.mutation(api.signups.confirmSignup, { signupId, confirmed: true });
+
+		expect(vevents((await fetchFeed()).ics)).toEqual([
+			[
+				`UID:${signupId}-10:00@nc-events`,
+				"DTSTAMP:20260301T120000",
+				"DTSTART;TZID=America/New_York:20260310T100000",
+				"DTEND;TZID=America/New_York:20260310T113000",
+				"SUMMARY:Tours\\; Q&A\\, Day 1",
+				"LOCATION:Room 101\\, Main Hall",
+				"DESCRIPTION:Line one\\nLine two",
+				"STATUS:CONFIRMED",
+			],
+		]);
+	});
+
+	test.each([
+		{ when: "before the semester", now: "2026-01-05T12:00:00Z", stamp: "20260105T120000" },
+		{ when: "after its holidays have passed", now: "2026-04-01T12:00:00Z", stamp: "20260401T120000" },
+	])("publishes weekly shifts, skipping closures and adding Monday substitutions, $when", async ({ now, stamp }) => {
+		setSystemTime(new Date(now));
+		const { t, admin, student, fetchFeed } = await setup();
+		await t.run(async (ctx) => {
+			await ctx.db.insert("semesters", {
+				semester: "Spring 2026",
+				// Tuesday
+				startDate: "2026-01-20",
+				endDate: "2026-05-06",
+				createdAt: 0,
+			});
+			await Promise.all(
+				(
+					[
+						["2026-02-16", "Presidents' Day", false],
+						["2026-02-17", "Substitute Monday Schedule", true],
+						["2026-03-11", "Spring Recess", false],
+					] as const
+				).map(([date, name, isSubstitution]) =>
+					ctx.db.insert("holidays", {
+						date,
+						name,
+						isMonday: false,
+						isSubstitution,
+						scrapedAt: 0,
+					}),
+				),
+			);
+		});
+		const scheduleId = await admin.as.mutation(
+			api.schedule.schedule.publishSchedule,
+			{
+				semester: "Spring 2026",
+				shifts: [
+					{ userId: student.userId, dayOfWeek: 0, startTime: "09:00", endTime: "11:00" },
+				],
+			},
+		);
+		const shiftId = await t.run(async (ctx) =>
+			(
+				await ctx.db
+					.query("staffShifts")
+					.withIndex("by_schedule_and_user", (q) =>
+						q.eq("scheduleId", scheduleId).eq("userId", student.userId),
+					)
+					.unique()
+			)?._id,
+		);
+
+		const [weekly, substitution, ...rest] = vevents((await fetchFeed()).ics);
+
+		expect(rest).toEqual([]);
+		expect(weekly).toEqual([
+			`UID:${shiftId}@nc-events-shift`,
+			`DTSTAMP:${stamp}`,
+			// First Monday on or after the Tuesday semester start.
+			"DTSTART;TZID=America/New_York:20260126T090000",
+			"DTEND;TZID=America/New_York:20260126T110000",
+			// The Monday closure is skipped; the Tuesday substitution and Wednesday recess are other weekdays.
+			"EXDATE;TZID=America/New_York:20260216T090000",
+			// UNTIL must be UTC when DTSTART has a TZID: the end of May 6 in New York.
+			"RRULE:FREQ=WEEKLY;BYDAY=MO;UNTIL=20260507T035959Z",
+			"SUMMARY:Staff Shift - Spring 2026",
+			"DESCRIPTION:Weekly staff shift for Spring 2026",
+			"STATUS:CONFIRMED",
+		]);
+		expect(substitution).toEqual([
+			`UID:${shiftId}-2026-02-17@nc-events-shift-substitution`,
+			`DTSTAMP:${stamp}`,
+			"DTSTART;TZID=America/New_York:20260217T090000",
+			"DTEND;TZID=America/New_York:20260217T110000",
+			"SUMMARY:Staff Shift - Spring 2026 (Monday Schedule)",
+			"DESCRIPTION:Monday schedule moved due to Substitute Monday Schedule",
+			"STATUS:CONFIRMED",
+		]);
+	});
+
+	test("ends a winter semester's shifts at midnight New York standard time", async () => {
+		const { t, admin, student, fetchFeed } = await setup();
+		await t.run((ctx) =>
+			ctx.db.insert("semesters", {
+				semester: "Fall 2026",
+				startDate: "2026-09-02",
+				endDate: "2026-12-10",
+				createdAt: 0,
+			}),
+		);
+		await admin.as.mutation(api.schedule.schedule.publishSchedule, {
+			semester: "Fall 2026",
+			shifts: [
+				{ userId: student.userId, dayOfWeek: 3, startTime: "09:00", endTime: "11:00" },
+			],
+		});
+
+		const [shift] = vevents((await fetchFeed()).ics);
+		expect(shift).toContain("RRULE:FREQ=WEEKLY;BYDAY=TH;UNTIL=20261211T045959Z");
+	});
+
+	test("only students can issue themselves a feed", async () => {
+		const { admin } = await setup();
+		expect(await rejectionOf(
+			admin.as.mutation(api.calendar.generateCalendarToken, {}),
+		)).toContain("Student access required");
+		expect(await admin.as.query(api.calendar.getMyCalendarUrl, {})).toBeNull();
+	});
+});

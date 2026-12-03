@@ -523,14 +523,27 @@ http.route({
 			{ token },
 		);
 
-		// Fetch holidays (including recess days) and substitution days for the next 6 months
+		// Fetch holidays (including recess days) and substitution days covering
+		// every shift's whole semester, so past closures keep their EXDATEs, plus
+		// the next 6 months for shifts without semester dates.
 		const now = new Date();
 		const sixMonthsLater = new Date(now);
 		sixMonthsLater.setMonth(sixMonthsLater.getMonth() + 6);
+		const coveredDates = [
+			now.toISOString().split("T")[0],
+			sixMonthsLater.toISOString().split("T")[0],
+			...items.flatMap((item) =>
+				item.type === "shift"
+					? [item.semesterStartDate, item.semesterEndDate]
+					: [],
+			),
+		]
+			.filter((date) => date !== undefined)
+			.toSorted();
 
 		const holidays = await ctx.runQuery(internal.calendar.getHolidaysInRange, {
-			startDate: now.toISOString().split("T")[0],
-			endDate: sixMonthsLater.toISOString().split("T")[0],
+			startDate: coveredDates[0],
+			endDate: coveredDates[coveredDates.length - 1],
 		});
 
 		// Generate ICS file content
@@ -698,16 +711,17 @@ function generateICS(
 			const dtstamp = formatICSDateTime(new Date().toISOString());
 
 			// Calculate end date: use semester end date if available, otherwise fall back to 16 weeks
-			let endDate: Date;
+			let lastDay: string;
 			if (item.semesterEndDate) {
-				// Use the actual semester end date
-				endDate = new Date(item.semesterEndDate);
+				lastDay = item.semesterEndDate;
 			} else {
-				// Fall back to 16 weeks from first occurrence
-				endDate = new Date(firstOccurrence);
+				const endDate = new Date(firstOccurrence);
 				endDate.setDate(endDate.getDate() + 16 * 7);
+				lastDay = `${endDate.getFullYear()}-${String(endDate.getMonth() + 1).padStart(2, "0")}-${String(endDate.getDate()).padStart(2, "0")}`;
 			}
-			const endDateStr = formatICSDate(endDate);
+			// RFC 5545: with a TZID DTSTART, UNTIL must be a UTC date-time. A bare
+			// date reads as midnight in some clients and drops the last day's shift.
+			const endDateStr = endOfNewYorkDayUtc(lastDay);
 
 			// filter holidays to only those within this shift's semester window
 			const semesterStart = item.semesterStartDate
@@ -841,12 +855,21 @@ function formatICSDateTime(dateTimeString: string): string {
 	return `${year}${month}${day}T${hours}${minutes}${seconds}`;
 }
 
-// Format date as YYYYMMDD
-function formatICSDate(date: Date): string {
-	const year = date.getFullYear();
-	const month = String(date.getMonth() + 1).padStart(2, "0");
-	const day = String(date.getDate()).padStart(2, "0");
-	return `${year}${month}${day}`;
+// The last second of a New York calendar day (YYYY-MM-DD), as an ICS UTC
+// date-time (YYYYMMDDTHHMMSSZ).
+function endOfNewYorkDayUtc(dateStr: string): string {
+	const [year, month, day] = dateStr.split("-").map(Number);
+	const wallClock = Date.UTC(year, month - 1, day, 23, 59, 59);
+	const offsetName = new Intl.DateTimeFormat("en-US", {
+		timeZone: "America/New_York",
+		timeZoneName: "shortOffset",
+	})
+		.formatToParts(new Date(wallClock))
+		.find((part) => part.type === "timeZoneName")?.value;
+	const offset = /^GMT([+-]\d+)$/.exec(offsetName ?? "");
+	if (!offset) throw new Error(`Unexpected New York offset: ${offsetName}`);
+	const utc = new Date(wallClock - Number(offset[1]) * 60 * 60 * 1000);
+	return `${utc.toISOString().slice(0, 19).replaceAll(/[-:]/g, "")}Z`;
 }
 
 // Parse ISO date-only string (YYYY-MM-DD) into a local Date
