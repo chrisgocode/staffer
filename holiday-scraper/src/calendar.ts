@@ -121,13 +121,11 @@ function readTables(html: string): Cell[][][] {
 					...row.matchAll(
 						/<(td|th)\b([^>]*)>([\s\S]*?)(?=<\/t[dh]>|<t[dh]\b|<\/tr>|<\/table>|$)/gi,
 					),
-				].map(
-					(m) => ({
-						tag: m[1]!.toLowerCase() as "td" | "th",
-						attrs: m[2]!,
-						text: textOf(m[3]!),
-					}),
-				),
+				].map((m) => ({
+					tag: m[1]!.toLowerCase() as "td" | "th",
+					attrs: m[2]!,
+					text: textOf(m[3]!),
+				})),
 			)
 			.filter((cells) => cells.length > 0),
 	);
@@ -200,7 +198,7 @@ const DATE_CELL = new RegExp(
 	`^(?:(${MONTH_WORD})\\s+)?(\\d{1,2})(?:${DASH}(?:(${MONTH_WORD})\\s+)?(\\d{1,2}))?\\**$`,
 	"i",
 );
-const SEMESTER_HEADER = /^(fall|spring|summer)\b\D*?(\d{4})\b\D*$/i;
+const SEMESTER_HEADER = /^(fall|spring|summer)\b\D*?(\d{4})\b/i;
 
 /** 0-based month index of a month word like "SEP", "Sept." or "September". */
 function monthIndex(word: string): number {
@@ -236,17 +234,23 @@ function readSections(html: string): Section[] {
 			const label = `${section.season} ${section.year}`;
 			const texts = cells.map((c) => c.text);
 			const shape = texts.map((t) =>
-				MONTH_TOKEN.test(t) ? "month" : DATE_CELL.test(t) ? "date" : "text",
+				t === ""
+					? "empty"
+					: MONTH_TOKEN.test(t)
+						? "month"
+						: DATE_CELL.test(t)
+							? "date"
+							: "text",
 			);
 			const shapeKey = shape.join(",");
-			const describe = `${label}: row "${texts.join(" | ")}"`;
+			const rowLabel = `${label}: row "${texts.join(" | ")}"`;
 
 			if (
 				shapeKey !== "month,date,text" &&
 				shapeKey !== "date,text" &&
 				shapeKey !== "month"
 			) {
-				section.drift.push(`${describe} isn't a month / day / description row`);
+				section.drift.push(`${rowLabel} isn't a month / day / description row`);
 			}
 
 			const monthCell = texts[shape.indexOf("month")];
@@ -259,32 +263,39 @@ function readSections(html: string): Section[] {
 			const m = DATE_CELL.exec(texts[dateAt]!)!;
 			const [, startMonthWord, startDay, endMonthWord, endDay] = m;
 			if (startMonthWord) {
-				section.drift.push(`${describe} has its month inside the date cell`);
+				section.drift.push(`${rowLabel} has its month inside the date cell`);
 				month = monthIndex(startMonthWord);
 			}
 			if (month === null) {
-				section.drift.push(`${describe} has no month token before it`);
+				section.drift.push(`${rowLabel} has no month token before it`);
 				continue;
 			}
 			if (month < lastMonth) year += 1; // e.g. DEC → JAN in a Fall section
 			lastMonth = month;
 
+			// A range ends in its own month word, or in the next month when the
+			// end day is smaller ("29-2"), possibly in the next year.
+			let endMonth = month;
+			if (endMonthWord) endMonth = monthIndex(endMonthWord);
+			else if (endDay !== undefined && Number(endDay) < Number(startDay)) {
+				endMonth = (month + 1) % 12;
+			}
+			const endYear = endMonth < month ? year + 1 : year;
 			const start = isoDate(year, month, Number(startDay));
-			let end = start;
-			if (endDay !== undefined) {
-				let endMonth = endMonthWord ? monthIndex(endMonthWord) : month;
-				const endYear = endMonth < month ? year + 1 : year;
-				end = isoDate(endYear, endMonth, Number(endDay));
-				if (endMonthWord) {
-					month = endMonth;
-					lastMonth = endMonth;
-				}
+			const end = isoDate(endYear, endMonth, Number(endDay ?? startDay));
+			if (endMonthWord) {
+				// An explicit end month is a month token: later rows carry it.
+				month = lastMonth = endMonth;
+				year = endYear;
 			}
 			if (!start || !end || end < start) {
-				section.drift.push(`${describe} has a date that doesn't exist`);
+				section.drift.push(`${rowLabel} has a date that doesn't exist`);
 				continue;
 			}
-			section.events.push({ dates: datesBetween(start, end), text: texts[textAt]! });
+			section.events.push({
+				dates: datesBetween(start, end),
+				text: texts[textAt]!,
+			});
 		}
 	}
 	return sections;
@@ -306,33 +317,33 @@ function semesterHeader(
 
 function classify(event: CalendarEvent, semester: string): Holiday[] {
 	const text = event.text;
-	if (/substitut/i.test(text) && /monday/i.test(text)) {
-		return event.dates.map((date) => ({
-			date,
-			name: SUBSTITUTION_NAME,
-			semester,
-			isMonday: false,
-			isSubstitution: true,
-		}));
-	}
-	if (/\brecess\b/i.test(text)) {
-		return event.dates.map((date) => ({
-			date,
-			name: text,
-			semester,
-			isMonday: false,
-			isSubstitution: false,
-		}));
-	}
-	if (/\bholiday\b|classes suspended/i.test(text)) {
-		const name = text.split(",")[0]!.trim();
-		return event.dates.map((date) => ({
+	const holidays = (
+		name: string,
+		flags: { isSubstitution: boolean; mayBeMonday: boolean },
+	): Holiday[] =>
+		event.dates.map((date) => ({
 			date,
 			name,
 			semester,
-			isMonday: weekday(date) === 1,
-			isSubstitution: false,
+			isMonday: flags.mayBeMonday && weekday(date) === 1,
+			isSubstitution: flags.isSubstitution,
 		}));
+
+	if (/substitut/i.test(text) && /monday/i.test(text)) {
+		return holidays(SUBSTITUTION_NAME, {
+			isSubstitution: true,
+			mayBeMonday: false,
+		});
+	}
+	// Recess days are never flagged as Mondays, as the Python parser did.
+	if (/\brecess\b/i.test(text)) {
+		return holidays(text, { isSubstitution: false, mayBeMonday: false });
+	}
+	if (/\bholiday\b|classes suspended/i.test(text)) {
+		return holidays(text.split(",")[0]!.trim(), {
+			isSubstitution: false,
+			mayBeMonday: true,
+		});
 	}
 	return [];
 }
@@ -365,7 +376,9 @@ function semesterBoundsProblems(semesters: SemesterDates[]): string[] {
 		if (!s.startDate) return [`${s.semester} has no first day of classes`];
 		if (!s.endDate) return [`${s.semester} has no last day of classes`];
 		if (s.endDate <= s.startDate) {
-			return [`${s.semester} ends (${s.endDate}) before it starts (${s.startDate})`];
+			return [
+				`${s.semester} ends (${s.endDate}) before it starts (${s.startDate})`,
+			];
 		}
 		return [];
 	});
@@ -413,7 +426,8 @@ function holidaysPerYearProblems(
 	holidays: Holiday[],
 ): string[] {
 	const names = new Map<number, Set<string>>();
-	for (const s of semesters) names.set(academicYearOfSemester(s.semester), new Set());
+	for (const s of semesters)
+		names.set(academicYearOfSemester(s.semester), new Set());
 	for (const h of holidays) {
 		if (h.isSubstitution) continue;
 		names.get(academicYearOfSemester(h.semester))?.add(h.name);

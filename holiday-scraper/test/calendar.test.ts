@@ -4,37 +4,104 @@ import page from "./fixtures/bu-registrar-2026-12-03.json";
 import drifted from "./fixtures/drifted-two-column.json";
 
 const TODAY = "2026-12-03";
+const current = readCalendar(page, TODAY);
 
 describe("today's split month/day layout", () => {
-	const report = readCalendar(page, TODAY);
+	const report = current;
 
 	test("finds every current semester's first and last day of classes", () => {
 		expect(report.semesters).toEqual([
-			{ semester: "Summer 2027", startDate: "2027-05-18", endDate: "2027-08-06" },
+			{
+				semester: "Summer 2027",
+				startDate: "2027-05-18",
+				endDate: "2027-08-06",
+			},
 			{ semester: "Fall 2027", startDate: "2027-09-02", endDate: "2027-12-09" },
-			{ semester: "Spring 2028", startDate: "2028-01-20", endDate: "2028-05-03" },
-			{ semester: "Summer 2026", startDate: "2026-05-19", endDate: "2026-08-07" },
+			{
+				semester: "Spring 2028",
+				startDate: "2028-01-20",
+				endDate: "2028-05-03",
+			},
+			{
+				semester: "Summer 2026",
+				startDate: "2026-05-19",
+				endDate: "2026-08-07",
+			},
 			{ semester: "Fall 2026", startDate: "2026-09-02", endDate: "2026-12-10" },
-			{ semester: "Spring 2027", startDate: "2027-01-19", endDate: "2027-04-29" },
+			{
+				semester: "Spring 2027",
+				startDate: "2027-01-19",
+				endDate: "2027-04-29",
+			},
 		]);
 	});
 
 	test("reads holidays, recess ranges and Monday substitutions", () => {
 		expect(report.holidays.filter((h) => h.semester === "Fall 2026")).toEqual([
-			{ date: "2026-09-07", name: "Labor Day Holiday", semester: "Fall 2026", isMonday: true, isSubstitution: false },
-			{ date: "2026-10-12", name: "Indigenous People’s Day Holiday", semester: "Fall 2026", isMonday: true, isSubstitution: false },
-			{ date: "2026-10-13", name: "Monday Schedule (Substituted)", semester: "Fall 2026", isMonday: false, isSubstitution: true },
-			{ date: "2026-11-25", name: "Thanksgiving Recess", semester: "Fall 2026", isMonday: false, isSubstitution: false },
-			{ date: "2026-11-26", name: "Thanksgiving Recess", semester: "Fall 2026", isMonday: false, isSubstitution: false },
-			{ date: "2026-11-27", name: "Thanksgiving Recess", semester: "Fall 2026", isMonday: false, isSubstitution: false },
-			{ date: "2026-11-28", name: "Thanksgiving Recess", semester: "Fall 2026", isMonday: false, isSubstitution: false },
-			{ date: "2026-11-29", name: "Thanksgiving Recess", semester: "Fall 2026", isMonday: false, isSubstitution: false },
+			{
+				date: "2026-09-07",
+				name: "Labor Day Holiday",
+				semester: "Fall 2026",
+				isMonday: true,
+				isSubstitution: false,
+			},
+			{
+				date: "2026-10-12",
+				name: "Indigenous People’s Day Holiday",
+				semester: "Fall 2026",
+				isMonday: true,
+				isSubstitution: false,
+			},
+			{
+				date: "2026-10-13",
+				name: "Monday Schedule (Substituted)",
+				semester: "Fall 2026",
+				isMonday: false,
+				isSubstitution: true,
+			},
+			{
+				date: "2026-11-25",
+				name: "Thanksgiving Recess",
+				semester: "Fall 2026",
+				isMonday: false,
+				isSubstitution: false,
+			},
+			{
+				date: "2026-11-26",
+				name: "Thanksgiving Recess",
+				semester: "Fall 2026",
+				isMonday: false,
+				isSubstitution: false,
+			},
+			{
+				date: "2026-11-27",
+				name: "Thanksgiving Recess",
+				semester: "Fall 2026",
+				isMonday: false,
+				isSubstitution: false,
+			},
+			{
+				date: "2026-11-28",
+				name: "Thanksgiving Recess",
+				semester: "Fall 2026",
+				isMonday: false,
+				isSubstitution: false,
+			},
+			{
+				date: "2026-11-29",
+				name: "Thanksgiving Recess",
+				semester: "Fall 2026",
+				isMonday: false,
+				isSubstitution: false,
+			},
 		]);
 	});
 
 	test("carries the year over into January holidays of a Spring semester", () => {
 		expect(
-			report.holidays.filter((h) => h.semester === "Spring 2028").map((h) => [h.date, h.name]),
+			report.holidays
+				.filter((h) => h.semester === "Spring 2028")
+				.map((h) => [h.date, h.name]),
 		).toEqual([
 			["2028-01-17", "MLK Jr. Day Holiday"],
 			["2028-02-21", "Presidents’ Day Holiday"],
@@ -68,7 +135,6 @@ describe("a drifted but valid page", () => {
 	// Today's data in BU's older two-column layout: "September 2 | Classes Begin",
 	// with no month tokens and single-column semester headers.
 	const report = readCalendar(drifted, TODAY);
-	const current = readCalendar(page, TODAY);
 
 	test("still reads the same semesters and holidays, and passes every check", () => {
 		expect(report.semesters).toEqual(current.semesters);
@@ -101,11 +167,82 @@ describe("a page with an extra column", () => {
 	);
 
 	test("still reads the page, but flags rows that aren't month / day / description", () => {
-		expect(report.semesters).toEqual(readCalendar(page, TODAY).semesters);
+		expect(report.semesters).toEqual(current.semesters);
 		expect(report.checks.every((c) => c.ok)).toBe(true);
 		expect(report.drift).toContain(
 			'Fall 2026: row "Wk | 7 | Labor Day Holiday, Classes Suspended" isn\'t a month / day / description row',
 		);
+	});
+});
+
+describe("rows read by meaning", () => {
+	const fall = (header: string, rows: string) =>
+		readCalendar(
+			{
+				content: {
+					rendered: `<table><tr><th colspan="3">${header}</th></tr>${rows}</table>`,
+				},
+			},
+			TODAY,
+		);
+	const row = (...cells: string[]) =>
+		`<tr>${cells.map((c) => `<td>${c}</td>`).join("")}</tr>`;
+
+	test("a range into January moves later rows into the next year", () => {
+		const report = fall(
+			"Fall 2027",
+			row("SEP", "2", "Classes Begin") +
+				row("DEC", "9", "Last Day of Classes") +
+				row("23 - Jan 2", "Winter Recess") +
+				row("14", "Winter Holiday, Classes Suspended"),
+		);
+		expect(report.holidays.map((h) => h.date)).toEqual([
+			"2027-12-23",
+			"2027-12-24",
+			"2027-12-25",
+			"2027-12-26",
+			"2027-12-27",
+			"2027-12-28",
+			"2027-12-29",
+			"2027-12-30",
+			"2027-12-31",
+			"2028-01-01",
+			"2028-01-02",
+			"2028-01-14",
+		]);
+	});
+
+	test("a day range that wraps into the next month", () => {
+		const report = fall("Fall 2027", row("NOV", "29-2", "Thanksgiving Recess"));
+		expect(report.holidays.map((h) => h.date)).toEqual([
+			"2027-11-29",
+			"2027-11-30",
+			"2027-12-01",
+			"2027-12-02",
+		]);
+	});
+
+	test("a semester header with more text after the year", () => {
+		const report = fall(
+			"Summer 2027 (12-week session)",
+			row("MAY", "18", "Classes Begin") +
+				row("AUG", "6", "Last Day of Classes"),
+		);
+		expect(report.semesters).toEqual([
+			{
+				semester: "Summer 2027",
+				startDate: "2027-05-18",
+				endDate: "2027-08-06",
+			},
+		]);
+	});
+
+	test("an empty trailing cell isn't taken as the description", () => {
+		const report = fall("Fall 2027", row("SEP", "2", "Classes Begin", ""));
+		expect(report.semesters[0]?.startDate).toBe("2027-09-02");
+		expect(report.drift).toEqual([
+			`Fall 2027: row "SEP | 2 | Classes Begin | " isn't a month / day / description row`,
+		]);
 	});
 });
 
@@ -139,7 +276,8 @@ describe("a page that fails a check", () => {
 					"Indigenous People’s Day Holiday on 2027-10-11 is in Fall 2027, which has no dates",
 					"Monday Schedule (Substituted) on 2027-10-12 is in Fall 2027, which has no dates",
 					...[24, 25, 26, 27, 28].map(
-						(d) => `Thanksgiving Recess on 2027-11-${d} is in Fall 2027, which has no dates`,
+						(d) =>
+							`Thanksgiving Recess on 2027-11-${d} is in Fall 2027, which has no dates`,
 					),
 				],
 			},
@@ -161,22 +299,35 @@ describe("a page that fails a check", () => {
 			TODAY,
 		);
 		expect(failing(report).map((c) => [c.name, c.problems[0]])).toEqual([
-			["semester-bounds", "Summer 2027 ends (2027-05-18) before it starts (2027-08-06)"],
-			["holidays-inside-semesters", "Memorial Day Holiday on 2027-05-31 is outside Summer 2027 (2027-08-06 to 2027-05-18)"],
+			[
+				"semester-bounds",
+				"Summer 2027 ends (2027-05-18) before it starts (2027-08-06)",
+			],
+			[
+				"holidays-inside-semesters",
+				"Memorial Day Holiday on 2027-05-31 is outside Summer 2027 (2027-08-06 to 2027-05-18)",
+			],
 		]);
 	});
 
 	test("next-fall-and-spring: the next Fall isn't published yet", () => {
 		const report = readCalendar(page, "2027-09-15");
 		expect(failing(report)).toEqual([
-			{ name: "next-fall-and-spring", ok: false, problems: ["Fall 2028 is missing"] },
+			{
+				name: "next-fall-and-spring",
+				ok: false,
+				problems: ["Fall 2028 is missing"],
+			},
 		]);
 	});
 
 	test("holidays-inside-semesters: a holiday after its semester ends", () => {
 		const report = readCalendar(
 			withContent(
-				content.replace("Fall Degree Award Date", "Winter Holiday, Classes Suspended"),
+				content.replace(
+					"Fall Degree Award Date",
+					"Winter Holiday, Classes Suspended",
+				),
 			),
 			TODAY,
 		);
@@ -193,7 +344,9 @@ describe("a page that fails a check", () => {
 
 	test("holidays-per-year: an academic year with only its recesses", () => {
 		const report = readCalendar(
-			withContent(content.replaceAll("Holiday, Classes Suspended", "Observance")),
+			withContent(
+				content.replaceAll("Holiday, Classes Suspended", "Observance"),
+			),
 			TODAY,
 		);
 		expect(failing(report)).toEqual([
