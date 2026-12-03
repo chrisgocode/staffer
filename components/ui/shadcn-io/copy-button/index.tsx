@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { AnimatePresence, HTMLMotionProps, motion } from 'motion/react';
+import { AnimatePresence, type HTMLMotionProps, motion } from 'motion/react';
 import { CheckIcon, CopyIcon } from 'lucide-react';
 import { cva, type VariantProps } from 'class-variance-authority';
 
@@ -59,17 +59,14 @@ function CopyButton({
   onCopyChange,
   ...props
 }: CopyButtonProps) {
-  const [localIsCopied, setLocalIsCopied] = React.useState(isCopied ?? false);
+  const [copiedLocally, setCopiedLocally] = React.useState(false);
+  const localIsCopied = isCopied ?? copiedLocally;
   const Icon = localIsCopied ? CheckIcon : CopyIcon;
 
-  React.useEffect(() => {
-    setLocalIsCopied(isCopied ?? false);
-  }, [isCopied]);
-
   const handleIsCopied = React.useCallback(
-    (isCopied: boolean) => {
-      setLocalIsCopied(isCopied);
-      onCopyChange?.(isCopied);
+    (copied: boolean) => {
+      setCopiedLocally(copied);
+      onCopyChange?.(copied);
     },
     [onCopyChange],
   );

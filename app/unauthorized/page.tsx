@@ -7,7 +7,6 @@ import Image from "next/image";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { api } from "@/convex/_generated/api";
-import favicon from "@/public/favicon.svg";
 
 export default function Unauthorized() {
 	const { signOut } = useAuthActions();
@@ -25,7 +24,7 @@ export default function Unauthorized() {
 			<header className="border-b border-border bg-card">
 				<div className="container mx-auto flex h-20 items-center gap-2 px-4">
 					<Image
-						src={favicon}
+						src="/favicon.svg"
 						alt=""
 						width={44}
 						height={44}
@@ -61,7 +60,7 @@ export default function Unauthorized() {
 
 					<Button
 						type="button"
-						onClick={handleSignOut}
+						onClick={() => void handleSignOut()}
 						disabled={isSigningOut}
 					>
 						<LogOut />

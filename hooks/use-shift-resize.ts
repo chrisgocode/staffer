@@ -26,7 +26,6 @@ export function useShiftResize({
 	const [draggingShift, setDraggingShift] = useState<Id<"staffShifts"> | null>(
 		null,
 	);
-	const [dragEdge, setDragEdge] = useState<"top" | "bottom" | null>(null);
 	const [tempShift, setTempShift] = useState<Shift | null>(null);
 	const containerRef = useRef<HTMLDivElement>(null);
 	const shiftsRef = useRef<Shift[]>(shifts);
@@ -41,6 +40,19 @@ export function useShiftResize({
 		onShiftsChangeRef.current = onShiftsChange;
 	}, [onShiftsChange]);
 
+	const conflictsWithClasses = (shift: Shift) => {
+		// Validate against class schedule only - preferences are informational only for admins
+		const staffMember = staffMembers.find((s) => s._id === shift.userId);
+		if (!staffMember) return false;
+		const blockedRanges = getAllBlockedRanges(
+			staffMember.classSchedule ?? undefined,
+			undefined, // Ignore preferences - admins can schedule over them
+			selectedSemester,
+			shift.dayOfWeek,
+		);
+		return doesShiftConflict(shift.startTime, shift.endTime, blockedRanges);
+	};
+
 	const handleMouseDown = (
 		e: React.MouseEvent,
 		shift: Shift,
@@ -48,25 +60,22 @@ export function useShiftResize({
 	) => {
 		e.preventDefault();
 		e.stopPropagation();
+		let resized: Shift = { ...shift };
 		setDraggingShift(shift._id);
-		setDragEdge(edge);
-		setTempShift({ ...shift });
-	};
+		setTempShift(resized);
 
-	useEffect(() => {
-		const handleMouseMove = (e: MouseEvent) => {
-			if (!draggingShift || !dragEdge || !tempShift || !containerRef.current)
-				return;
-
+		const handleMouseMove = (event: MouseEvent) => {
 			const container = containerRef.current;
+			if (!container) return;
+
 			const rect = container.getBoundingClientRect();
-			const relativeY = e.clientY - rect.top;
+			const relativeY = event.clientY - rect.top;
 			const percentY = (relativeY / rect.height) * 100;
 			const clampedPercent = Math.max(0, Math.min(100, percentY));
 
 			const currentPosition = getShiftPosition(
-				tempShift.startTime,
-				tempShift.endTime,
+				resized.startTime,
+				resized.endTime,
 			);
 			const currentTop = Number.parseFloat(currentPosition.top);
 			const currentHeight = Number.parseFloat(currentPosition.height);
@@ -74,78 +83,51 @@ export function useShiftResize({
 			let newTop = currentTop;
 			let newHeight = currentHeight;
 
-			if (dragEdge === "top") {
+			if (edge === "top") {
 				const maxTop = currentTop + currentHeight - MIN_HEIGHT_PERCENT;
 				newTop = Math.min(clampedPercent, maxTop);
 				newHeight = currentTop + currentHeight - newTop;
 			} else {
-				const minHeight = MIN_HEIGHT_PERCENT;
-				newHeight = Math.max(clampedPercent - currentTop, minHeight);
+				newHeight = Math.max(clampedPercent - currentTop, MIN_HEIGHT_PERCENT);
 			}
 
 			const newTimes = positionToTime(newTop, newHeight);
-			setTempShift({
-				...tempShift,
+			resized = {
+				...resized,
 				startTime: newTimes.startTime,
 				endTime: newTimes.endTime,
-			});
+			};
+			setTempShift(resized);
 		};
 
 		const handleMouseUp = () => {
-			if (draggingShift && tempShift) {
-				// Validate against class schedule only - preferences are informational only for admins
-				const staffMember = staffMembers.find(
-					(s) => s._id === tempShift.userId,
-				);
-				if (staffMember) {
-					const blockedRanges = getAllBlockedRanges(
-						staffMember.classSchedule ?? undefined,
-						undefined, // Ignore preferences - admins can schedule over them
-						selectedSemester,
-						tempShift.dayOfWeek,
-					);
-					if (
-						doesShiftConflict(
-							tempShift.startTime,
-							tempShift.endTime,
-							blockedRanges,
-						)
-					) {
-						toast.error("Cannot resize shift into class time");
-						setDraggingShift(null);
-						setDragEdge(null);
-						setTempShift(null);
-						return;
-					}
-				}
-
-				// Update shift in local state
-				onShiftsChangeRef.current(
-					shiftsRef.current.map((s) =>
-						s._id === draggingShift
-							? {
-									...s,
-									startTime: tempShift.startTime,
-									endTime: tempShift.endTime,
-								}
-							: s,
-					),
-				);
-			}
+			document.removeEventListener("mousemove", handleMouseMove);
+			document.removeEventListener("mouseup", handleMouseUp);
 			setDraggingShift(null);
-			setDragEdge(null);
 			setTempShift(null);
+
+			if (conflictsWithClasses(resized)) {
+				toast.error("Cannot resize shift into class time");
+				return;
+			}
+
+			// Update shift in local state
+			onShiftsChangeRef.current(
+				shiftsRef.current.map((s) =>
+					s._id === shift._id
+						? {
+								...s,
+								startTime: resized.startTime,
+								endTime: resized.endTime,
+							}
+						: s,
+				),
+			);
 		};
 
-		if (draggingShift) {
-			document.addEventListener("mousemove", handleMouseMove);
-			document.addEventListener("mouseup", handleMouseUp);
-			return () => {
-				document.removeEventListener("mousemove", handleMouseMove);
-				document.removeEventListener("mouseup", handleMouseUp);
-			};
-		}
-	}, [draggingShift, dragEdge, tempShift, staffMembers, selectedSemester]);
+		document.addEventListener("mousemove", handleMouseMove);
+		document.addEventListener("mouseup", handleMouseUp);
+	};
 
 	return {
 		draggingShift,

@@ -38,7 +38,7 @@ export const generateCalendarToken = mutation({
 		const token = generateSecureToken();
 
 		// Update user with new token
-		await ctx.db.patch(userId, {
+		await ctx.db.patch("users", userId, {
 			calendarToken: token,
 		});
 
@@ -167,7 +167,7 @@ export const getScheduledEventsForToken = internalQuery({
 			signups
 				.filter((signup) => signup.status === "SCHEDULED")
 				.map(async (signup) => {
-					const event = await ctx.db.get(signup.eventId);
+					const event = await ctx.db.get("events", signup.eventId);
 					if (!event) return null;
 
 					return {
@@ -279,7 +279,7 @@ export const storeHolidays = internalMutation({
 				.first();
 
 			if (existing) {
-				await ctx.db.patch(existing._id, {
+				await ctx.db.patch("holidays", existing._id, {
 					name: holiday.name,
 					semester: holiday.semester,
 					isMonday: holiday.isMonday,
@@ -439,7 +439,7 @@ export const storeSemesters = internalMutation({
 				.first();
 
 			if (existing) {
-				await ctx.db.patch(existing._id, {
+				await ctx.db.patch("semesters", existing._id, {
 					startDate: semester.startDate,
 					endDate: semester.endDate,
 					createdAt: now,

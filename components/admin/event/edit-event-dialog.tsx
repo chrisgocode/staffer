@@ -3,6 +3,7 @@
 import { useMutation } from "convex/react";
 import type React from "react";
 import { useState } from "react";
+import { getConvexErrorMessage } from "@/lib/convex-error";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -38,7 +39,7 @@ export function EditEventDialog({
 					<DialogTitle>Edit Event</DialogTitle>
 					<DialogDescription>Update event details</DialogDescription>
 				</DialogHeader>
-				{open && event ? (
+				{open ? (
 					<EditEventForm
 						key={event._id}
 						event={event}
@@ -63,13 +64,13 @@ function EditEventForm({
 		title: event.title,
 		description: event.description ?? "",
 		date: event.date,
-		startTime: event.startTime.toString(),
-		endTime: event.endTime.toString(),
+		startTime: event.startTime,
+		endTime: event.endTime,
 		location: event.location,
 		spotsTotal: event.spotsTotal.toString(),
 	});
 
-	const handleSubmit = (e: React.FormEvent) => {
+	const handleSubmit = (e: React.SubmitEvent<HTMLFormElement>) => {
 		e.preventDefault();
 
 		const spotsTotal = Number.parseInt(formData.spotsTotal);
@@ -97,11 +98,14 @@ function EditEventForm({
 			location: formData.location,
 			spotsTotal,
 			spotsAvailable: newSpotsAvailable,
-		});
-
-		toast.success("Event Updated", {
-			description: "The event has been successfully updated",
-		});
+		}).then(
+			() =>
+				toast.success("Event Updated", {
+					description: "The event has been successfully updated",
+				}),
+			(error: unknown) =>
+				toast.error(getConvexErrorMessage(error, "Failed to update event")),
+		);
 
 		onOpenChange(false);
 	};

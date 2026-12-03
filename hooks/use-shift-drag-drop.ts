@@ -215,6 +215,7 @@ export function useShiftDragDrop({
 			const maxZ = Math.max(0, ...shifts.map((s) => s.zIndex ?? 0));
 			const newShift: Shift = {
 				// creating a temp id because the shift is not yet created in the database
+				// oxlint-disable-next-line typescript/no-unsafe-type-assertion
 				_id: `temp-${tempIdCounter.current}` as Id<"staffShifts">,
 				userId: draggedStaff._id,
 				userName: draggedStaff.name,

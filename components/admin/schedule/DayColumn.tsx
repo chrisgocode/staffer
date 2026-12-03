@@ -98,7 +98,7 @@ export function DayColumn({
 				ref={dayIndex === 0 ? containerRef : null}
 			>
 				{dayShifts
-					.sort((a, b) => a.zIndex - b.zIndex)
+					.toSorted((a, b) => a.zIndex - b.zIndex)
 					.map((shift) => {
 						const displayShift =
 							draggingShift === shift._id && tempShift ? tempShift : shift;

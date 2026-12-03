@@ -60,7 +60,7 @@ export function shiftsForDate<T extends { dayOfWeek: number }>({
 	if (semester && (date < semester.startDate || date > semester.endDate)) {
 		return [];
 	}
-	const holiday = holidays.find((holiday) => holiday.date === date);
+	const holiday = holidays.find((candidate) => candidate.date === date);
 	if (holiday && !holiday.isSubstitution) return [];
 	const dayOfWeek = holiday?.isSubstitution
 		? 0

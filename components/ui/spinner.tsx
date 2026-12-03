@@ -4,12 +4,13 @@ import { cn } from "@/lib/utils"
 
 function Spinner({ className, ...props }: React.ComponentProps<"svg">) {
   return (
-    <Loader2Icon
-      role="status"
-      aria-label="Loading"
-      className={cn("size-4 animate-spin", className)}
-      {...props}
-    />
+    <output aria-label="Loading" className="inline-flex">
+      <Loader2Icon
+        aria-hidden="true"
+        className={cn("size-4 animate-spin", className)}
+        {...props}
+      />
+    </output>
   )
 }
 

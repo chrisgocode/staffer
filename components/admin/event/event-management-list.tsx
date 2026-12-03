@@ -14,6 +14,7 @@ import {
 	Users,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { startOfToday } from "date-fns";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -28,7 +29,16 @@ import {
 	PopoverTrigger,
 } from "@/components/ui/popover";
 import type { Id } from "@/convex/_generated/dataModel";
+import { formatTime, parseLocalDate } from "@/lib/date-utils";
 import type { Event } from "@/lib/types";
+
+function formatEventDate(dateStr: string) {
+	return parseLocalDate(dateStr).toLocaleDateString("en-US", {
+		month: "short",
+		day: "numeric",
+		year: "numeric",
+	});
+}
 
 interface EventManagementListProps {
 	events: Event[];
@@ -52,12 +62,7 @@ export function EventManagementList({
 	const [pageInput, setPageInput] = useState("1");
 	const EVENTS_PER_PAGE = 4;
 
-	const parseLocalDate = (dateStr: string) => {
-		const [y, m, d] = dateStr.split("-").map((v) => Number.parseInt(v));
-		return new Date(y, (m || 1) - 1, d || 1);
-	};
-	const today = new Date();
-	today.setHours(0, 0, 0, 0);
+	const [today] = useState(startOfToday);
 
 	const upcomingEvents = events
 		.filter((event) => {
@@ -77,27 +82,10 @@ export function EventManagementList({
 
 			return true;
 		})
-		.sort(
+		.toSorted(
 			(a, b) =>
 				parseLocalDate(a.date).getTime() - parseLocalDate(b.date).getTime(),
 		);
-
-	const formatDate = (dateStr: string) => {
-		const date = parseLocalDate(dateStr);
-		return date.toLocaleDateString("en-US", {
-			month: "short",
-			day: "numeric",
-			year: "numeric",
-		});
-	};
-
-	const formatTime = (time: string) => {
-		const [hours, minutes] = time.split(":");
-		const hour = Number.parseInt(hours);
-		const ampm = hour >= 12 ? "PM" : "AM";
-		const displayHour = hour % 12 || 12;
-		return `${displayHour}:${minutes} ${ampm}`;
-	};
 
 	const monthNames = [
 		"January",
@@ -120,7 +108,7 @@ export function EventManagementList({
 				.filter((event) => parseLocalDate(event.date) >= today)
 				.map((event) => parseLocalDate(event.date).getMonth()),
 		),
-	).sort((a, b) => a - b);
+	).toSorted((a, b) => a - b);
 
 	const toggleMonth = (month: number) => {
 		setSelectedMonths((prev) =>
@@ -215,7 +203,7 @@ export function EventManagementList({
 											id="needs-staff"
 											checked={showNeedsStaff}
 											onCheckedChange={(checked) => {
-												setShowNeedsStaff(checked as boolean);
+												setShowNeedsStaff(checked === true);
 												setCurrentPage(1);
 												setPageInput("1");
 											}}
@@ -249,13 +237,14 @@ export function EventManagementList({
 				</div>
 			</CardHeader>
 			<CardContent className={isEnlarged ? "" : "space-y-3"}>
-				{upcomingEvents.length === 0 ? (
+				{upcomingEvents.length === 0 && (
 					<p className="text-sm text-muted-foreground">
 						{activeFilterCount > 0
 							? "No events match your filters"
 							: "No upcoming events"}
 					</p>
-				) : isEnlarged ? (
+				)}
+				{upcomingEvents.length > 0 && isEnlarged && (
 					<div className="flex overflow-x-auto gap-4 pb-4">
 						{displayEvents.map((event) => {
 							const pendingCount = getPendingCount(event._id);
@@ -264,13 +253,18 @@ export function EventManagementList({
 							return (
 								<div
 									key={event._id}
-									onClick={() => onEventClick(event)}
-									className="min-w-[350px] flex-shrink-0 p-4 rounded-lg border border-border hover:bg-muted/50 transition-colors cursor-pointer"
+									className="min-w-[350px] flex-shrink-0 p-4 rounded-lg border border-border hover:bg-muted/50 transition-colors cursor-pointer relative"
 								>
 									<div className="flex items-start justify-between gap-2 mb-3">
 										<div>
 											<h3 className="font-semibold text-base mb-1">
-												{event.title}
+												<button
+													type="button"
+													onClick={() => onEventClick(event)}
+													className="text-left after:absolute after:inset-0 after:content-['']"
+												>
+													{event.title}
+												</button>
 											</h3>
 											{pendingCount > 0 && (
 												<Badge variant="secondary" className="text-xs">
@@ -279,7 +273,7 @@ export function EventManagementList({
 												</Badge>
 											)}
 										</div>
-										<div className="flex gap-2">
+										<div className="relative z-10 flex gap-2">
 											<Button
 												variant="ghost"
 												size="icon"
@@ -305,7 +299,7 @@ export function EventManagementList({
 									<div className="space-y-1.5 text-sm">
 										<div className="flex items-center gap-2 text-muted-foreground">
 											<Calendar className="h-3.5 w-3.5" />
-											<span>{formatDate(event.date)}</span>
+											<span>{formatEventDate(event.date)}</span>
 										</div>
 										<div className="flex items-center gap-2 text-muted-foreground">
 											<Clock className="h-3.5 w-3.5" />
@@ -329,7 +323,9 @@ export function EventManagementList({
 							);
 						})}
 					</div>
-				) : (
+				)}
+				{upcomingEvents.length > 0 &&
+					!isEnlarged &&
 					displayEvents.map((event) => {
 						const pendingCount = getPendingCount(event._id);
 						const filledSpots = event.spotsTotal - event.spotsAvailable;
@@ -337,13 +333,18 @@ export function EventManagementList({
 						return (
 							<div
 								key={event._id}
-								onClick={() => onEventClick(event)}
-								className="p-4 rounded-lg border border-border hover:bg-muted/50 transition-colors cursor-pointer"
+								className="p-4 rounded-lg border border-border hover:bg-muted/50 transition-colors cursor-pointer relative"
 							>
 								<div className="flex items-start justify-between gap-2 mb-3">
 									<div>
 										<h3 className="font-semibold text-base mb-1">
-											{event.title}
+											<button
+												type="button"
+												onClick={() => onEventClick(event)}
+												className="text-left after:absolute after:inset-0 after:content-['']"
+											>
+												{event.title}
+											</button>
 										</h3>
 										{pendingCount > 0 && (
 											<Badge variant="secondary" className="text-xs">
@@ -352,7 +353,7 @@ export function EventManagementList({
 											</Badge>
 										)}
 									</div>
-									<div className="flex gap-2">
+									<div className="relative z-10 flex gap-2">
 										<Button
 											variant="ghost"
 											size="icon"
@@ -378,7 +379,7 @@ export function EventManagementList({
 								<div className="space-y-1.5 text-sm">
 									<div className="flex items-center gap-2 text-muted-foreground">
 										<Calendar className="h-3.5 w-3.5" />
-										<span>{formatDate(event.date)}</span>
+										<span>{formatEventDate(event.date)}</span>
 									</div>
 									<div className="flex items-center gap-2 text-muted-foreground">
 										<Clock className="h-3.5 w-3.5" />
@@ -400,8 +401,7 @@ export function EventManagementList({
 								</div>
 							</div>
 						);
-					})
-				)}
+					})}
 
 				{!isEnlarged && totalPages > 1 && (
 					<div className="flex items-center justify-center gap-2 pt-4 border-t">

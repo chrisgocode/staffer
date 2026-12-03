@@ -7,6 +7,10 @@ const http = httpRouter();
 
 auth.addHttpRoutes(http);
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 // Upload holidays endpoint
 http.route({
 	path: "/calendar/uploadHolidays",
@@ -48,7 +52,7 @@ http.route({
 			let body: unknown;
 			try {
 				body = await request.json();
-			} catch (error) {
+			} catch {
 				return new Response(
 					JSON.stringify({ error: "Invalid JSON in request body" }),
 					{
@@ -59,7 +63,7 @@ http.route({
 			}
 
 			// Validate body structure
-			if (!body || typeof body !== "object") {
+			if (body === null || typeof body !== "object") {
 				return new Response(
 					JSON.stringify({ error: "Request body must be an object" }),
 					{
@@ -72,7 +76,7 @@ http.route({
 			const { holidays } = body as { holidays?: unknown };
 
 			// Validate holidays array exists
-			if (!holidays) {
+			if (holidays === undefined || holidays === null) {
 				return new Response(
 					JSON.stringify({ error: "Missing required field: holidays" }),
 					{
@@ -117,10 +121,10 @@ http.route({
 			}> = [];
 
 			for (let i = 0; i < holidays.length; i++) {
-				const holiday = holidays[i];
+				const holiday: unknown = holidays[i];
 
 				// Validate holiday is an object
-				if (!holiday || typeof holiday !== "object" || Array.isArray(holiday)) {
+				if (!isRecord(holiday)) {
 					return new Response(
 						JSON.stringify({
 							error: `Invalid holiday at index ${i}: must be an object`,
@@ -132,7 +136,7 @@ http.route({
 					);
 				}
 
-				const holidayObj = holiday as Record<string, unknown>;
+				const holidayObj = holiday;
 
 				// Validate required fields
 				if (typeof holidayObj.date !== "string" || !holidayObj.date.trim()) {
@@ -314,7 +318,7 @@ http.route({
 			}
 
 			// Validate body structure
-			if (!body || typeof body !== "object") {
+			if (body === null || typeof body !== "object") {
 				return new Response(
 					JSON.stringify({ error: "Request body must be an object" }),
 					{
@@ -327,7 +331,7 @@ http.route({
 			const { semesters } = body as { semesters?: unknown };
 
 			// Validate semesters array exists
-			if (!semesters) {
+			if (semesters === undefined || semesters === null) {
 				return new Response(
 					JSON.stringify({ error: "Missing required field: semesters" }),
 					{
@@ -370,14 +374,10 @@ http.route({
 			}> = [];
 
 			for (let i = 0; i < semesters.length; i++) {
-				const semester = semesters[i];
+				const semester: unknown = semesters[i];
 
 				// Validate semester is an object
-				if (
-					!semester ||
-					typeof semester !== "object" ||
-					Array.isArray(semester)
-				) {
+				if (!isRecord(semester)) {
 					return new Response(
 						JSON.stringify({
 							error: `Invalid semester at index ${i}: must be an object`,
@@ -389,7 +389,7 @@ http.route({
 					);
 				}
 
-				const semesterObj = semester as Record<string, unknown>;
+				const semesterObj = semester;
 
 				// Validate required fields
 				if (
@@ -550,6 +550,11 @@ http.route({
 });
 
 // Helper function to generate ICS content
+// Convert JavaScript day (0=Sunday) to our dayOfWeek (0=Monday)
+function jsDayToOurDay(jsDay: number) {
+	return (jsDay + 6) % 7;
+}
+
 function generateICS(
 	items: Array<
 		| {
@@ -608,8 +613,6 @@ function generateICS(
 		"END:VTIMEZONE",
 	];
 
-	// Convert JavaScript day (0=Sunday) to our dayOfWeek (0=Monday)
-	const jsDayToOurDay = (jsDay: number) => (jsDay + 6) % 7;
 
 	const mondayShifts: Array<{
 		shiftId: string;

@@ -33,19 +33,17 @@ export function ShiftDetailsDialog({
 				) : (
 					<div className="space-y-4">
 						<div>
-							<label className="text-sm font-medium text-muted-foreground">
+							<p className="text-sm font-medium text-muted-foreground">
 								Staff Member
-							</label>
+							</p>
 							<p className="text-lg font-semibold">{shift.userName}</p>
 						</div>
 						<div>
-							<label className="text-sm font-medium text-muted-foreground">
+							<p className="text-sm font-medium text-muted-foreground">
 								Day
-							</label>
+							</p>
 							<p className="text-base">
-								{shift &&
-								shift.dayOfWeek !== undefined &&
-								Number.isInteger(shift.dayOfWeek) &&
+								{Number.isInteger(shift.dayOfWeek) &&
 								shift.dayOfWeek >= 0 &&
 								shift.dayOfWeek < dayNames.length
 									? dayNames[shift.dayOfWeek]
@@ -54,22 +52,22 @@ export function ShiftDetailsDialog({
 						</div>
 						<div className="grid grid-cols-2 gap-4">
 							<div>
-								<label className="text-sm font-medium text-muted-foreground">
+								<p className="text-sm font-medium text-muted-foreground">
 									Start Time
-								</label>
+								</p>
 								<p className="text-base">{shift.startTime}</p>
 							</div>
 							<div>
-								<label className="text-sm font-medium text-muted-foreground">
+								<p className="text-sm font-medium text-muted-foreground">
 									End Time
-								</label>
+								</p>
 								<p className="text-base">{shift.endTime}</p>
 							</div>
 						</div>
 						<div>
-							<label className="text-sm font-medium text-muted-foreground">
+							<p className="text-sm font-medium text-muted-foreground">
 								Duration
-							</label>
+							</p>
 							<p className="text-base">
 								{calculateDuration(shift.startTime, shift.endTime)}
 							</p>

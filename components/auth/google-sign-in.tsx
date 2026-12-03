@@ -32,7 +32,7 @@ export function GoogleSignIn() {
 				</CardDescription>
 			</CardHeader>
 			<CardContent>
-				<Button onClick={handleSignIn} className="w-full">
+				<Button onClick={() => void handleSignIn()} className="w-full">
 					Sign in with Google
 				</Button>
 			</CardContent>

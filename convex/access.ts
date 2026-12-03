@@ -45,7 +45,7 @@ export const listAccessGrants = query({
 		const grants = await ctx.db.query("accessGrants").collect();
 		return await Promise.all(
 			grants.map(async (grant) => {
-				const user = grant.userId ? await ctx.db.get(grant.userId) : null;
+				const user = grant.userId ? await ctx.db.get("users", grant.userId) : null;
 				return {
 					_id: grant._id,
 					email: grant.email,
@@ -96,14 +96,14 @@ export const grantAccess = mutation({
 				: false;
 
 		if (grant) {
-			await ctx.db.patch(grant._id, {
+			await ctx.db.patch("accessGrants", grant._id, {
 				role: args.role,
 				status: "ACTIVE",
 				canManageEvents,
 				userId: grant.userId ?? user?._id,
 			});
 			if (args.role !== "STUDENT" && grant.userId) {
-				await ctx.db.patch(grant.userId, { calendarToken: undefined });
+				await ctx.db.patch("users", grant.userId, { calendarToken: undefined });
 			}
 			return grant._id;
 		}
@@ -130,12 +130,12 @@ export const revokeAccess = mutation({
 		if (!grant) throw new ConvexError("Access grant not found");
 
 		await assertNotLastAdmin(ctx, grant);
-		await ctx.db.patch(grant._id, {
+		await ctx.db.patch("accessGrants", grant._id, {
 			status: "REVOKED",
 			canManageEvents: false,
 		});
 		if (grant.userId) {
-			await ctx.db.patch(grant.userId, { calendarToken: undefined });
+			await ctx.db.patch("users", grant.userId, { calendarToken: undefined });
 		}
 		return null;
 	},
@@ -155,7 +155,7 @@ export const setCanManageEvents = mutation({
 				"Event management can only be changed for active students",
 			);
 		}
-		await ctx.db.patch(grant._id, { canManageEvents: args.canManageEvents });
+		await ctx.db.patch("accessGrants", grant._id, { canManageEvents: args.canManageEvents });
 		return null;
 	},
 });
@@ -229,7 +229,7 @@ export const migrateFromEnvironment = mutation({
 				if (grant.userId && user && grant.userId !== user._id) {
 					throw new ConvexError(`${email} is linked to a different user`);
 				}
-				await ctx.db.patch(grant._id, {
+				await ctx.db.patch("accessGrants", grant._id, {
 					email,
 					role,
 					status: "ACTIVE",
@@ -254,7 +254,7 @@ export const migrateFromEnvironment = mutation({
 		let revoked = 0;
 		for (const grant of existingGrants) {
 			if (!desiredGrants.has(normalizeEmail(grant.email))) {
-				await ctx.db.patch(grant._id, {
+				await ctx.db.patch("accessGrants", grant._id, {
 					status: "REVOKED",
 					canManageEvents: false,
 				});

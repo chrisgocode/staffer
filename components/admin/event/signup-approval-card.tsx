@@ -25,7 +25,7 @@ export function SignupApprovalCard({
 	eventStartTime,
 	eventEndTime,
 }: SignupApprovalCardProps) {
-	const timeslots = signup.timeslots || [];
+	const { timeslots } = signup;
 
 	return (
 		<Card>
@@ -63,7 +63,7 @@ export function SignupApprovalCard({
 							<div className="space-y-1 mb-3">
 								{timeslots.map((slot, index) => (
 									<div
-										key={index}
+										key={`${slot.startTime}-${slot.endTime}`}
 										className="flex items-center gap-1.5 text-sm"
 									>
 										<Clock className="h-3.5 w-3.5 text-muted-foreground" />

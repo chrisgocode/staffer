@@ -47,6 +47,7 @@ import {
 } from "@/components/ui/shadcn-io/dropzone";
 import { Spinner } from "@/components/ui/spinner";
 import { api } from "@/convex/_generated/api";
+import type { Id } from "@/convex/_generated/dataModel";
 
 type DayOfWeek = "monday" | "tuesday" | "wednesday" | "thursday" | "friday";
 
@@ -63,6 +64,20 @@ interface DayPreference {
 type SchedulePreferences = {
 	[key in DayOfWeek]: DayPreference;
 };
+
+const defaultSchedulePreferences: SchedulePreferences = {
+	monday: { isFullDayOff: false, timeBlocks: [] },
+	tuesday: { isFullDayOff: false, timeBlocks: [] },
+	wednesday: { isFullDayOff: false, timeBlocks: [] },
+	thursday: { isFullDayOff: false, timeBlocks: [] },
+	friday: { isFullDayOff: false, timeBlocks: [] },
+};
+
+function dayButtonClass(isSelected: boolean, hasPreferences: boolean) {
+	if (isSelected) return "border-primary bg-primary/5";
+	if (hasPreferences) return "border-amber-500/50 bg-amber-500/5";
+	return "border-border hover:border-muted-foreground/50";
+}
 
 export default function Settings() {
 	const user = useQuery(api.users.getCurrentUser);
@@ -92,16 +107,32 @@ export default function Settings() {
 	const [isActive, setIsActive] = useState(false);
 	const [editedName, setEditedName] = useState<string | null>(null);
 	const [isUploadingSchedule, setIsUploadingSchedule] = useState(false);
-	const [schedulePreferences, setSchedulePreferences] =
-		useState<SchedulePreferences>({
-			monday: { isFullDayOff: false, timeBlocks: [] },
-			tuesday: { isFullDayOff: false, timeBlocks: [] },
-			wednesday: { isFullDayOff: false, timeBlocks: [] },
-			thursday: { isFullDayOff: false, timeBlocks: [] },
-			friday: { isFullDayOff: false, timeBlocks: [] },
-		});
+	// Unsaved edits to one semester's preferences.
+	const [preferencesDraft, setPreferencesDraft] = useState<{
+		semester: string;
+		preferences: SchedulePreferences;
+	} | null>(null);
 	const [selectedDay, setSelectedDay] = useState<DayOfWeek | null>(null);
-	const [selectedSemester, setSelectedSemester] = useState("");
+	const [chosenSemester, setChosenSemester] = useState<string | null>(null);
+
+	const selectedSemester =
+		chosenSemester ??
+		semesterData?.defaultSemester ??
+		semesterData?.semesters[0]?.semester ??
+		"";
+	const savedPreferences = user?.preferences?.schedule?.[selectedSemester];
+	const schedulePreferences =
+		preferencesDraft?.semester === selectedSemester
+			? preferencesDraft.preferences
+			: (savedPreferences ?? defaultSchedulePreferences);
+	const setSchedulePreferences = (
+		update: (prev: SchedulePreferences) => SchedulePreferences,
+	) => {
+		setPreferencesDraft({
+			semester: selectedSemester,
+			preferences: update(schedulePreferences),
+		});
+	};
 
 	const daysOfWeek: { key: DayOfWeek; label: string; short: string }[] = [
 		{ key: "monday", label: "Monday", short: "Mon" },
@@ -118,32 +149,6 @@ export default function Settings() {
 		router.replace(user?.accessStatus === "REVOKED" ? "/unauthorized" : "/");
 	}, [user, hasActiveAccess, router]);
 
-	useEffect(() => {
-		if (!selectedSemester && semesterData) {
-			setSelectedSemester(
-				semesterData.defaultSemester ??
-					semesterData.semesters[0]?.semester ??
-					"",
-			);
-		}
-	}, [selectedSemester, semesterData]);
-
-	// Load preferences from user data for selected semester
-	useEffect(() => {
-		if (user?.preferences?.schedule?.[selectedSemester]) {
-			setSchedulePreferences(user.preferences.schedule[selectedSemester]);
-		} else {
-			// Reset to defaults if no preferences for this semester
-			setSchedulePreferences({
-				monday: { isFullDayOff: false, timeBlocks: [] },
-				tuesday: { isFullDayOff: false, timeBlocks: [] },
-				wednesday: { isFullDayOff: false, timeBlocks: [] },
-				thursday: { isFullDayOff: false, timeBlocks: [] },
-				friday: { isFullDayOff: false, timeBlocks: [] },
-			});
-		}
-	}, [user, selectedSemester]);
-
 	const handleEditClick = (e: React.MouseEvent) => {
 		e.preventDefault();
 		if (!isActive && user) {
@@ -154,22 +159,22 @@ export default function Settings() {
 
 	const handleSubmit = (e: React.MouseEvent) => {
 		e.preventDefault();
-		try {
-			if (editedName === null || !user) {
-				return;
-			}
-
-			// Only call the mutation if the name actually changed
-			if (editedName !== user.name) {
-				updateUserName({ name: editedName });
-				toast.success("Your name has been successfully updated!");
-			}
-
-			setIsActive(!isActive);
-		} catch (error) {
-			console.log(error);
-			toast.error("Something went wrong, please try again.");
+		if (editedName === null || !user) {
+			return;
 		}
+
+		// Only call the mutation if the name actually changed
+		if (editedName !== user.name) {
+			updateUserName({ name: editedName }).then(
+				() => toast.success("Your name has been successfully updated!"),
+				(error: unknown) => {
+					console.error(error);
+					toast.error("Something went wrong, please try again.");
+				},
+			);
+		}
+
+		setIsActive(!isActive);
 	};
 
 	const handleRegenerateToken = async () => {
@@ -177,13 +182,13 @@ export default function Settings() {
 			await generateCalendarToken();
 			toast.success("Calendar token regenerated successfully!");
 		} catch (error) {
-			console.log(error);
+			console.error(error);
 			toast.error("Failed to regenerate token. Please try again.");
 		}
 	};
 
 	const handleScheduleUpload = async (files: File[]) => {
-		const file = files[0];
+		const file = files.at(0);
 		if (!file) return;
 
 		// Validate file type
@@ -214,7 +219,11 @@ export default function Settings() {
 				throw new Error("Upload failed");
 			}
 
-			const { storageId } = await result.json();
+			// Convex's upload endpoint responds with the new file's storage ID.
+			// oxlint-disable-next-line typescript/no-unsafe-type-assertion
+			const { storageId } = (await result.json()) as {
+				storageId: Id<"_storage">;
+			};
 
 			// Save the storage ID and filename to the user record
 			await uploadSchedule({ storageId, filename: file.name });
@@ -332,7 +341,7 @@ export default function Settings() {
 											className="flex-1"
 											disabled={!isActive}
 											value={
-												isActive && editedName != null ? editedName : user.name
+												isActive && editedName !== null ? editedName : user.name
 											}
 											onChange={(e) => setEditedName(e.target.value)}
 										/>
@@ -411,7 +420,7 @@ export default function Settings() {
 											<AlertDialogCancel>Cancel</AlertDialogCancel>
 											<AlertDialogAction
 												className="bg-red-800 hover:bg-red-600"
-												onClick={handleRegenerateToken}
+												onClick={() => void handleRegenerateToken()}
 											>
 												Regenerate Token
 											</AlertDialogAction>
@@ -476,7 +485,7 @@ export default function Settings() {
 													<AlertDialogCancel>Cancel</AlertDialogCancel>
 													<AlertDialogAction
 														className="bg-red-800 hover:bg-red-600"
-														onClick={handleScheduleDelete}
+														onClick={() => void handleScheduleDelete()}
 													>
 														Delete
 													</AlertDialogAction>
@@ -489,7 +498,7 @@ export default function Settings() {
 										accept={{ "application/pdf": [".pdf"] }}
 										maxFiles={1}
 										maxSize={1048576}
-										onDrop={handleScheduleUpload}
+										onDrop={(files) => void handleScheduleUpload(files)}
 										disabled={isUploadingSchedule}
 										onError={(error) => {
 											toast.error(error.message);
@@ -522,8 +531,8 @@ export default function Settings() {
 									</Label>
 									<Select
 										value={selectedSemester}
-										onValueChange={setSelectedSemester}
-										disabled={!semesterData?.semesters.length}
+										onValueChange={setChosenSemester}
+										disabled={(semesterData?.semesters.length ?? 0) === 0}
 									>
 										<SelectTrigger className="w-[180px]">
 											<SelectValue placeholder="Select semester" />
@@ -550,28 +559,26 @@ export default function Settings() {
 											key={key}
 											type="button"
 											onClick={() => setSelectedDay(isSelected ? null : key)}
-											className={`p-4 rounded-lg border-2 transition-all text-left ${
-												isSelected
-													? "border-primary bg-primary/5"
-													: hasPreferences
-														? "border-amber-500/50 bg-amber-500/5"
-														: "border-border hover:border-muted-foreground/50"
-											}`}
+											className={`p-4 rounded-lg border-2 transition-all text-left ${dayButtonClass(
+												isSelected,
+												hasPreferences,
+											)}`}
 										>
 											<div className="text-sm font-medium mb-1">{short}</div>
 											<div className="text-xs text-muted-foreground">
-												{dayPref.isFullDayOff ? (
+												{dayPref.isFullDayOff && (
 													<span className="text-amber-600 font-medium">
 														Off
 													</span>
-												) : dayPref.timeBlocks.length > 0 ? (
-													<span className="text-amber-600 font-medium">
-														{dayPref.timeBlocks.length} block
-														{dayPref.timeBlocks.length > 1 ? "s" : ""}
-													</span>
-												) : (
-													<span>Available</span>
 												)}
+												{!dayPref.isFullDayOff &&
+													dayPref.timeBlocks.length > 0 && (
+														<span className="text-amber-600 font-medium">
+															{dayPref.timeBlocks.length} block
+															{dayPref.timeBlocks.length > 1 ? "s" : ""}
+														</span>
+													)}
+												{!hasPreferences && <span>Available</span>}
 											</div>
 										</button>
 									);
@@ -604,6 +611,11 @@ export default function Settings() {
 												</p>
 											</div>
 											<button
+												type="button"
+												aria-label="Mark entire day as unavailable"
+												aria-pressed={
+													schedulePreferences[selectedDay].isFullDayOff
+												}
 												onClick={() => toggleFullDay(selectedDay)}
 												className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
 													schedulePreferences[selectedDay].isFullDayOff
@@ -648,6 +660,9 @@ export default function Settings() {
 														{schedulePreferences[selectedDay].timeBlocks.map(
 															(block, index) => (
 																<div
+																	// Blocks have no ID and their times are edited in
+																	// place, so position is their identity.
+																	// oxlint-disable-next-line react/no-array-index-key
 																	key={index}
 																	className="flex items-center gap-3 p-3 bg-muted/30 rounded-lg border"
 																>
@@ -705,7 +720,7 @@ export default function Settings() {
 
 							<div className="flex justify-end pt-4">
 								<Button
-									onClick={handleSavePreferences}
+									onClick={() => void handleSavePreferences()}
 									disabled={!selectedSemester}
 								>
 									Save Preferences

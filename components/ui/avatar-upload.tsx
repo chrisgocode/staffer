@@ -1,12 +1,13 @@
 "use client";
 
-import { ChangeEvent } from "react";
+import { type ChangeEvent } from "react";
 import { TrashIcon, UploadIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Image from "next/image";
 import { api } from "@/convex/_generated/api";
 import { useMutation } from "convex/react";
 import { toast } from "sonner";
+import type { Id } from "@/convex/_generated/dataModel";
 
 export default function AvatarUpload({ imageUrl }: { imageUrl?: string }) {
   const generateUploadUrl = useMutation(api.users.generateUploadUrl);
@@ -31,7 +32,11 @@ export default function AvatarUpload({ imageUrl }: { imageUrl?: string }) {
         body: file,
       });
       if (!result.ok) throw new Error(`Upload failed: ${result.statusText}`);
-      const { storageId } = await result.json(); // Convex returns the file’s storage ID
+      // Convex's upload endpoint responds with the new file's storage ID.
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+      const { storageId } = (await result.json()) as {
+        storageId: Id<"_storage">;
+      };
       await updateUserAvatar({ storageId });
     } catch (err) {
       console.error("Error uploading avatar:", err);
@@ -70,7 +75,7 @@ export default function AvatarUpload({ imageUrl }: { imageUrl?: string }) {
           id="avatar-upload"
           type="file"
           className="sr-only"
-          onChange={handleAvatarUpload}
+          onChange={(event) => void handleAvatarUpload(event)}
         />
         {imageUrl && (
           <div className="absolute inset-0 bg-muted/50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-200">
@@ -78,7 +83,7 @@ export default function AvatarUpload({ imageUrl }: { imageUrl?: string }) {
               variant="ghost"
               size="icon"
               className="rounded-full"
-              onClick={handleAvatarDelete}
+              onClick={() => void handleAvatarDelete()}
             >
               <TrashIcon className="w-6 h-6 text-muted-foreground" />
             </Button>

@@ -36,7 +36,7 @@ export function parseDaysToIndices(days: string): number[] {
 		}
 	}
 
-	return indices.sort((a, b) => a - b);
+	return indices.toSorted((a, b) => a - b);
 }
 
 /**
@@ -173,7 +173,10 @@ export function getBlockedRangesFromPreferences(
 	if (!preferences) return [];
 
 	// Look up preferences for the specific semester
-	const semesterPreferences = preferences[semester];
+	// Indexing a Record hides that the key may be missing.
+	const semesterPreferences = preferences[semester] as
+		| SchedulePreferences
+		| undefined;
 	if (!semesterPreferences) return [];
 
 	const dayMap: Record<number, keyof SchedulePreferences> = {
@@ -187,7 +190,9 @@ export function getBlockedRangesFromPreferences(
 	const dayKey = dayMap[dayOfWeek];
 	if (!dayKey) return [];
 
-	const dayPref = semesterPreferences[dayKey];
+	const dayPref = semesterPreferences[dayKey] as
+		| SchedulePreferences[typeof dayKey]
+		| undefined;
 	if (!dayPref) return [];
 
 	// If full day is off, return a range covering entire day

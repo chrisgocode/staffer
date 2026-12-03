@@ -1,26 +1,22 @@
 "use client";
 
-import { useMutation, useQuery } from "convex/react";
+import { useQuery } from "convex/react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 import { EventCalendar } from "@/components/event-calendar";
 import { EventDetailDialog } from "@/components/student/event/event-detail-dialog";
 import { UpcomingEventsList } from "@/components/student/event/upcoming-events-list";
 import { StudentHeader } from "@/components/student/student-header";
 import { api } from "@/convex/_generated/api";
+import { useCalendarPreferences } from "@/hooks/use-calendar-preferences";
 import type { Event } from "@/lib/types";
 
 export default function StudentDashboard() {
-	const [isCalendarEnlarged, setIsCalendarEnlarged] = useState(false);
-	const [calendarView, setCalendarView] = useState<"month" | "week">("month");
 	const router = useRouter();
 	const searchParams = useSearchParams();
 	const user = useQuery(api.users.getCurrentUser);
 	const hasActiveAccess =
 		user?.accessStatus === "ACTIVE" && user.role === "STUDENT";
-	const updateCalendarPreferences = useMutation(
-		api.users.updateCalendarPreferences,
-	);
 	const rawEvents = useQuery(
 		api.events.listEvents,
 		hasActiveAccess ? {} : "skip",
@@ -42,25 +38,12 @@ export default function StudentDashboard() {
 
 	const isLoading = user === undefined;
 
-	// Load preferences from user
-	useEffect(() => {
-		if (user?.preferences?.ui?.calendar) {
-			const calendarPrefs = user.preferences.ui.calendar;
-			setIsCalendarEnlarged(calendarPrefs.enlarged ?? false);
-			setCalendarView(calendarPrefs.view ?? "month");
-		}
-	}, [user]);
-
-	// Save preferences when they change
-	const handleEnlargeToggle = (enlarged: boolean) => {
-		setIsCalendarEnlarged(enlarged);
-		updateCalendarPreferences({ enlarged });
-	};
-
-	const handleViewChange = (view: "month" | "week") => {
-		setCalendarView(view);
-		updateCalendarPreferences({ view });
-	};
+	const {
+		isCalendarEnlarged,
+		calendarView,
+		handleEnlargeToggle,
+		handleViewChange,
+	} = useCalendarPreferences(user?.preferences?.ui?.calendar);
 
 	// Derive state from URL instead of storing in state
 	const eventId = searchParams.get("id");
@@ -112,7 +95,7 @@ export default function StudentDashboard() {
 								isEnlarged={isCalendarEnlarged}
 								onEnlargeToggle={handleEnlargeToggle}
 								eventSignups={eventSignups}
-								initialView={calendarView}
+								view={calendarView}
 								onViewChange={handleViewChange}
 							/>
 						</div>
@@ -134,7 +117,7 @@ export default function StudentDashboard() {
 								isEnlarged={isCalendarEnlarged}
 								onEnlargeToggle={handleEnlargeToggle}
 								eventSignups={eventSignups}
-								initialView={calendarView}
+								view={calendarView}
 								onViewChange={handleViewChange}
 							/>
 						</div>

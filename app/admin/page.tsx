@@ -19,6 +19,7 @@ import {
 	AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { api } from "@/convex/_generated/api";
+import { useCalendarPreferences } from "@/hooks/use-calendar-preferences";
 import type { Id } from "@/convex/_generated/dataModel";
 import type { Event } from "@/lib/types";
 
@@ -27,7 +28,7 @@ export default function AdminDashboard() {
 	const user = useQuery(api.users.getCurrentUser);
 	const hasActiveAccess =
 		user?.accessStatus === "ACTIVE" &&
-		(user.role === "ADMIN" || user.canManageEvents === true);
+		(user.role === "ADMIN" || user.canManageEvents);
 	const events =
 		useQuery(api.events.listEvents, hasActiveAccess ? {} : "skip") ?? [];
 	const deleteEvent = useMutation(api.events.deleteEvent);
@@ -50,32 +51,14 @@ export default function AdminDashboard() {
 
 	const [createDialogOpen, setCreateDialogOpen] = useState(false);
 	const [eventToDelete, setEventToDelete] = useState<Id<"events"> | null>(null);
-	const [isCalendarEnlarged, setIsCalendarEnlarged] = useState(false);
-	const [calendarView, setCalendarView] = useState<"month" | "week">("month");
-	const updateCalendarPreferences = useMutation(
-		api.users.updateCalendarPreferences,
-	);
 	const isLoading = user === undefined;
 
-	// Load preferences from user
-	useEffect(() => {
-		if (user?.preferences?.ui?.calendar) {
-			const calendarPrefs = user.preferences.ui.calendar;
-			setIsCalendarEnlarged(calendarPrefs.enlarged ?? false);
-			setCalendarView(calendarPrefs.view ?? "month");
-		}
-	}, [user]);
-
-	// Save preferences when they change
-	const handleEnlargeToggle = (enlarged: boolean) => {
-		setIsCalendarEnlarged(enlarged);
-		updateCalendarPreferences({ enlarged });
-	};
-
-	const handleViewChange = (view: "month" | "week") => {
-		setCalendarView(view);
-		updateCalendarPreferences({ view });
-	};
+	const {
+		isCalendarEnlarged,
+		calendarView,
+		handleEnlargeToggle,
+		handleViewChange,
+	} = useCalendarPreferences(user?.preferences?.ui?.calendar);
 
 	useEffect(() => {
 		if (isLoading || hasActiveAccess) return;
@@ -100,10 +83,13 @@ export default function AdminDashboard() {
 
 	const confirmDeleteEvent = () => {
 		if (!eventToDelete) return;
-		deleteEvent({ eventId: eventToDelete });
-		toast.success("Event Deleted", {
-			description: "The event has been successfully deleted",
-		});
+		deleteEvent({ eventId: eventToDelete }).then(
+			() =>
+				toast.success("Event Deleted", {
+					description: "The event has been successfully deleted",
+				}),
+			() => toast.error("Failed to delete event"),
+		);
 		setEventToDelete(null);
 	};
 
@@ -131,7 +117,7 @@ export default function AdminDashboard() {
 								isEnlarged={isCalendarEnlarged}
 								onEnlargeToggle={handleEnlargeToggle}
 								eventSignups={eventSignups}
-								initialView={calendarView}
+								view={calendarView}
 								onViewChange={handleViewChange}
 							/>
 						</div>
@@ -155,7 +141,7 @@ export default function AdminDashboard() {
 								isEnlarged={isCalendarEnlarged}
 								onEnlargeToggle={handleEnlargeToggle}
 								eventSignups={eventSignups}
-								initialView={calendarView}
+								view={calendarView}
 								onViewChange={handleViewChange}
 							/>
 						</div>

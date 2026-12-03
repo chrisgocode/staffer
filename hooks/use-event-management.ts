@@ -6,7 +6,7 @@ import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import type { EventSignup } from "@/lib/types";
 
-export function useEventManagement(eventId: Id<"events">) {
+export function useEventManagement(eventId: Id<"events"> | undefined) {
 	const router = useRouter();
 	const [signupToRemove, setSignupToRemove] = useState<Id<"signups"> | null>(
 		null,
@@ -18,10 +18,13 @@ export function useEventManagement(eventId: Id<"events">) {
 	const deleteEvent = useMutation(api.events.deleteEvent);
 
 	const handleApprove = (signupId: Id<"signups">) => {
-		updateSignupStatus({ signupId, confirmed: true });
-		toast.success("Signup Approved", {
-			description: "The student has been scheduled for this event",
-		});
+		updateSignupStatus({ signupId, confirmed: true }).then(
+			() =>
+				toast.success("Signup Approved", {
+					description: "The student has been scheduled for this event",
+				}),
+			() => toast.error("Failed to approve signup"),
+		);
 	};
 
 	const handleRemove = (signupId: Id<"signups">) => {
@@ -29,27 +32,31 @@ export function useEventManagement(eventId: Id<"events">) {
 	};
 
 	const confirmRemoveStudent = (signups: EventSignup[]) => {
-		if (!signupToRemove) return;
+		if (!eventId || !signupToRemove) return;
 		const s = signups.find((u) => u._id === signupToRemove);
 		if (!s) return;
 		removeStudentFromEvent({
 			eventId,
 			studentId: s.studentId,
-		});
-		toast.success("Student Removed", {
-			description: "The student has been removed from this event",
-		});
+		}).then(
+			() =>
+				toast.success("Student Removed", {
+					description: "The student has been removed from this event",
+				}),
+			() => toast.error("Failed to remove student"),
+		);
 		setSignupToRemove(null);
 	};
 
 	const handleDeleteEvent = async () => {
+		if (!eventId) return;
 		try {
 			await deleteEvent({ eventId });
 			toast.success("Event Deleted", {
 				description: "The event has been successfully deleted",
 			});
 			router.push("/admin");
-		} catch (error) {
+		} catch {
 			toast.error("Failed to delete event");
 			setShowDeleteDialog(false);
 		}

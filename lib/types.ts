@@ -2,6 +2,10 @@ import type { Id } from "@/convex/_generated/dataModel";
 
 export type UserRole = "STUDENT" | "ADMIN";
 
+export function isUserRole(value: string): value is UserRole {
+	return value === "STUDENT" || value === "ADMIN";
+}
+
 export interface User {
 	_id: Id<"users">;
 	email: string;

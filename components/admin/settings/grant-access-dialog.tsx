@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/select";
 import { api } from "@/convex/_generated/api";
 import { getConvexErrorMessage } from "@/lib/convex-error";
+import { isUserRole } from "@/lib/types";
 
 export function GrantAccessDialog({ disabled = false }: { disabled?: boolean }) {
 	const grantAccess = useMutation(api.access.grantAccess);
@@ -42,7 +43,7 @@ export function GrantAccessDialog({ disabled = false }: { disabled?: boolean }) 
 		}
 	};
 
-	const handleSubmit = async (event: React.FormEvent) => {
+	const handleSubmit = async (event: React.SubmitEvent<HTMLFormElement>) => {
 		event.preventDefault();
 		if (isSaving) return;
 		setIsSaving(true);
@@ -69,7 +70,7 @@ export function GrantAccessDialog({ disabled = false }: { disabled?: boolean }) 
 				</Button>
 			</DialogTrigger>
 			<DialogContent>
-				<form onSubmit={handleSubmit} className="space-y-6">
+				<form onSubmit={(event) => void handleSubmit(event)} className="space-y-6">
 					<DialogHeader>
 						<DialogTitle>Grant access</DialogTitle>
 						<DialogDescription>
@@ -86,7 +87,6 @@ export function GrantAccessDialog({ disabled = false }: { disabled?: boolean }) 
 								placeholder="person@bu.edu"
 								value={email}
 								onChange={(event) => setEmail(event.target.value)}
-								autoFocus
 								required
 							/>
 						</div>
@@ -94,9 +94,9 @@ export function GrantAccessDialog({ disabled = false }: { disabled?: boolean }) 
 							<Label htmlFor="grant-access-role">Role</Label>
 							<Select
 								value={role}
-								onValueChange={(value) =>
-									setRole(value as "ADMIN" | "STUDENT")
-								}
+								onValueChange={(value) => {
+									if (isUserRole(value)) setRole(value);
+								}}
 							>
 								<SelectTrigger id="grant-access-role" className="w-full">
 									<SelectValue />
