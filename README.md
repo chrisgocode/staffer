@@ -19,6 +19,8 @@ npm install
 npm run dev
 ```
 
+To run the frontend as the Cloudflare Worker it deploys as (built with [OpenNext](https://opennext.js.org/cloudflare) and served by `wrangler dev`), run `bun run preview` with `NEXT_PUBLIC_CONVEX_URL` set, e.g. in `.env.local`. `npm run dev` stays the everyday dev server.
+
 If you're reading this README on GitHub and want to use this template, run:
 
 ```
