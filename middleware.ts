@@ -3,9 +3,9 @@ import {
   createRouteMatcher,
   nextjsMiddlewareRedirect,
 } from "@convex-dev/auth/nextjs/server";
+import { isProtectedRoute } from "@/lib/protected-routes";
 
 const isUnauthorizedPage = createRouteMatcher(["/unauthorized"]);
-const isProtectedRoute = createRouteMatcher(["/student", "/admin"]);
 
 export default convexAuthNextjsMiddleware(async (request, { convexAuth }) => {
   // Allow access to unauthorized page without authentication
