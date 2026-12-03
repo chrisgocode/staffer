@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.2](https://github.com/chrisgocode/staffer/compare/v0.1.1...v0.1.2) (2026-12-03)
+
+
+### Dependencies
+
+* bump @convex-dev/auth to 0.0.95 (GHSA-c3rg-jwq9-3233) ([#60](https://github.com/chrisgocode/staffer/issues/60)) ([46de668](https://github.com/chrisgocode/staffer/commit/46de668ca24637bfe6460029a4816f054c2518b8))
+* bump zod to 4.6.7 (GHSA-mrhx-c7xc-m3w5) ([#61](https://github.com/chrisgocode/staffer/issues/61)) ([61b7dd5](https://github.com/chrisgocode/staffer/commit/61b7dd5446fe5da3571e9cc368f76afaa3f9b7b7))
+
 ## [0.1.1](https://github.com/chrisgocode/staffer/compare/v0.1.0...v0.1.1) (2026-12-02)
 
 
