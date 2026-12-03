@@ -11,42 +11,53 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+async function sha256(value: string) {
+	return new Uint8Array(
+		await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)),
+	);
+}
+
+function jsonError(status: number, error: string) {
+	return new Response(JSON.stringify({ error }), {
+		status,
+		headers: { "Content-Type": "application/json" },
+	});
+}
+
+/** Compares two secrets in time that depends on neither their content nor length. */
+async function secretsMatch(provided: string, expected: string) {
+	const [a, b] = await Promise.all([sha256(provided), sha256(expected)]);
+	let difference = 0;
+	for (let i = 0; i < a.length; i++) difference |= a[i] ^ b[i];
+	return difference === 0;
+}
+
+/**
+ * Checks the scraper's `Authorization: Bearer <HTTP_API_KEY>` header. Returns
+ * the error response to send, or null when the request may proceed.
+ */
+async function authorizeScraper(request: Request): Promise<Response | null> {
+	const apiKey = process.env.HTTP_API_KEY;
+	if (!apiKey) return jsonError(500, "API key not configured");
+
+	const authHeader = request.headers.get("Authorization");
+	if (!authHeader?.startsWith("Bearer ")) {
+		return jsonError(401, "Missing or invalid Authorization header");
+	}
+	if (!(await secretsMatch(authHeader.slice("Bearer ".length), apiKey))) {
+		return jsonError(401, "Invalid API key");
+	}
+	return null;
+}
+
 // Upload holidays endpoint
 http.route({
 	path: "/calendar/uploadHolidays",
 	method: "POST",
 	handler: httpAction(async (ctx, request) => {
 		try {
-			// Authenticate request using API key
-			const apiKey = process.env.HTTP_API_KEY;
-			if (!apiKey) {
-				return new Response(
-					JSON.stringify({ error: "API key not configured" }),
-					{
-						status: 500,
-						headers: { "Content-Type": "application/json" },
-					},
-				);
-			}
-
-			const authHeader = request.headers.get("Authorization");
-			if (!authHeader || !authHeader.startsWith("Bearer ")) {
-				return new Response(
-					JSON.stringify({ error: "Missing or invalid Authorization header" }),
-					{
-						status: 401,
-						headers: { "Content-Type": "application/json" },
-					},
-				);
-			}
-
-			const providedKey = authHeader.substring(7); // Remove "Bearer " prefix
-			if (providedKey !== apiKey) {
-				return new Response(JSON.stringify({ error: "Invalid API key" }), {
-					status: 401,
-					headers: { "Content-Type": "application/json" },
-				});
-			}
+			const unauthorized = await authorizeScraper(request);
+			if (unauthorized) return unauthorized;
 
 			// Parse request body
 			let body: unknown;
@@ -273,35 +284,8 @@ http.route({
 	method: "POST",
 	handler: httpAction(async (ctx, request) => {
 		try {
-			const apiKey = process.env.HTTP_API_KEY;
-			if (!apiKey) {
-				return new Response(
-					JSON.stringify({ error: "API key not configured" }),
-					{
-						status: 500,
-						headers: { "Content-Type": "application/json" },
-					},
-				);
-			}
-
-			const authHeader = request.headers.get("Authorization");
-			if (!authHeader || !authHeader.startsWith("Bearer ")) {
-				return new Response(
-					JSON.stringify({ error: "Missing or invalid Authorization header" }),
-					{
-						status: 401,
-						headers: { "Content-Type": "application/json" },
-					},
-				);
-			}
-
-			const providedKey = authHeader.substring(7); // Remove "Bearer " prefix
-			if (providedKey !== apiKey) {
-				return new Response(JSON.stringify({ error: "Invalid API key" }), {
-					status: 401,
-					headers: { "Content-Type": "application/json" },
-				});
-			}
+			const unauthorized = await authorizeScraper(request);
+			if (unauthorized) return unauthorized;
 
 			// Parse request body
 			let body: unknown;
@@ -647,9 +631,7 @@ function generateICS(
 
 				const dtstart = formatICSDateTime(startDateTime);
 				const dtend = formatICSDateTime(endDateTime);
-				const dtstamp = formatICSDateTime(
-					new Date(item.eventUpdatedAt).toISOString(),
-				);
+				const dtstamp = formatICSUtc(item.eventUpdatedAt);
 
 				lines.push("BEGIN:VEVENT");
 				lines.push(`UID:${item.signupId}-${timeslot.startTime}@nc-events`);
@@ -708,7 +690,7 @@ function generateICS(
 
 			const dtstart = formatICSDateTime(startDateTime);
 			const dtend = formatICSDateTime(endDateTime);
-			const dtstamp = formatICSDateTime(new Date().toISOString());
+			const dtstamp = formatICSUtc(Date.now());
 
 			// Calculate end date: use semester end date if available, otherwise fall back to 16 weeks
 			let lastDay: string;
@@ -818,7 +800,7 @@ function generateICS(
 
 			const dtstart = formatICSDateTime(startDateTime);
 			const dtend = formatICSDateTime(endDateTime);
-			const dtstamp = formatICSDateTime(new Date().toISOString());
+			const dtstamp = formatICSUtc(Date.now());
 
 			lines.push("BEGIN:VEVENT");
 			lines.push(
@@ -840,7 +822,7 @@ function generateICS(
 
 	lines.push("END:VCALENDAR");
 
-	return lines.join("\r\n");
+	return lines.map(foldICSLine).join("\r\n");
 }
 
 // Format datetime string to ICS format (YYYYMMDDTHHMMSS) in local time
@@ -853,6 +835,35 @@ function formatICSDateTime(dateTimeString: string): string {
 	const minutes = String(date.getMinutes()).padStart(2, "0");
 	const seconds = String(date.getSeconds()).padStart(2, "0");
 	return `${year}${month}${day}T${hours}${minutes}${seconds}`;
+}
+
+// RFC 5545 §3.1: lines longer than 75 octets continue on the next line after
+// CRLF and a space. Splits fall between characters, never inside a UTF-8
+// sequence.
+function foldICSLine(line: string): string {
+	const encoder = new TextEncoder();
+	const parts: string[] = [];
+	let current = "";
+	let currentOctets = 0;
+	for (const char of line) {
+		const octets = encoder.encode(char).length;
+		// Continuation lines spend one octet on their leading space.
+		const limit = parts.length === 0 ? 75 : 74;
+		if (currentOctets + octets > limit) {
+			parts.push(current);
+			current = "";
+			currentOctets = 0;
+		}
+		current += char;
+		currentOctets += octets;
+	}
+	parts.push(current);
+	return parts.join("\r\n ");
+}
+
+// A moment as an ICS UTC date-time (YYYYMMDDTHHMMSSZ). DTSTAMP must be UTC.
+function formatICSUtc(epochMs: number): string {
+	return `${new Date(epochMs).toISOString().slice(0, 19).replaceAll(/[-:]/g, "")}Z`;
 }
 
 // The last second of a New York calendar day (YYYY-MM-DD), as an ICS UTC
@@ -879,9 +890,12 @@ function parseISODateLocal(dateStr: string): Date {
 	return new Date(year, month - 1, day);
 }
 
-// Escape special characters in ICS text fields
+// Escape special characters in ICS text fields. Every line break (CRLF, CR,
+// or LF) becomes an escaped \n: a raw CR would start a new property line in
+// many calendar clients.
 function escapeICSText(text: string): string {
 	return text
+		.replace(/\r\n?/g, "\n")
 		.replace(/\\/g, "\\\\")
 		.replace(/;/g, "\\;")
 		.replace(/,/g, "\\,")
