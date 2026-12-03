@@ -133,6 +133,17 @@ describe("class conflict detection in the schedule editor", () => {
 		},
 	};
 
+	test("the editor skips classes without a meeting time instead of crashing", () => {
+		const ranges = getAllBlockedRanges(
+			[{ days: "Mo", startTime: "TBA", endTime: "TBA", dates: "" }],
+			undefined,
+			"Spring 2026",
+			0,
+		);
+		expect(ranges).toEqual([]);
+		expect(doesShiftConflict("09:00", "10:00", ranges)).toBe(false);
+	});
+
 	test("parses registrar day codes and 12-hour times", () => {
 		expect(parseDaysToIndices("ThTuTh")).toEqual([1, 3]);
 		expect(parse12HourTo24Hour("12:15 am")).toBe("00:15");

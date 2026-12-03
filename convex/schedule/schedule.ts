@@ -7,7 +7,24 @@ import {
 	getUserAccess,
 	requireAdmin,
 } from "../permissions";
-import { doesShiftConflict, getAllBlockedRanges } from "./conflictUtils";
+import {
+	doesShiftConflict,
+	getAllBlockedRanges,
+	type SemesterDates,
+} from "../../lib/schedule-conflict-utils";
+import type { QueryCtx } from "../_generated/server";
+
+/** The semester's dates, so class conflicts can skip other terms' classes. */
+async function findSemesterDates(
+	ctx: QueryCtx,
+	semester: string,
+): Promise<SemesterDates | undefined> {
+	const dates = await ctx.db
+		.query("semesters")
+		.withIndex("by_semester", (q) => q.eq("semester", semester))
+		.first();
+	return dates ?? undefined;
+}
 
 const SHIFT_TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -422,6 +439,7 @@ export const addShift = mutation({
 			undefined, // Ignore preferences - admins can schedule over them
 			schedule.semester,
 			args.dayOfWeek,
+			await findSemesterDates(ctx, schedule.semester),
 		);
 
 		if (doesShiftConflict(args.startTime, args.endTime, blockedRanges)) {
@@ -488,6 +506,7 @@ export const updateShift = mutation({
 			undefined, // Ignore preferences - admins can schedule over them
 			schedule.semester,
 			updatedDayOfWeek,
+			await findSemesterDates(ctx, schedule.semester),
 		);
 
 		if (doesShiftConflict(updatedStartTime, updatedEndTime, blockedRanges)) {
@@ -535,6 +554,7 @@ export const publishSchedule = mutation({
 
 		// Weekday names for error messages
 		const dayNames = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+		const dates = await findSemesterDates(ctx, args.semester);
 
 		// Validate each shift against student's class schedule
 		for (const shift of args.shifts) {
@@ -556,6 +576,7 @@ export const publishSchedule = mutation({
 				undefined, // Ignore preferences - admins can schedule over them
 				args.semester,
 				dayOfWeek,
+				dates,
 			);
 
 			if (doesShiftConflict(shift.startTime, shift.endTime, blockedRanges)) {
