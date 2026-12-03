@@ -206,7 +206,8 @@
     },
     {
       "files": [
-        "tests/**"
+        "tests/**",
+        "holiday-scraper/test/**"
       ],
       "plugins": [
         "jest"

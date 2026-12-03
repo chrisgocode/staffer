@@ -40,7 +40,6 @@ updates:
           - "minor"
           - "patch"
 
-  # The holiday scraper Worker, replacing the Python parser above.
   - package-ecosystem: "bun"
     directory: "/holiday-scraper"
     commit-message:

@@ -1,10 +1,5 @@
 name: Holiday Scraper Worker
 
-# Typechecks and tests the holiday scraper Worker (holiday-scraper/) on PRs
-# that touch it. It has no deploy job yet.
-#
-# `pull_request`, never `pull_request_target`: it runs the PR's code, and needs
-# no secrets.
 on:
   pull_request:
     paths:

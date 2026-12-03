@@ -5,6 +5,40 @@ import drifted from "./fixtures/drifted-two-column.json";
 
 const TODAY = "2026-12-03";
 const current = readCalendar(page, TODAY);
+const content = page.content.rendered;
+
+function withContent(rendered: string) {
+	return { content: { rendered } };
+}
+
+function pageWithOneSemester(header: string, rows: string) {
+	return withContent(
+		`<table><tr><th colspan="3">${header}</th></tr>${rows}</table>`,
+	);
+}
+
+function readOneSemester(header: string, rows: string) {
+	return readCalendar(pageWithOneSemester(header, rows), TODAY);
+}
+
+function row(...cells: string[]): string {
+	return `<tr>${cells.map((cell) => `<td>${cell}</td>`).join("")}</tr>`;
+}
+
+function withWeekdayColumnBeforeEveryDay(rendered: string): string {
+	return rendered.replaceAll(
+		'<td style="text-align:center;">',
+		'<td>Wk</td><td style="text-align:center;">',
+	);
+}
+
+function swapFirst(rendered: string, a: string, b: string): string {
+	return rendered.replace(a, "\0").replace(b, a).replace("\0", b);
+}
+
+function failingChecks(report: ReturnType<typeof readCalendar>) {
+	return report.checks.filter((check) => !check.ok);
+}
 
 describe("today's split month/day layout", () => {
 	const report = current;
@@ -131,9 +165,7 @@ describe("today's split month/day layout", () => {
 	});
 });
 
-describe("a drifted but valid page", () => {
-	// Today's data in BU's older two-column layout: "September 2 | Classes Begin",
-	// with no month tokens and single-column semester headers.
+describe("today's data in BU's older two-column layout", () => {
 	const report = readCalendar(drifted, TODAY);
 
 	test("still reads the same semesters and holidays, and passes every check", () => {
@@ -152,17 +184,9 @@ describe("a drifted but valid page", () => {
 	});
 });
 
-describe("a page with an extra column", () => {
-	// A weekday column added before every day cell.
+describe("a page with a weekday column before every day", () => {
 	const report = readCalendar(
-		{
-			content: {
-				rendered: page.content.rendered.replaceAll(
-					'<td style="text-align:center;">',
-					'<td>Wk</td><td style="text-align:center;">',
-				),
-			},
-		},
+		withContent(withWeekdayColumnBeforeEveryDay(content)),
 		TODAY,
 	);
 
@@ -176,20 +200,8 @@ describe("a page with an extra column", () => {
 });
 
 describe("rows read by meaning", () => {
-	const fall = (header: string, rows: string) =>
-		readCalendar(
-			{
-				content: {
-					rendered: `<table><tr><th colspan="3">${header}</th></tr>${rows}</table>`,
-				},
-			},
-			TODAY,
-		);
-	const row = (...cells: string[]) =>
-		`<tr>${cells.map((c) => `<td>${c}</td>`).join("")}</tr>`;
-
 	test("a range into January moves later rows into the next year", () => {
-		const report = fall(
+		const report = readOneSemester(
 			"Fall 2027",
 			row("SEP", "2", "Classes Begin") +
 				row("DEC", "9", "Last Day of Classes") +
@@ -213,7 +225,10 @@ describe("rows read by meaning", () => {
 	});
 
 	test("a day range that wraps into the next month", () => {
-		const report = fall("Fall 2027", row("NOV", "29-2", "Thanksgiving Recess"));
+		const report = readOneSemester(
+			"Fall 2027",
+			row("NOV", "29-2", "Thanksgiving Recess"),
+		);
 		expect(report.holidays.map((h) => h.date)).toEqual([
 			"2027-11-29",
 			"2027-11-30",
@@ -223,7 +238,7 @@ describe("rows read by meaning", () => {
 	});
 
 	test("a semester header with more text after the year", () => {
-		const report = fall(
+		const report = readOneSemester(
 			"Summer 2027 (12-week session)",
 			row("MAY", "18", "Classes Begin") +
 				row("AUG", "6", "Last Day of Classes"),
@@ -238,7 +253,10 @@ describe("rows read by meaning", () => {
 	});
 
 	test("an empty trailing cell isn't taken as the description", () => {
-		const report = fall("Fall 2027", row("SEP", "2", "Classes Begin", ""));
+		const report = readOneSemester(
+			"Fall 2027",
+			row("SEP", "2", "Classes Begin", ""),
+		);
 		expect(report.semesters[0]?.startDate).toBe("2027-09-02");
 		expect(report.drift).toEqual([
 			`Fall 2027: row "SEP | 2 | Classes Begin | " isn't a month / day / description row`,
@@ -247,11 +265,6 @@ describe("rows read by meaning", () => {
 });
 
 describe("a page that fails a check", () => {
-	const content = page.content.rendered;
-	const withContent = (rendered: string) => ({ content: { rendered } });
-	const failing = (report: ReturnType<typeof readCalendar>) =>
-		report.checks.filter((c) => !c.ok);
-
 	test("semester-bounds: a semester with no last day of classes", () => {
 		const report = readCalendar(
 			withContent(
@@ -262,7 +275,7 @@ describe("a page that fails a check", () => {
 			),
 			TODAY,
 		);
-		expect(failing(report)).toEqual([
+		expect(failingChecks(report)).toEqual([
 			{
 				name: "semester-bounds",
 				ok: false,
@@ -284,21 +297,18 @@ describe("a page that fails a check", () => {
 		]);
 	});
 
-	test("semester-bounds: a semester that ends before it starts", () => {
-		// Summer 2027's MAY 18 and AUG 6 labels swapped.
+	test("semester-bounds: Summer 2027's first and last day labels swapped", () => {
 		const report = readCalendar(
 			withContent(
-				content
-					.replace("Classes Begin; first six-week session begins", "SWAP")
-					.replace(
-						"Last Day of Classes: second six-week session ends",
-						"Classes Begin; first six-week session begins",
-					)
-					.replace("SWAP", "Last Day of Classes: second six-week session ends"),
+				swapFirst(
+					content,
+					"Classes Begin; first six-week session begins",
+					"Last Day of Classes: second six-week session ends",
+				),
 			),
 			TODAY,
 		);
-		expect(failing(report).map((c) => [c.name, c.problems[0]])).toEqual([
+		expect(failingChecks(report).map((c) => [c.name, c.problems[0]])).toEqual([
 			[
 				"semester-bounds",
 				"Summer 2027 ends (2027-05-18) before it starts (2027-08-06)",
@@ -312,7 +322,7 @@ describe("a page that fails a check", () => {
 
 	test("next-fall-and-spring: the next Fall isn't published yet", () => {
 		const report = readCalendar(page, "2027-09-15");
-		expect(failing(report)).toEqual([
+		expect(failingChecks(report)).toEqual([
 			{
 				name: "next-fall-and-spring",
 				ok: false,
@@ -331,7 +341,7 @@ describe("a page that fails a check", () => {
 			),
 			TODAY,
 		);
-		expect(failing(report)).toEqual([
+		expect(failingChecks(report)).toEqual([
 			{
 				name: "holidays-inside-semesters",
 				ok: false,
@@ -349,7 +359,7 @@ describe("a page that fails a check", () => {
 			),
 			TODAY,
 		);
-		expect(failing(report)).toEqual([
+		expect(failingChecks(report)).toEqual([
 			{
 				name: "holidays-per-year",
 				ok: false,
