@@ -23,7 +23,10 @@ export const listEvents = query({
 	returns: v.array(eventSchema),
 	handler: async (ctx) => {
 		if (!(await getActiveIdentity(ctx))) return [];
-		return await ctx.db.query("events").withIndex("by_start_time").collect();
+		return await ctx.db
+			.query("events")
+			.withIndex("by_start_and_end_time")
+			.collect();
 	},
 });
 
@@ -55,16 +58,15 @@ export const getEventsByDateRange = query({
 	returns: v.array(eventSchema),
 	handler: async (ctx, args) => {
 		if (!(await getActiveIdentity(ctx))) return [];
-		return await ctx.db
+		const startedBeforeRangeEnd = await ctx.db
 			.query("events")
-			.withIndex("by_start_and_end_time")
-			.filter((q) =>
-				q.and(
-					q.lte(q.field("startTime"), args.endDate),
-					q.gte(q.field("endTime"), args.startDate),
-				),
+			.withIndex("by_start_and_end_time", (q) =>
+				q.lte("startTime", args.endDate),
 			)
 			.collect();
+		return startedBeforeRangeEnd.filter(
+			(event) => event.endTime >= args.startDate,
+		);
 	},
 });
 
@@ -121,7 +123,7 @@ export const updateEvent = mutation({
 		await requireEventManager(ctx);
 
 		// Fetch existing event to validate time changes
-		const existingEvent = await ctx.db.get(args.eventId);
+		const existingEvent = await ctx.db.get("events", args.eventId);
 		if (!existingEvent) {
 			throw new Error("Event not found");
 		}
@@ -162,7 +164,7 @@ export const updateEvent = mutation({
 			}
 		}
 
-		await ctx.db.patch(args.eventId, updateData);
+		await ctx.db.patch("events", args.eventId, updateData);
 		return null;
 	},
 });
@@ -176,7 +178,7 @@ export const deleteEvent = mutation({
 	handler: async (ctx, args) => {
 		await requireEventManager(ctx);
 
-		await ctx.db.delete(args.eventId);
+		await ctx.db.delete("events", args.eventId);
 		return null;
 	},
 });
@@ -192,7 +194,7 @@ export const removeStudentFromEvent = mutation({
 		await requireEventManager(ctx);
 
 		// Check if event exists
-		const event = await ctx.db.get(args.eventId);
+		const event = await ctx.db.get("events", args.eventId);
 		if (!event) {
 			throw new Error("Event not found");
 		}
@@ -210,18 +212,17 @@ export const removeStudentFromEvent = mutation({
 
 		// If the signup was scheduled, free up a spot on the event
 		if (signup.status === "SCHEDULED") {
-			const event = await ctx.db.get(args.eventId);
-			if (event) {
-				const newSpotsAvailable = Math.min(
-					event.spotsTotal,
-					event.spotsAvailable + 1,
-				);
-				await ctx.db.patch(args.eventId, { spotsAvailable: newSpotsAvailable });
-			}
+			const newSpotsAvailable = Math.min(
+				event.spotsTotal,
+				event.spotsAvailable + 1,
+			);
+			await ctx.db.patch("events", args.eventId, {
+				spotsAvailable: newSpotsAvailable,
+			});
 		}
 
 		// Remove the signup
-		await ctx.db.delete(signup._id);
+		await ctx.db.delete("signups", signup._id);
 		return null;
 	},
 });

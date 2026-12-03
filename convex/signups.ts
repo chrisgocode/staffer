@@ -32,11 +32,11 @@ export const signupForEvent = mutation({
 		// Auto-generate calendar token if user doesn't have one
 		if (!user.calendarToken) {
 			const token = generateSecureToken();
-			await ctx.db.patch(userId, { calendarToken: token });
+			await ctx.db.patch("users", userId, { calendarToken: token });
 		}
 
 		// Check if event exists
-		const event = await ctx.db.get(args.eventId);
+		const event = await ctx.db.get("events", args.eventId);
 		if (!event) {
 			throw new Error("Event not found");
 		}
@@ -90,7 +90,7 @@ export const editSignupEvent = mutation({
 		const userId = user._id;
 
 		// Get the signup
-		const signup = await ctx.db.get(args.signupId);
+		const signup = await ctx.db.get("signups", args.signupId);
 		if (!signup) {
 			throw new Error("Signup not found");
 		}
@@ -101,7 +101,7 @@ export const editSignupEvent = mutation({
 		}
 
 		// Get the event to validate time slots
-		const event = await ctx.db.get(signup.eventId);
+		const event = await ctx.db.get("events", signup.eventId);
 		if (!event) {
 			throw new Error("Event not found");
 		}
@@ -119,7 +119,7 @@ export const editSignupEvent = mutation({
 		}
 
 		// Update the signup with new time slots; reset status to PENDING
-		await ctx.db.patch(args.signupId, {
+		await ctx.db.patch("signups", args.signupId, {
 			timeslots: [{ startTime: args.timeSlotStart, endTime: args.timeSlotEnd }],
 			status: "PENDING",
 		});
@@ -139,7 +139,7 @@ export const cancelSignup = mutation({
 		const userId = user._id;
 
 		// Get the signup
-		const signup = await ctx.db.get(args.signupId);
+		const signup = await ctx.db.get("signups", args.signupId);
 		if (!signup) {
 			throw new Error("Signup not found");
 		}
@@ -151,19 +151,19 @@ export const cancelSignup = mutation({
 
 		// If signup was scheduled, free up a spot
 		if (signup.status === "SCHEDULED") {
-			const event = await ctx.db.get(signup.eventId);
+			const event = await ctx.db.get("events", signup.eventId);
 			if (event) {
 				const newSpotsAvailable = Math.min(
 					event.spotsTotal,
 					event.spotsAvailable + 1,
 				);
-				await ctx.db.patch(signup.eventId, {
+				await ctx.db.patch("events", signup.eventId, {
 					spotsAvailable: newSpotsAvailable,
 				});
 			}
 		}
 		// Delete the signup
-		await ctx.db.delete(args.signupId);
+		await ctx.db.delete("signups", args.signupId);
 		return null;
 	},
 });
@@ -193,7 +193,7 @@ export const getEventSignups = query({
 		if (!identity) return [];
 		const userId = identity.user._id;
 
-		const event = await ctx.db.get(args.eventId);
+		const event = await ctx.db.get("events", args.eventId);
 		if (!event) {
 			throw new Error("Event not found");
 		}
@@ -213,7 +213,7 @@ export const getEventSignups = query({
 		// this will collect all imageUrls for each user
 		const enrichedSignups = await Promise.all(
 			signups.map(async (signup) => {
-				const student = await ctx.db.get(signup.studentId);
+				const student = await ctx.db.get("users", signup.studentId);
 				let studentImageUrl: string | undefined;
 
 				if (student) {
@@ -277,27 +277,14 @@ export const getEventSignupsBatch = query({
 				status: "PENDING" | "SCHEDULED";
 				timeslots: Array<{ startTime: string; endTime: string }>;
 			}>
-		> = {} as Record<
-			Id<"events">,
-			Array<{
-				_id: Id<"signups">;
-				_creationTime: number;
-				eventId: Id<"events">;
-				studentId: Id<"users">;
-				studentName: string;
-				studentEmail: string;
-				studentImageUrl?: string;
-				status: "PENDING" | "SCHEDULED";
-				timeslots: Array<{ startTime: string; endTime: string }>;
-			}>
-		>;
+		> = {};
 
 		// Check if user has event manager access (admin or canManageEvents)
 		const hasEventManagerAccess = await isEventManager(ctx);
 
 		// Fetch signups for each event
 		for (const eventId of args.eventIds) {
-			const event = await ctx.db.get(eventId);
+			const event = await ctx.db.get("events", eventId);
 			if (!event) {
 				continue;
 			}
@@ -315,7 +302,7 @@ export const getEventSignupsBatch = query({
 			// Enrich signups with image URLs
 			const enrichedSignups = await Promise.all(
 				signups.map(async (signup) => {
-					const student = await ctx.db.get(signup.studentId);
+					const student = await ctx.db.get("users", signup.studentId);
 					let studentImageUrl: string | undefined;
 
 					if (student) {
@@ -372,7 +359,7 @@ export const getPublicEventSignups = query({
 		// this will collect all imageUrls for each user
 		const enrichedSignups = await Promise.all(
 			signups.map(async (signup) => {
-				const student = await ctx.db.get(signup.studentId);
+				const student = await ctx.db.get("users", signup.studentId);
 				let studentImageUrl: string | undefined;
 
 				if (student) {
@@ -438,19 +425,7 @@ export const getPublicEventSignupsBatch = query({
 				status: "PENDING" | "SCHEDULED";
 				timeslots: Array<{ startTime: string; endTime: string }>;
 			}>
-		> = {} as Record<
-			Id<"events">,
-			Array<{
-				_id: Id<"signups">;
-				_creationTime: number;
-				eventId: Id<"events">;
-				studentId: Id<"users">;
-				studentName: string;
-				studentImageUrl?: string;
-				status: "PENDING" | "SCHEDULED";
-				timeslots: Array<{ startTime: string; endTime: string }>;
-			}>
-		>;
+		> = {};
 
 		// Fetch signups for each event
 		for (const eventId of args.eventIds) {
@@ -462,7 +437,7 @@ export const getPublicEventSignupsBatch = query({
 			// Enrich signups with image URLs
 			const enrichedSignups = await Promise.all(
 				signups.map(async (signup) => {
-					const student = await ctx.db.get(signup.studentId);
+					const student = await ctx.db.get("users", signup.studentId);
 					let studentImageUrl: string | undefined;
 
 					if (student) {
@@ -529,7 +504,7 @@ export const getUserSignups = query({
 		// Get event details for each signup, filtering out signups for non-existent events
 		const signupsWithEvents = await Promise.all(
 			signups.map(async (signup) => {
-				const event = await ctx.db.get(signup.eventId);
+				const event = await ctx.db.get("events", signup.eventId);
 				if (!event) {
 					// Return null for signups with non-existent events
 					return null;
@@ -621,7 +596,7 @@ export const confirmSignup = mutation({
 		await requireEventManager(ctx);
 
 		// Check if signup exists
-		const signup = await ctx.db.get(args.signupId);
+		const signup = await ctx.db.get("signups", args.signupId);
 		if (!signup) {
 			throw new Error("Signup not found");
 		}
@@ -629,17 +604,17 @@ export const confirmSignup = mutation({
 		const previousStatus = signup.status;
 
 		// Update the signup status based on confirmation
-		await ctx.db.patch(args.signupId, {
+		await ctx.db.patch("signups", args.signupId, {
 			status: args.confirmed ? "SCHEDULED" : "PENDING",
 		});
 
 		// Adjust spotsAvailable if status changes across scheduled boundary
-		const event = await ctx.db.get(signup.eventId);
+		const event = await ctx.db.get("events", signup.eventId);
 		if (event) {
 			if (previousStatus !== "SCHEDULED" && args.confirmed) {
 				// PENDING -> SCHEDULED: consume a spot
 				const newSpotsAvailable = Math.max(0, event.spotsAvailable - 1);
-				await ctx.db.patch(signup.eventId, {
+				await ctx.db.patch("events", signup.eventId, {
 					spotsAvailable: newSpotsAvailable,
 				});
 			} else if (previousStatus === "SCHEDULED" && !args.confirmed) {
@@ -648,7 +623,7 @@ export const confirmSignup = mutation({
 					event.spotsTotal,
 					event.spotsAvailable + 1,
 				);
-				await ctx.db.patch(signup.eventId, {
+				await ctx.db.patch("events", signup.eventId, {
 					spotsAvailable: newSpotsAvailable,
 				});
 			}
@@ -668,26 +643,26 @@ export const deleteSignup = mutation({
 		await requireEventManager(ctx);
 
 		// Check if signup exists
-		const signup = await ctx.db.get(args.signupId);
+		const signup = await ctx.db.get("signups", args.signupId);
 		if (!signup) {
 			throw new Error("Signup not found");
 		}
 
 		// If signup was scheduled, free up a spot
 		if (signup.status === "SCHEDULED") {
-			const event = await ctx.db.get(signup.eventId);
+			const event = await ctx.db.get("events", signup.eventId);
 			if (event) {
 				const newSpotsAvailable = Math.min(
 					event.spotsTotal,
 					event.spotsAvailable + 1,
 				);
-				await ctx.db.patch(signup.eventId, {
+				await ctx.db.patch("events", signup.eventId, {
 					spotsAvailable: newSpotsAvailable,
 				});
 			}
 		}
 		// Delete the signup
-		await ctx.db.delete(args.signupId);
+		await ctx.db.delete("signups", args.signupId);
 		return null;
 	},
 });

@@ -17,13 +17,10 @@ export default function SchedulePage() {
 
 	useEffect(() => {
 		if (isLoading || hasActiveAccess) return;
-		router.replace(
-			user?.accessStatus === "REVOKED"
-				? "/unauthorized"
-				: user
-					? "/admin"
-					: "/",
-		);
+		let destination: "/" | "/admin" | "/unauthorized" = "/";
+		if (user?.accessStatus === "REVOKED") destination = "/unauthorized";
+		else if (user) destination = "/admin";
+		router.replace(destination);
 	}, [user, isLoading, hasActiveAccess, router]);
 
 	if (isLoading) {

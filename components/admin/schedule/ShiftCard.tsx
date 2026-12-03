@@ -1,3 +1,6 @@
+// Pointer-only drag, resize and click editor for the admin schedule. It has no
+// keyboard equivalent yet, so the static-element rules are off for this file.
+/* oxlint-disable jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */
 import { X } from "lucide-react";
 import type { Id } from "@/convex/_generated/dataModel";
 import { getShiftPosition } from "@/lib/schedule-utils";

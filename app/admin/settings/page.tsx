@@ -43,6 +43,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { getConvexErrorMessage } from "@/lib/convex-error";
+import { isUserRole } from "@/lib/types";
 
 type PendingAction =
 	| { type: "role"; email: string; role: "ADMIN" | "STUDENT" }
@@ -262,7 +263,7 @@ export default function Settings() {
 										<Input
 											disabled={!isEditingName}
 											value={
-												isEditingName && editedName != null
+												isEditingName && editedName !== null
 													? editedName
 													: user.name
 											}
@@ -313,20 +314,26 @@ export default function Settings() {
 							</div>
 						</CardHeader>
 						<CardContent className="space-y-6">
-							{grants === undefined ? (
+							{grants === undefined && (
 								<div className="flex justify-center py-8">
 									<Spinner />
 								</div>
-							) : grants.length === 0 ? (
+							)}
+							{grants?.length === 0 && (
 								<div className="flex flex-col items-start gap-3 rounded-lg border border-dashed p-4 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
 									<span>
 										Import the current whitelist before managing access.
 									</span>
-									<Button variant="outline" size="sm" onClick={handleMigration}>
+									<Button
+										variant="outline"
+										size="sm"
+										onClick={() => void handleMigration()}
+									>
 										Import whitelist
 									</Button>
 								</div>
-							) : (
+							)}
+							{grants !== undefined && grants.length > 0 && (
 								<div className="space-y-3">
 									<div className="flex items-center gap-3">
 										<div className="relative min-w-0 flex-1">
@@ -367,21 +374,17 @@ export default function Settings() {
 												: "No users to display."}
 										</div>
 									) : (
-										<div
+										<section
 											className="h-128 divide-y overflow-y-scroll overscroll-contain rounded-lg border"
-											role="region"
 											aria-label="People with access"
 											tabIndex={0}
 										>
 											{matchingGrants.map((grant) => {
 												const isPending =
 													grant.status === "ACTIVE" && !grant.hasSignedIn;
-												const statusLabel =
-													grant.status === "REVOKED"
-														? "Revoked"
-														: isPending
-															? "Awaiting sign-in"
-															: "Active";
+												let statusLabel = "Active";
+												if (grant.status === "REVOKED") statusLabel = "Revoked";
+												else if (isPending) statusLabel = "Awaiting sign-in";
 												return (
 													<div
 														key={grant._id}
@@ -403,13 +406,14 @@ export default function Settings() {
 														<Select
 															value={grant.role}
 															disabled={grant.status === "REVOKED"}
-															onValueChange={(value) =>
+															onValueChange={(value) => {
+																if (!isUserRole(value)) return;
 																setPendingAction({
 																	type: "role",
 																	email: grant.email,
-																	role: value as "ADMIN" | "STUDENT",
-																})
-															}
+																	role: value,
+																});
+															}}
 														>
 															<SelectTrigger
 																className="w-full"
@@ -480,7 +484,7 @@ export default function Settings() {
 													</div>
 												);
 											})}
-										</div>
+										</section>
 									)}
 								</div>
 							)}

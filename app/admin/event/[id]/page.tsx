@@ -23,7 +23,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { api } from "@/convex/_generated/api";
-import type { Id } from "@/convex/_generated/dataModel";
 import { useEventManagement } from "@/hooks/use-event-management";
 
 export default function EventDetailPage() {
@@ -31,7 +30,7 @@ export default function EventDetailPage() {
 	const user = useQuery(api.users.getCurrentUser);
 	const hasActiveAccess =
 		user?.accessStatus === "ACTIVE" &&
-		(user.role === "ADMIN" || user.canManageEvents === true);
+		(user.role === "ADMIN" || user.canManageEvents);
 	const events = useQuery(
 		api.events.listEvents,
 		hasActiveAccess ? {} : "skip",
@@ -45,7 +44,7 @@ export default function EventDetailPage() {
 	const searchParams = useSearchParams();
 	const router = useRouter();
 	const [createDialogOpen, setCreateDialogOpen] = useState(false);
-	const [editDialogOpen, setEditDialogOpen] = useState(false);
+	const editDialogOpen = searchParams.get("edit") === "1";
 	const isLoading =
 		user === undefined || (hasActiveAccess && events === undefined);
 
@@ -58,11 +57,7 @@ export default function EventDetailPage() {
 		handleRemove,
 		confirmRemoveStudent,
 		handleDeleteEvent,
-	} = useEventManagement(event?._id || ("" as Id<"events">));
-
-	useEffect(() => {
-		setEditDialogOpen(searchParams.get("edit") === "1");
-	}, [searchParams]);
+	} = useEventManagement(event?._id);
 
 	useEffect(() => {
 		if (user === undefined || hasActiveAccess) return;
@@ -112,12 +107,10 @@ export default function EventDetailPage() {
 	const scheduledSignups = signups.filter((s) => s.status === "SCHEDULED");
 
 	const handleOpenEdit = () => {
-		setEditDialogOpen(true);
 		router.push(`/admin/event/${routeParams.id}?edit=1`);
 	};
 
 	const handleCloseEdit = (open: boolean) => {
-		setEditDialogOpen(open);
 		if (!open) {
 			router.push(`/admin/event/${routeParams.id}`);
 		}
@@ -207,7 +200,7 @@ export default function EventDetailPage() {
 					<AlertDialogFooter>
 						<AlertDialogCancel>Cancel</AlertDialogCancel>
 						<AlertDialogAction
-							onClick={handleDeleteEvent}
+							onClick={() => void handleDeleteEvent()}
 							className="bg-destructive hover:bg-destructive/90"
 						>
 							Delete Event

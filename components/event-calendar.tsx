@@ -7,7 +7,7 @@ import {
 	Minimize2,
 	Users,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -39,9 +39,11 @@ interface EventCalendarProps {
 	isEnlarged?: boolean;
 	onEnlargeToggle?: (enlarged: boolean) => void;
 	eventSignups?: Record<Id<"events">, CalendarEventSignup[]>;
-	initialView?: "month" | "week";
-	onViewChange?: (view: "month" | "week") => void;
+	view: "month" | "week";
+	onViewChange: (view: "month" | "week") => void;
 }
+
+const noSignups: Record<Id<"events">, CalendarEventSignup[]> = {};
 
 const monthNames = [
 	"January",
@@ -65,15 +67,13 @@ export function EventCalendar({
 	getPendingCount,
 	isEnlarged = false,
 	onEnlargeToggle,
-	eventSignups = {},
-	initialView = "month",
+	eventSignups = noSignups,
+	view: desktopView,
 	onViewChange,
 }: EventCalendarProps) {
-	const [currentDate, setCurrentDate] = useState(new Date());
-	const [desktopView, setDesktopView] = useState<"month" | "week">(initialView);
+	const [currentDate, setCurrentDate] = useState(() => new Date());
+	const [today] = useState(() => formatCalendarDate(new Date()));
 	const [mobileView, setMobileView] = useState<"day" | "week">("day");
-
-	useEffect(() => setDesktopView(initialView), [initialView]);
 
 	const year = currentDate.getFullYear();
 	const month = currentDate.getMonth();
@@ -84,8 +84,7 @@ export function EventCalendar({
 	const moveWeek = (amount: number) =>
 		setCurrentDate(moveEventDay(currentDate, amount * 7));
 
-	const isToday = (date: Date) =>
-		formatCalendarDate(date) === formatCalendarDate(new Date());
+	const isToday = (date: Date) => formatCalendarDate(date) === today;
 
 	const renderEvent = (event: Event, detailed = false) => (
 		<EventCard
@@ -223,9 +222,7 @@ export function EventCalendar({
 						<Tabs
 							value={desktopView}
 							onValueChange={(value) => {
-								const view = value as "month" | "week";
-								setDesktopView(view);
-								onViewChange?.(view);
+								if (value === "month" || value === "week") onViewChange(value);
 							}}
 						>
 							<TabsList>
@@ -263,14 +260,13 @@ export function EventCalendar({
 				{desktopView === "month" ? (
 					renderMonthView()
 				) : (
-					<div
+					<section
 						className="overflow-x-auto"
-						role="region"
 						aria-label="Weekly events calendar"
 						tabIndex={0}
 					>
 						{renderWeekView()}
-					</div>
+					</section>
 				)}
 			</div>
 
@@ -279,7 +275,9 @@ export function EventCalendar({
 					<div className="flex items-center justify-between gap-2">
 						<Tabs
 							value={mobileView}
-							onValueChange={(value) => setMobileView(value as "day" | "week")}
+							onValueChange={(value) => {
+								if (value === "day" || value === "week") setMobileView(value);
+							}}
 						>
 							<TabsList>
 								<TabsTrigger value="day">Day</TabsTrigger>
@@ -305,14 +303,13 @@ export function EventCalendar({
 				{mobileView === "day" ? (
 					renderDayView()
 				) : (
-					<div
+					<section
 						className="overflow-x-auto"
-						role="region"
 						aria-label="Weekly events calendar"
 						tabIndex={0}
 					>
 						{renderWeekView()}
-					</div>
+					</section>
 				)}
 			</div>
 		</Card>

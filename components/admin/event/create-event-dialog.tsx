@@ -3,6 +3,7 @@
 import { useMutation, useQuery } from "convex/react";
 import type React from "react";
 import { useState } from "react";
+import { getConvexErrorMessage } from "@/lib/convex-error";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -39,7 +40,7 @@ export function CreateEventDialog({
 		spotsTotal: "",
 	});
 
-	const handleSubmit = (e: React.FormEvent) => {
+	const handleSubmit = (e: React.SubmitEvent<HTMLFormElement>) => {
 		e.preventDefault();
 
 		if (!user) return;
@@ -62,11 +63,14 @@ export function CreateEventDialog({
 			location: formData.location,
 			spotsTotal,
 			spotsAvailable: spotsTotal,
-		});
-
-		toast.success("Event Created", {
-			description: "The event has been successfully created",
-		});
+		}).then(
+			() =>
+				toast.success("Event Created", {
+					description: "The event has been successfully created",
+				}),
+			(error: unknown) =>
+				toast.error(getConvexErrorMessage(error, "Failed to create event")),
+		);
 
 		setFormData({
 			title: "",

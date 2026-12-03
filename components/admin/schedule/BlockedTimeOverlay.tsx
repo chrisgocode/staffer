@@ -35,7 +35,7 @@ export function BlockedTimeOverlay({
 		<div className="absolute inset-0 pointer-events-none">
 			{blockedRanges
 				.filter((range) => range.dayOfWeek === dayIndex)
-				.map((range, index) => {
+				.map((range) => {
 					// Clamp times to valid schedule range before calculating position
 					const clampedStart = clampTimeToScheduleRange(range.startTime);
 					const clampedEnd = clampTimeToScheduleRange(range.endTime);
@@ -58,7 +58,7 @@ export function BlockedTimeOverlay({
 
 					return (
 						<div
-							key={`${range.dayOfWeek}-${range.startTime}-${index}`}
+							key={`${range.source}-${range.startTime}-${range.endTime}`}
 							className={`absolute left-0 right-0 ${bgColor} border-2 ${borderColor} rounded-md`}
 							style={{
 								top: position.top,

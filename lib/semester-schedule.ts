@@ -18,15 +18,15 @@ export function resolveStudentSemesters({
 	publishedSchedules: PublishedSchedule[];
 	today: string;
 }) {
-	const ordered = [...semesters].sort((a, b) =>
+	const ordered = semesters.toSorted((a, b) =>
 		a.startDate.localeCompare(b.startDate),
 	);
 	const currentIndex = ordered.findIndex(
 		(semester) => semester.startDate <= today && today <= semester.endDate,
 	);
-	const current = ordered[currentIndex];
+	const current = currentIndex === -1 ? undefined : ordered[currentIndex];
 	const next = current
-		? ordered[currentIndex + 1]
+		? ordered.at(currentIndex + 1)
 		: ordered.find((semester) => semester.startDate > today);
 	const canPreviewNext =
 		current &&
@@ -39,8 +39,8 @@ export function resolveStudentSemesters({
 		!current &&
 		next &&
 		publishedSchedules.some((schedule) => schedule.semester === next.semester);
-	const previousPublished = [...ordered]
-		.reverse()
+	const previousPublished = ordered
+		.toReversed()
 		.find(
 			(semester) =>
 				semester.endDate < today &&
@@ -48,21 +48,26 @@ export function resolveStudentSemesters({
 					(schedule) => schedule.semester === semester.semester,
 				),
 		);
-	const latestPublished = [...publishedSchedules].sort(
-		(a, b) => b.createdAt - a.createdAt,
-	)[0];
+	const latestPublished = publishedSchedules
+		.toSorted((a, b) => b.createdAt - a.createdAt)
+		.at(0);
 	const defaultSemester =
 		current?.semester ??
 		(upcomingPublished
 			? next.semester
 			: (previousPublished?.semester ?? latestPublished?.semester));
 
+	if (current) {
+		return {
+			defaultSemester,
+			allowedSemesters: [
+				current.semester,
+				...(canPreviewNext ? [next.semester] : []),
+			],
+		};
+	}
 	return {
 		defaultSemester,
-		allowedSemesters: current
-			? [current.semester, ...(canPreviewNext ? [next.semester] : [])]
-			: defaultSemester
-				? [defaultSemester]
-				: [],
+		allowedSemesters: defaultSemester === undefined ? [] : [defaultSemester],
 	};
 }

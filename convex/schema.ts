@@ -127,7 +127,6 @@ export default defineSchema({
 		spotsTotal: v.number(),
 		updatedAt: v.number(),
 	})
-		.index("by_start_time", ["startTime"])
 		.index("by_start_and_end_time", ["startTime", "endTime"])
 		.index("by_date", ["date"]),
 
@@ -144,6 +143,9 @@ export default defineSchema({
 			}),
 		),
 	})
+		// Kept beside by_event_and_student: it lists an event's signups in the
+		// order they were made, not by student ID.
+		// oxlint-disable-next-line @convex-dev/no-duplicate-indexes
 		.index("by_event_id", ["eventId"])
 		.index("by_student_id", ["studentId"])
 		.index("by_event_and_student", ["eventId", "studentId"]),
@@ -154,7 +156,6 @@ export default defineSchema({
 		createdBy: v.id("users"),
 		isActive: v.boolean(),
 	})
-		.index("by_semester", ["semester"])
 		.index("by_semester_and_active", ["semester", "isActive"]),
 
 	staffShifts: defineTable({
@@ -164,7 +165,6 @@ export default defineSchema({
 		startTime: v.string(),
 		endTime: v.string(),
 	})
-		.index("by_schedule_id", ["scheduleId"])
 		.index("by_schedule_and_day", ["scheduleId", "dayOfWeek"])
 		.index("by_schedule_and_user", ["scheduleId", "userId"]),
 

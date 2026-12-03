@@ -17,6 +17,7 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
 		async afterUserCreatedOrUpdated(ctx, args) {
 			// Convex Auth exposes an untyped callback context even though this runs
 			// inside our app's mutation transaction.
+			// oxlint-disable-next-line typescript/no-unsafe-type-assertion
 			const db = ctx.db as unknown as MutationCtx["db"];
 			const email = normalizeEmail(args.profile.email ?? "");
 			if (!email) throw new Error("Google did not provide an email address");

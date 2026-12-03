@@ -1,12 +1,12 @@
-export function getShiftPosition(startTime: string, endTime: string) {
-	const parseTime = (time: string) => {
-		const [hours, minutes] = time.split(":").map(Number);
-		if (isNaN(hours) || isNaN(minutes)) {
-			throw new Error(`Invalid time format: ${time}`);
-		}
-		return hours + minutes / 60;
-	};
+function parseTime(time: string) {
+	const [hours, minutes] = time.split(":").map(Number);
+	if (isNaN(hours) || isNaN(minutes)) {
+		throw new Error(`Invalid time format: ${time}`);
+	}
+	return hours + minutes / 60;
+}
 
+export function getShiftPosition(startTime: string, endTime: string) {
 	const start = parseTime(startTime);
 	const end = parseTime(endTime);
 	if (start < 8 || end > 21 || start >= end) {
@@ -33,21 +33,21 @@ export function snapToQuarterHour(time: string): string {
 	return `${hours.toString().padStart(2, "0")}:${roundedMinutes.toString().padStart(2, "0")}`;
 }
 
+function formatHour(hour: number) {
+	const h = Math.floor(hour);
+	const m = Math.round((hour - h) * 60);
+	return `${h.toString().padStart(2, "0")}:${m.toString().padStart(2, "0")}`;
+}
+
 export function positionToTime(topPercent: number, heightPercent: number) {
 	const startHour = 8 + (topPercent / 100) * 13;
 	const endHour = startHour + (heightPercent / 100) * 13;
 
-	const formatTime = (hour: number) => {
-		const h = Math.floor(hour);
-		const m = Math.round((hour - h) * 60);
-		return `${h.toString().padStart(2, "0")}:${m.toString().padStart(2, "0")}`;
-	};
-
 	return {
 		startTime: snapToQuarterHour(
-			formatTime(Math.max(8, Math.min(20, startHour))),
+			formatHour(Math.max(8, Math.min(20, startHour))),
 		),
-		endTime: snapToQuarterHour(formatTime(Math.max(8, Math.min(21, endHour)))),
+		endTime: snapToQuarterHour(formatHour(Math.max(8, Math.min(21, endHour)))),
 	};
 }
 
@@ -67,7 +67,7 @@ export function calculateSnappedTime(percentY: number, duration?: number) {
 	const startMin = clampedSnappedMinutes % 60;
 	const startTime = `${startHour.toString().padStart(2, "0")}:${startMin.toString().padStart(2, "0")}`;
 
-	if (duration) {
+	if (duration !== undefined && duration !== 0) {
 		const endMinutes = Math.min(clampedSnappedMinutes + duration, maxMinutes);
 		const endHour = Math.floor(endMinutes / 60);
 		const endMin = endMinutes % 60;

@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "convex/react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
 import { api } from "@/convex/_generated/api";
@@ -21,39 +21,39 @@ import { StaffSidebar } from "./StaffSidebar";
 export function StaffScheduleCalendar() {
 	const [weekOffset, setWeekOffset] = useState(0);
 	const semesterData = useQuery(api.schedule.schedule.listSemesters);
-	const [selectedSemester, setSelectedSemester] = useState("");
-	const [shifts, setShifts] = useState<Shift[]>([]);
+	const [chosenSemester, setChosenSemester] = useState<string | null>(null);
+	// Unpublished edits. Until the admin edits a semester, it shows the
+	// published schedule as it changes.
+	const [draft, setDraft] = useState<{
+		semester: string;
+		shifts: Shift[];
+	} | null>(null);
 	const [isPublishing, setIsPublishing] = useState(false);
 	const [selectedShift, setSelectedShift] = useState<Shift | null>(null);
 	const [isDialogOpen, setIsDialogOpen] = useState(false);
-	const hasInitializedRef = useRef(false);
+
+	const selectedSemester =
+		chosenSemester ??
+		semesterData?.defaultSemester ??
+		semesterData?.semesters[0]?.semester ??
+		"";
 
 	const { publishedShifts, staffMembers, publishSchedule, isLoading } =
 		useScheduleData(selectedSemester);
 
-	useEffect(() => {
-		if (!selectedSemester && semesterData) {
-			setSelectedSemester(
-				semesterData.defaultSemester ??
-					semesterData.semesters[0]?.semester ??
-					"",
-			);
-		}
-	}, [selectedSemester, semesterData]);
+	const shifts =
+		draft?.semester === selectedSemester ? draft.shifts : publishedShifts;
 
-	// Reset initialization when semester changes
-	useEffect(() => {
-		hasInitializedRef.current = false;
-		setShifts([]);
-	}, [selectedSemester]);
-
-	// Initialize local shifts from published schedule only once on initial load
-	useEffect(() => {
-		if (!hasInitializedRef.current && publishedShifts.length > 0) {
-			setShifts(publishedShifts);
-			hasInitializedRef.current = true;
-		}
-	}, [publishedShifts]);
+	const setShifts = (update: Shift[] | ((prev: Shift[]) => Shift[])) => {
+		setDraft((prev) => {
+			const current =
+				prev?.semester === selectedSemester ? prev.shifts : publishedShifts;
+			return {
+				semester: selectedSemester,
+				shifts: typeof update === "function" ? update(current) : update,
+			};
+		});
+	};
 
 	const dragDropHandlers = useShiftDragDrop({
 		shifts,
@@ -145,8 +145,7 @@ export function StaffScheduleCalendar() {
 		e.preventDefault();
 		e.dataTransfer.dropEffect = dragDropHandlers.movingShift ? "move" : "copy";
 
-		const target = e.currentTarget as HTMLElement;
-		const rect = target.getBoundingClientRect();
+		const rect = e.currentTarget.getBoundingClientRect();
 		dragDropHandlers.handleDayDragOver(e, dayIndex, rect);
 	};
 
@@ -203,10 +202,10 @@ export function StaffScheduleCalendar() {
 		const sortKey = (s: ReturnType<typeof normalizeShift>) =>
 			`${s.userId}-${s.dayOfWeek}-${s.startTime}-${s.endTime}`;
 
-		const sortedShifts = [...normalizedShifts].sort((a, b) =>
+		const sortedShifts = normalizedShifts.toSorted((a, b) =>
 			sortKey(a).localeCompare(sortKey(b)),
 		);
-		const sortedPublished = [...normalizedPublished].sort((a, b) =>
+		const sortedPublished = normalizedPublished.toSorted((a, b) =>
 			sortKey(a).localeCompare(sortKey(b)),
 		);
 
@@ -244,11 +243,11 @@ export function StaffScheduleCalendar() {
 						semesters={
 							semesterData?.semesters.map((item) => item.semester) ?? []
 						}
-						onSemesterChange={setSelectedSemester}
+						onSemesterChange={setChosenSemester}
 						weekOffset={weekOffset}
 						onWeekOffsetChange={setWeekOffset}
 						hasUnpublishedChanges={hasUnpublishedChanges}
-						onPublish={handlePublish}
+						onPublish={() => void handlePublish()}
 						isPublishing={isPublishing}
 					/>
 

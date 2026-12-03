@@ -24,7 +24,6 @@ import {
 } from "@/components/ui/navigation-menu";
 import { api } from "@/convex/_generated/api";
 import { getInitialsFromName } from "@/lib/name-util";
-import favicon from "@/public/favicon.svg";
 import { ModeToggle } from "../ui/mode-toggle";
 
 interface AdminHeaderProps {
@@ -56,7 +55,7 @@ export function AdminHeader({ onCreateEvent }: AdminHeaderProps) {
 					<div className="flex items-center gap-1">
 						<Link href="/admin">
 							<Image
-								src={favicon}
+								src="/favicon.svg"
 								alt="NC Event Staffing"
 								width={48}
 								height={48}
@@ -141,7 +140,7 @@ export function AdminHeader({ onCreateEvent }: AdminHeaderProps) {
 											Settings
 										</DropdownMenuItem>
 									)}
-									<DropdownMenuItem onClick={handleSignOut}>
+									<DropdownMenuItem onClick={() => void handleSignOut()}>
 										<LogOut className="mr-2 h-4 w-4" />
 										Sign Out
 									</DropdownMenuItem>

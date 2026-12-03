@@ -16,3 +16,8 @@ export function formatTime(time: string) {
 	const displayHour = hour % 12 || 12;
 	return `${displayHour}:${minutes} ${ampm}`;
 }
+
+export function parseLocalDate(dateStr: string) {
+	const [y, m, d] = dateStr.split("-").map((v) => Number.parseInt(v));
+	return new Date(y, (m || 1) - 1, d || 1);
+}

@@ -4,18 +4,19 @@ import {
   nextjsMiddlewareRedirect,
 } from "@convex-dev/auth/nextjs/server";
 
-const isSignInPage = createRouteMatcher(["/"]);
 const isUnauthorizedPage = createRouteMatcher(["/unauthorized"]);
 const isProtectedRoute = createRouteMatcher(["/student", "/admin"]);
 
 export default convexAuthNextjsMiddleware(async (request, { convexAuth }) => {
-  if (isUnauthorizedPage(request)) {
-    // Allow access to unauthorized page without authentication
-    return;
-  }
-  if (isProtectedRoute(request) && !(await convexAuth.isAuthenticated())) {
+  // Allow access to unauthorized page without authentication
+  if (
+    !isUnauthorizedPage(request) &&
+    isProtectedRoute(request) &&
+    !(await convexAuth.isAuthenticated())
+  ) {
     return nextjsMiddlewareRedirect(request, "/");
   }
+  return undefined;
 });
 
 export const config = {

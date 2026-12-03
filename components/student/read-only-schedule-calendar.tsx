@@ -3,7 +3,7 @@
 import { useQuery } from "convex/react";
 import { addDays, addWeeks, format, parseISO, startOfWeek } from "date-fns";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { ShiftDetailsDialog } from "@/components/admin/schedule/ShiftDetailsDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -68,46 +68,24 @@ function isWithinSemester(
 }
 
 export function ReadOnlyScheduleCalendar() {
-	const [semester, setSemester] = useState<string>();
-	const [focusDate, setFocusDate] = useState(dateInNewYork());
+	const [chosenSemester, setChosenSemester] = useState<string>();
+	const [today] = useState(() => dateInNewYork());
+	// The day the student navigated to, kept only while they stay on the
+	// semester they navigated in.
+	const [focus, setFocus] = useState<{
+		semester: string | undefined;
+		date: string;
+	} | null>(null);
 	const [mobileView, setMobileView] = useState<"day" | "week">("day");
 	const [selectedShift, setSelectedShift] = useState<Shift | null>(null);
-	const data = useQuery(api.schedule.schedule.getStudentSchedule, {
-		...(semester ? { semester } : {}),
-	});
-
-	useEffect(() => {
-		if (!data?.selectedSemester) return;
-		if (
-			!semester ||
-			!data.visibleSemesters.some((item) => item.semester === semester)
-		) {
-			setSemester(data.selectedSemester);
-		}
-	}, [data, semester]);
+	const data = useQuery(
+		api.schedule.schedule.getStudentSchedule,
+		chosenSemester ? { semester: chosenSemester } : {},
+	);
 
 	const selectedSemester = data?.visibleSemesters.find(
 		(item) => item.semester === data.selectedSemester,
 	);
-
-	useEffect(() => {
-		if (!data?.selectedSemester) return;
-		setFocusDate(
-			initialScheduleDate(
-				dateInNewYork(),
-				selectedSemester?.startDate && selectedSemester.endDate
-					? {
-							startDate: selectedSemester.startDate,
-							endDate: selectedSemester.endDate,
-						}
-					: undefined,
-			),
-		);
-	}, [
-		data?.selectedSemester,
-		selectedSemester?.startDate,
-		selectedSemester?.endDate,
-	]);
 
 	const shifts = useMemo<ReadOnlyShift[]>(() => {
 		const rawShifts = data?.schedule?.shifts ?? [];
@@ -133,6 +111,12 @@ export function ReadOnlyScheduleCalendar() {
 					endDate: selectedSemester.endDate,
 				}
 			: undefined;
+	const focusDate =
+		focus !== null && focus.semester === data.selectedSemester
+			? focus.date
+			: initialScheduleDate(today, semesterRange);
+	const setFocusDate = (date: string) =>
+		setFocus({ semester: data.selectedSemester, date });
 	const dates = weekDates(focusDate);
 	const previousWeek = toISODate(addWeeks(dates[0], -1));
 	const nextWeek = toISODate(addWeeks(dates[0], 1));
@@ -163,7 +147,7 @@ export function ReadOnlyScheduleCalendar() {
 							{data.selectedSemester && (
 								<Select
 									value={data.selectedSemester}
-									onValueChange={setSemester}
+									onValueChange={setChosenSemester}
 								>
 									<SelectTrigger className="w-full sm:w-48">
 										<SelectValue />
@@ -253,9 +237,8 @@ export function ReadOnlyScheduleCalendar() {
 						)}
 					</div>
 
-					<div
+					<section
 						className="hidden overflow-x-auto md:block"
-						role="region"
 						aria-label="Weekly staff schedule"
 						tabIndex={0}
 					>
@@ -266,7 +249,7 @@ export function ReadOnlyScheduleCalendar() {
 							holidays={data.holidays}
 							onShiftClick={openShift}
 						/>
-					</div>
+					</section>
 					<div className="md:hidden">
 						{mobileView === "day" ? (
 							<DayGrid
@@ -277,9 +260,8 @@ export function ReadOnlyScheduleCalendar() {
 								onShiftClick={openShift}
 							/>
 						) : (
-							<div
+							<section
 								className="overflow-x-auto"
-								role="region"
 								aria-label="Weekly staff schedule"
 								tabIndex={0}
 							>
@@ -290,7 +272,7 @@ export function ReadOnlyScheduleCalendar() {
 									holidays={data.holidays}
 									onShiftClick={openShift}
 								/>
-							</div>
+							</section>
 						)}
 					</div>
 				</div>

@@ -2,7 +2,7 @@
 
 import { UploadIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { createContext, useContext } from 'react';
+import { createContext, useContext, useMemo } from 'react';
 import type { DropEvent, DropzoneOptions, FileRejection } from 'react-dropzone';
 import { useDropzone } from 'react-dropzone';
 import { Button } from '@/components/ui/button';
@@ -57,6 +57,11 @@ export const Dropzone = ({
   children,
   ...props
 }: DropzoneProps) => {
+  const contextValue = useMemo(
+    () => ({ src, accept, maxSize, minSize, maxFiles }),
+    [src, accept, maxSize, minSize, maxFiles]
+  );
+
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     accept,
     maxFiles,
@@ -79,7 +84,7 @@ export const Dropzone = ({
   return (
     <DropzoneContext.Provider
       key={JSON.stringify(src)}
-      value={{ src, accept, maxSize, minSize, maxFiles }}
+      value={contextValue}
     >
       <Button
         className={cn(
@@ -126,7 +131,7 @@ export const DropzoneContent = ({
     return null;
   }
 
-  if (children) {
+  if (children !== undefined && children !== null) {
     return children;
   }
 
@@ -164,7 +169,7 @@ export const DropzoneEmptyState = ({
     return null;
   }
 
-  if (children) {
+  if (children !== undefined && children !== null) {
     return children;
   }
 
@@ -175,11 +180,13 @@ export const DropzoneEmptyState = ({
     caption += new Intl.ListFormat('en').format(Object.keys(accept));
   }
 
-  if (minSize && maxSize) {
+  const hasMinSize = minSize !== undefined && minSize > 0;
+  const hasMaxSize = maxSize !== undefined && maxSize > 0;
+  if (hasMinSize && hasMaxSize) {
     caption += ` between ${renderBytes(minSize)} and ${renderBytes(maxSize)}`;
-  } else if (minSize) {
+  } else if (hasMinSize) {
     caption += ` at least ${renderBytes(minSize)}`;
-  } else if (maxSize) {
+  } else if (hasMaxSize) {
     caption += ` less than ${renderBytes(maxSize)}`;
   }
 

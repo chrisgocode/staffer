@@ -24,7 +24,6 @@ import {
 } from "@/components/ui/navigation-menu";
 import { api } from "@/convex/_generated/api";
 import { getInitialsFromName } from "@/lib/name-util";
-import favicon from "@/public/favicon.svg";
 import { ModeToggle } from "../ui/mode-toggle";
 
 export function StudentHeader() {
@@ -32,7 +31,7 @@ export function StudentHeader() {
 	const router = useRouter();
 	const user = useQuery(api.users.getCurrentUser);
 
-	if (!user || user == undefined) return null;
+	if (!user) return null;
 
 	const handleSettingsClick = () => {
 		router.push("/student/settings");
@@ -43,7 +42,7 @@ export function StudentHeader() {
 		window.location.replace("/");
 	};
 
-	const isEventManager = user.role === "ADMIN" || user.canManageEvents === true;
+	const isEventManager = user.role === "ADMIN" || user.canManageEvents;
 
 	return (
 		<header className="border-b border-border bg-card">
@@ -52,7 +51,7 @@ export function StudentHeader() {
 					<div className="flex items-center gap-1">
 						<Link href="/student">
 							<Image
-								src={favicon}
+								src="/favicon.svg"
 								alt="NC Event Staffing"
 								width={48}
 								height={48}
@@ -112,7 +111,7 @@ export function StudentHeader() {
 									<Settings className="mr-2 h-4 w-4" />
 									Settings
 								</DropdownMenuItem>
-								<DropdownMenuItem onClick={handleSignOut}>
+								<DropdownMenuItem onClick={() => void handleSignOut()}>
 									<LogOut className="mr-2 h-4 w-4" />
 									Sign Out
 								</DropdownMenuItem>

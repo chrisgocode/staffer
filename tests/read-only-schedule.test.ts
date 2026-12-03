@@ -21,7 +21,6 @@ describe("read-only schedule dates", () => {
 				holidays: [
 					{
 						date: "2026-02-17",
-						name: "University closed",
 						isSubstitution: false,
 					},
 				],
@@ -36,7 +35,7 @@ describe("read-only schedule dates", () => {
 				semester,
 				shifts,
 				holidays: [
-					{ date: "2026-02-17", name: "Monday schedule", isSubstitution: true },
+					{ date: "2026-02-17", isSubstitution: true },
 				],
 			}),
 		).toEqual([{ _id: "monday", dayOfWeek: 0 }]);

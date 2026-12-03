@@ -113,7 +113,7 @@ export const getCurrentUser = query({
 			return null;
 		}
 
-		const user = await ctx.db.get(userId);
+		const user = await ctx.db.get("users", userId);
 		if (!user) {
 			return null;
 		}
@@ -153,7 +153,7 @@ export const updateUserAvatar = mutation({
 		const { user: activeUser } = await requireActiveUser(ctx);
 		const userId = activeUser._id;
 
-		await ctx.db.patch(userId, {
+		await ctx.db.patch("users", userId, {
 			imageId: args.storageId,
 		});
 
@@ -168,7 +168,7 @@ export const deleteUserAvatar = mutation({
 		const { user: activeUser } = await requireActiveUser(ctx);
 		const userId = activeUser._id;
 
-		await ctx.db.patch(userId, {
+		await ctx.db.patch("users", userId, {
 			imageId: undefined,
 		});
 
@@ -185,7 +185,7 @@ export const updateUserName = mutation({
 		const { user: activeUser } = await requireActiveUser(ctx);
 		const userId = activeUser._id;
 
-		await ctx.db.patch(userId, {
+		await ctx.db.patch("users", userId, {
 			name: args.name,
 		});
 
@@ -204,7 +204,7 @@ export const uploadSchedule = mutation({
 		const userId = user._id;
 
 		// Clear old parsed schedule data since it's stale
-		await ctx.db.patch(userId, {
+		await ctx.db.patch("users", userId, {
 			scheduleFileId: args.storageId,
 			scheduleFilename: args.filename,
 			classSchedule: undefined,
@@ -232,7 +232,7 @@ export const deleteSchedule = mutation({
 			await ctx.storage.delete(user.scheduleFileId);
 		}
 
-		await ctx.db.patch(userId, {
+		await ctx.db.patch("users", userId, {
 			scheduleFileId: undefined,
 			scheduleFilename: undefined,
 			classSchedule: undefined,
@@ -282,7 +282,7 @@ export const updateCalendarPreferences = mutation({
 			...(args.view !== undefined && { view: args.view }),
 		};
 
-		await ctx.db.patch(userId, {
+		await ctx.db.patch("users", userId, {
 			preferences: {
 				...currentPreferences,
 				ui: {
@@ -357,7 +357,7 @@ export const updateSchedulePreferences = mutation({
 		const currentSchedule = currentPreferences.schedule ?? {};
 
 		// Update preferences for the specific semester
-		await ctx.db.patch(userId, {
+		await ctx.db.patch("users", userId, {
 			preferences: {
 				...currentPreferences,
 				schedule: {

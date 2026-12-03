@@ -59,13 +59,13 @@ export async function getActiveIdentity(
 	const userId = await getAuthUserId(ctx);
 	if (!userId) return null;
 
-	const user = await ctx.db.get(userId);
+	const user = await ctx.db.get("users", userId);
 	if (!user) return null;
 
 	const access = await getUserAccess(ctx, user);
 	if (!access || access.status !== "ACTIVE") return null;
 
-	return { user, access } as ActiveIdentity;
+	return { user, access: { ...access, status: access.status } };
 }
 
 export async function requireActiveUser(ctx: Ctx): Promise<ActiveIdentity> {

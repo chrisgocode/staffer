@@ -20,7 +20,7 @@ export default function HomePage() {
 		}
 		// Send admins and event managers to admin dashboard, students to student dashboard
 		const isEventManager =
-			user.role === "ADMIN" || user.canManageEvents === true;
+			user.role === "ADMIN" || user.canManageEvents;
 		router.replace(isEventManager ? "/admin" : "/student");
 	}, [user, router]);
 

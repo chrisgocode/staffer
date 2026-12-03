@@ -62,8 +62,8 @@ function findOverlappingShifts<T extends LayoutShift>(
  * Calculate layout information for all shifts in a day
  * Returns a Map of shift ID to layout info
  */
-export function calculateShiftLayout<T extends LayoutShift>(
-	shifts: T[],
+export function calculateShiftLayout(
+	shifts: LayoutShift[],
 	dayIndex: number,
 ): Map<string, ShiftLayout> {
 	const layoutMap = new Map<string, ShiftLayout>();
@@ -76,7 +76,7 @@ export function calculateShiftLayout<T extends LayoutShift>(
 	}
 
 	// Sort shifts by start time, then by end time (longer shifts first if same start)
-	const sortedShifts = [...dayShifts].sort((a, b) => {
+	const sortedShifts = dayShifts.toSorted((a, b) => {
 		const startCompare = a.startTime.localeCompare(b.startTime);
 		if (startCompare !== 0) return startCompare;
 		// If same start time, longer shift comes first
@@ -85,7 +85,7 @@ export function calculateShiftLayout<T extends LayoutShift>(
 
 	// Build overlap groups - shifts that need to share space
 	const processed = new Set<string>();
-	const overlapGroups: T[][] = [];
+	const overlapGroups: LayoutShift[][] = [];
 
 	for (const shift of sortedShifts) {
 		if (processed.has(shift._id)) continue;
@@ -154,7 +154,7 @@ function assignColumnsToShifts(shifts: LayoutShift[]): Map<string, number> {
 	const columnAssignments = new Map<string, number>();
 
 	// Sort by start time, then by duration (longer first)
-	const sorted = [...shifts].sort((a, b) => {
+	const sorted = shifts.toSorted((a, b) => {
 		const startCompare = a.startTime.localeCompare(b.startTime);
 		if (startCompare !== 0) return startCompare;
 		return b.endTime.localeCompare(a.endTime);

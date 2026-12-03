@@ -12,6 +12,7 @@ import {
 	X,
 } from "lucide-react";
 import { useState } from "react";
+import { getConvexErrorMessage } from "@/lib/convex-error";
 import { toast } from "sonner";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -28,6 +29,17 @@ import { api } from "@/convex/_generated/api";
 import { formatDate, formatTime } from "@/lib/date-utils";
 import { getInitialsFromName } from "@/lib/name-util";
 import type { Event } from "@/lib/types";
+
+type DraftTimeslot = { id: string; startTime: string; endTime: string };
+
+function emptyTimeslot(): DraftTimeslot {
+	return { id: crypto.randomUUID(), startTime: "", endTime: "" };
+}
+
+const signupStatusVariant = {
+	SCHEDULED: "default",
+	PENDING: "destructive",
+} as const;
 
 interface EventDetailDialogProps {
 	event: Event | null;
@@ -52,9 +64,9 @@ export function EventDetailDialog({
 			api.signups.getPublicEventSignups,
 			event && hasActiveAccess ? { eventId: event._id } : "skip",
 		) ?? [];
-	const [timeslots, setTimeslots] = useState<
-		Array<{ startTime: string; endTime: string }>
-	>([{ startTime: "", endTime: "" }]);
+	const [timeslots, setTimeslots] = useState<DraftTimeslot[]>(() => [
+		emptyTimeslot(),
+	]);
 	const [isEditingSignup, setIsEditingSignup] = useState(false);
 	const [isConfirmingCancel, setIsConfirmingCancel] = useState(false);
 
@@ -68,13 +80,12 @@ export function EventDetailDialog({
 		if (existingSignup) {
 			setTimeslots(
 				existingSignup.timeslots.length > 0
-					? existingSignup.timeslots.map(
-							(slot: { startTime: string; endTime: string }) => ({
-								startTime: slot.startTime,
-								endTime: slot.endTime,
-							}),
-						)
-					: [{ startTime: "", endTime: "" }],
+					? existingSignup.timeslots.map((slot) => ({
+							id: crypto.randomUUID(),
+							startTime: slot.startTime,
+							endTime: slot.endTime,
+						}))
+					: [emptyTimeslot()],
 			);
 			setIsEditingSignup(true);
 			setIsConfirmingCancel(false); // Reset confirmation when editing
@@ -83,7 +94,7 @@ export function EventDetailDialog({
 
 	const addTimeslot = () => {
 		if (timeslots.length < 2) {
-			setTimeslots([...timeslots, { startTime: "", endTime: "" }]);
+			setTimeslots([...timeslots, emptyTimeslot()]);
 		}
 	};
 
@@ -98,10 +109,16 @@ export function EventDetailDialog({
 		field: "startTime" | "endTime",
 		value: string,
 	) => {
-		const newTimeslots = [...timeslots];
-		newTimeslots[index][field] = value;
-		setTimeslots(newTimeslots);
+		setTimeslots(
+			timeslots.map((slot, i) =>
+				i === index ? { ...slot, [field]: value } : slot,
+			),
+		);
 	};
+
+	let signUpLabel = "Sign Up for Event";
+	if (isEditingSignup) signUpLabel = "Update Signup";
+	else if (event.spotsAvailable <= 0) signUpLabel = "Event Full";
 
 	const handleSignUp = () => {
 		if (!user) return;
@@ -145,42 +162,48 @@ export function EventDetailDialog({
 				validTimeslots.length > 0
 					? validTimeslots[0]
 					: {
-							startTime: event.startTime.toString(),
-							endTime: event.endTime.toString(),
+							startTime: event.startTime,
+							endTime: event.endTime,
 						};
 
 			updateSignup({
 				signupId: existingSignup._id,
 				timeSlotStart: first.startTime,
 				timeSlotEnd: first.endTime,
-			});
-
-			toast.success("Signup Updated", {
-				description: "Your availability has been updated",
-			});
+			}).then(
+				() =>
+					toast.success("Signup Updated", {
+						description: "Your availability has been updated",
+					}),
+				(error: unknown) =>
+					toast.error(getConvexErrorMessage(error, "Failed to update signup")),
+			);
 
 			setIsEditingSignup(false);
-			setTimeslots([{ startTime: "", endTime: "" }]);
+			setTimeslots([emptyTimeslot()]);
 		} else {
 			const first =
 				validTimeslots.length > 0
 					? validTimeslots[0]
 					: {
-							startTime: event.startTime.toString(),
-							endTime: event.endTime.toString(),
+							startTime: event.startTime,
+							endTime: event.endTime,
 						};
 
 			addSignup({
 				eventId: event._id,
 				timeSlotStart: first.startTime,
 				timeSlotEnd: first.endTime,
-			});
+			}).then(
+				() =>
+					toast.success("You are signed up for this event", {
+						description: "Your signup is pending admin approval",
+					}),
+				(error: unknown) =>
+					toast.error(getConvexErrorMessage(error, "Failed to sign up")),
+			);
 
-			toast.success("You are signed up for this event", {
-				description: "Your signup is pending admin approval",
-			});
-
-			setTimeslots([{ startTime: "", endTime: "" }]);
+			setTimeslots([emptyTimeslot()]);
 		}
 
 		onOpenChange(false);
@@ -192,22 +215,22 @@ export function EventDetailDialog({
 			return;
 		}
 
-		try {
-			if (!existingSignup) return;
-			deleteSignup({ signupId: existingSignup._id });
-
-			toast.success("Signup Cancelled", {
-				description: "You have been removed from this event",
-			});
-
-			setIsConfirmingCancel(false);
-			onOpenChange(false);
-		} catch (e) {
-			toast.error("Failed to cancel signup", {
-				description: "Please try again",
-			});
-			setIsConfirmingCancel(false);
-		}
+		if (!existingSignup) return;
+		deleteSignup({ signupId: existingSignup._id }).then(
+			() => {
+				toast.success("Signup Cancelled", {
+					description: "You have been removed from this event",
+				});
+				setIsConfirmingCancel(false);
+				onOpenChange(false);
+			},
+			() => {
+				toast.error("Failed to cancel signup", {
+					description: "Please try again",
+				});
+				setIsConfirmingCancel(false);
+			},
+		);
 	};
 
 	return (
@@ -216,7 +239,7 @@ export function EventDetailDialog({
 			onOpenChange={(newOpen) => {
 				if (!newOpen) {
 					setIsEditingSignup(false);
-					setTimeslots([{ startTime: "", endTime: "" }]);
+					setTimeslots([emptyTimeslot()]);
 					setIsConfirmingCancel(false); // Reset confirmation when dialog closes
 				}
 				onOpenChange(newOpen);
@@ -295,13 +318,7 @@ export function EventDetailDialog({
 											</div>
 										</div>
 										<Badge
-											variant={
-												s.status === "SCHEDULED"
-													? "default"
-													: s.status === "PENDING"
-														? "destructive"
-														: "secondary"
-											}
+											variant={signupStatusVariant[s.status]}
 										>
 											{s.status.charAt(0).toUpperCase() + s.status.slice(1)}
 										</Badge>
@@ -326,7 +343,7 @@ export function EventDetailDialog({
 								</p>
 								<div className="space-y-3">
 									{timeslots.map((slot, index) => (
-										<div key={index} className="space-y-2">
+										<div key={slot.id} className="space-y-2">
 											<div className="flex items-center gap-2">
 												<Label className="text-xs text-muted-foreground">
 													Timeslot {index + 1}
@@ -405,13 +422,7 @@ export function EventDetailDialog({
 							<div className="flex items-center gap-2">
 								<span className="text-sm font-medium">Your Status:</span>
 								<Badge
-									variant={
-										existingSignup.status === "SCHEDULED"
-											? "default"
-											: existingSignup.status === "PENDING"
-												? "destructive"
-												: "secondary"
-									}
+									variant={signupStatusVariant[existingSignup.status]}
 								>
 									{existingSignup.status.charAt(0).toUpperCase() +
 										existingSignup.status.slice(1)}
@@ -421,7 +432,10 @@ export function EventDetailDialog({
 								<div className="text-sm space-y-1">
 									<span className="font-medium">Your Availability:</span>
 									{existingSignup.timeslots.map((slot, index) => (
-										<div key={index} className="text-muted-foreground pl-4">
+										<div
+											key={`${slot.startTime}-${slot.endTime}`}
+											className="text-muted-foreground pl-4"
+										>
 											Timeslot {index + 1}: {formatTime(slot.startTime)} -{" "}
 											{formatTime(slot.endTime)}
 										</div>
@@ -460,7 +474,7 @@ export function EventDetailDialog({
 									variant="outline"
 									onClick={() => {
 										setIsEditingSignup(false);
-										setTimeslots([{ startTime: "", endTime: "" }]);
+										setTimeslots([emptyTimeslot()]);
 									}}
 									className="flex-1"
 								>
@@ -472,11 +486,7 @@ export function EventDetailDialog({
 								className="flex-1"
 								disabled={!isEditingSignup && event.spotsAvailable <= 0}
 							>
-								{isEditingSignup
-									? "Update Signup"
-									: event.spotsAvailable <= 0
-										? "Event Full"
-										: "Sign Up for Event"}
+								{signUpLabel}
 							</Button>
 						</div>
 					)}

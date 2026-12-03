@@ -33,7 +33,6 @@ function parseScheduleText(text: string): ClassSchedule[] {
 	let currentClass: Partial<ClassSchedule> = {};
 	const warnings: string[] = [];
 
-	console.log("starting loop through pdf lines");
 	for (let i = 0; i < lines.length; i++) {
 		const line = lines[i].trim();
 
@@ -81,10 +80,9 @@ function parseScheduleText(text: string): ClassSchedule[] {
 	}
 
 	if (warnings.length > 0) {
-		console.log(`Skipped ${warnings.length} incomplete schedule entries`);
+		console.warn(`Skipped ${warnings.length} incomplete schedule entries`);
 	}
 
-	console.log(schedule);
 	return schedule;
 }
 
@@ -114,7 +112,7 @@ export const parseSchedulePDF = internalAction({
 
 			const schedule = await parsePDF(pdfUrl);
 
-			console.log(`Parsed ${schedule.length} classes from schedule PDF`);
+			console.info(`Parsed ${schedule.length} classes from schedule PDF`);
 
 			// Store the data via internal mutation
 			await ctx.runMutation(internal.schedule.schedule.storeClassSchedule, {
