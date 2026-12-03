@@ -1,6 +1,11 @@
-import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bun:test";
 import { api } from "../convex/_generated/api";
 import { createEvent, newBackend, signIn, rejectionOf } from "./support/convex";
+
+// Fixture events are dated 2026-03-10; signups need them to be upcoming.
+beforeEach(() => {
+	setSystemTime(new Date("2026-03-01T12:00:00Z"));
+});
 
 afterEach(() => {
 	setSystemTime();

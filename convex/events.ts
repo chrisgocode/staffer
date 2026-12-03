@@ -1,27 +1,14 @@
 import { ConvexError, v } from "convex/values";
 import { dateInNewYork } from "../lib/read-only-schedule";
-import type { Id } from "./_generated/dataModel";
-import { type MutationCtx, mutation, query } from "./_generated/server";
+import { mutation, query } from "./_generated/server";
+import { assertDate, assertTime } from "./dateTimeFormat";
+import { confirmedCount, syncOpenSpots } from "./eventCapacity";
 import { getActiveIdentity, requireEventManager } from "./permissions";
 
 function assertValidSpotsTotal(spotsTotal: number) {
 	if (!Number.isInteger(spotsTotal) || spotsTotal < 1) {
 		throw new ConvexError("Total spots must be a whole number greater than 0");
 	}
-}
-
-/** Open spots are whatever capacity the event's scheduled signups leave over. */
-async function openSpots(
-	ctx: MutationCtx,
-	eventId: Id<"events">,
-	spotsTotal: number,
-) {
-	const signups = await ctx.db
-		.query("signups")
-		.withIndex("by_event_id", (q) => q.eq("eventId", eventId))
-		.collect();
-	const scheduled = signups.filter((s) => s.status === "SCHEDULED").length;
-	return Math.max(0, spotsTotal - scheduled);
 }
 
 const eventSchema = v.object({
@@ -101,6 +88,9 @@ export const createEvent = mutation({
 	handler: async (ctx, args) => {
 		const { user } = await requireEventManager(ctx);
 
+		assertDate(args.date);
+		assertTime(args.startTime);
+		assertTime(args.endTime);
 		if (args.startTime >= args.endTime) {
 			throw new Error("Event end time must be after start time");
 		}
@@ -157,6 +147,10 @@ export const updateEvent = mutation({
 			updatedAt: Date.now(),
 		};
 
+		if (args.date !== undefined) assertDate(args.date);
+		if (args.startTime !== undefined) assertTime(args.startTime);
+		if (args.endTime !== undefined) assertTime(args.endTime);
+
 		if (args.title !== undefined) updateData.title = args.title;
 		if (args.description !== undefined)
 			updateData.description = args.description;
@@ -168,12 +162,14 @@ export const updateEvent = mutation({
 			// Derive open spots on the server: a client-computed value goes stale
 			// as soon as a signup is confirmed or cancelled while the form is open.
 			assertValidSpotsTotal(args.spotsTotal);
+			const confirmed = await confirmedCount(ctx, args.eventId);
+			if (args.spotsTotal < confirmed) {
+				throw new ConvexError(
+					`${confirmed} students are already confirmed; remove some before lowering total spots to ${args.spotsTotal}`,
+				);
+			}
 			updateData.spotsTotal = args.spotsTotal;
-			updateData.spotsAvailable = await openSpots(
-				ctx,
-				args.eventId,
-				args.spotsTotal,
-			);
+			updateData.spotsAvailable = args.spotsTotal - confirmed;
 		}
 
 		// Validate that endTime is strictly after startTime
@@ -184,6 +180,24 @@ export const updateEvent = mutation({
 
 			if (finalEndTime <= finalStartTime) {
 				throw new Error("endTime must be after startTime");
+			}
+
+			// Students chose their slots inside the old hours; a slot left
+			// outside the new hours would still show in their calendar feed.
+			const signups = await ctx.db
+				.query("signups")
+				.withIndex("by_event_id", (q) => q.eq("eventId", args.eventId))
+				.collect();
+			const stranded = signups.filter((signup) =>
+				signup.timeslots.some(
+					(slot) =>
+						slot.startTime < finalStartTime || slot.endTime > finalEndTime,
+				),
+			).length;
+			if (stranded > 0) {
+				throw new ConvexError(
+					`${stranded} ${stranded === 1 ? "signup falls" : "signups fall"} outside ${finalStartTime}-${finalEndTime}; remove those students or keep their slots inside the new hours`,
+				);
 			}
 		}
 
@@ -238,19 +252,8 @@ export const removeStudentFromEvent = mutation({
 			throw new Error("Signup not found for this student and event");
 		}
 
-		// If the signup was scheduled, free up a spot on the event
-		if (signup.status === "SCHEDULED") {
-			const newSpotsAvailable = Math.min(
-				event.spotsTotal,
-				event.spotsAvailable + 1,
-			);
-			await ctx.db.patch("events", args.eventId, {
-				spotsAvailable: newSpotsAvailable,
-			});
-		}
-
-		// Remove the signup
 		await ctx.db.delete("signups", signup._id);
+		await syncOpenSpots(ctx, args.eventId);
 		return null;
 	},
 });

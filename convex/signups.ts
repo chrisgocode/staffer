@@ -1,6 +1,9 @@
 import { ConvexError, v } from "convex/values";
+import { dateInNewYork } from "../lib/read-only-schedule";
 import type { Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
+import { assertTime } from "./dateTimeFormat";
+import { assertHasOpenSpot, syncOpenSpots } from "./eventCapacity";
 import {
 	getActiveIdentity,
 	isEventManager,
@@ -40,6 +43,13 @@ export const signupForEvent = mutation({
 		if (!event) {
 			throw new Error("Event not found");
 		}
+
+		// Events are dated in New York; the server clock is UTC.
+		if (event.date < dateInNewYork()) {
+			throw new ConvexError("This event has already happened");
+		}
+		assertTime(args.timeSlotStart);
+		assertTime(args.timeSlotEnd);
 
 		// Validate time slot is within event duration
 		if (
@@ -106,6 +116,13 @@ export const editSignupEvent = mutation({
 			throw new Error("Event not found");
 		}
 
+		// Events are dated in New York; the server clock is UTC.
+		if (event.date < dateInNewYork()) {
+			throw new ConvexError("This event has already happened");
+		}
+		assertTime(args.timeSlotStart);
+		assertTime(args.timeSlotEnd);
+
 		// Validate time slot is within event duration
 		if (
 			args.timeSlotStart < event.startTime ||
@@ -125,11 +142,7 @@ export const editSignupEvent = mutation({
 		});
 
 		// A confirmed signup going back to PENDING releases the spot it held.
-		if (signup.status === "SCHEDULED") {
-			await ctx.db.patch("events", event._id, {
-				spotsAvailable: Math.min(event.spotsTotal, event.spotsAvailable + 1),
-			});
-		}
+		await syncOpenSpots(ctx, event._id);
 
 		return null;
 	},
@@ -156,21 +169,8 @@ export const cancelSignup = mutation({
 			throw new Error("You can only cancel your own signups");
 		}
 
-		// If signup was scheduled, free up a spot
-		if (signup.status === "SCHEDULED") {
-			const event = await ctx.db.get("events", signup.eventId);
-			if (event) {
-				const newSpotsAvailable = Math.min(
-					event.spotsTotal,
-					event.spotsAvailable + 1,
-				);
-				await ctx.db.patch("events", signup.eventId, {
-					spotsAvailable: newSpotsAvailable,
-				});
-			}
-		}
-		// Delete the signup
 		await ctx.db.delete("signups", args.signupId);
+		await syncOpenSpots(ctx, signup.eventId);
 		return null;
 	},
 });
@@ -608,41 +608,15 @@ export const confirmSignup = mutation({
 			throw new Error("Signup not found");
 		}
 
-		const previousStatus = signup.status;
 		const event = await ctx.db.get("events", signup.eventId);
-		if (
-			event &&
-			previousStatus !== "SCHEDULED" &&
-			args.confirmed &&
-			event.spotsAvailable <= 0
-		) {
-			throw new ConvexError("This event is full");
+		if (event && signup.status !== "SCHEDULED" && args.confirmed) {
+			await assertHasOpenSpot(ctx, event);
 		}
 
-		// Update the signup status based on confirmation
 		await ctx.db.patch("signups", args.signupId, {
 			status: args.confirmed ? "SCHEDULED" : "PENDING",
 		});
-
-		// Adjust spotsAvailable if status changes across scheduled boundary
-		if (event) {
-			if (previousStatus !== "SCHEDULED" && args.confirmed) {
-				// PENDING -> SCHEDULED: consume a spot
-				const newSpotsAvailable = event.spotsAvailable - 1;
-				await ctx.db.patch("events", signup.eventId, {
-					spotsAvailable: newSpotsAvailable,
-				});
-			} else if (previousStatus === "SCHEDULED" && !args.confirmed) {
-				// SCHEDULED -> PENDING: free a spot
-				const newSpotsAvailable = Math.min(
-					event.spotsTotal,
-					event.spotsAvailable + 1,
-				);
-				await ctx.db.patch("events", signup.eventId, {
-					spotsAvailable: newSpotsAvailable,
-				});
-			}
-		}
+		await syncOpenSpots(ctx, signup.eventId);
 
 		return null;
 	},
@@ -663,21 +637,8 @@ export const deleteSignup = mutation({
 			throw new Error("Signup not found");
 		}
 
-		// If signup was scheduled, free up a spot
-		if (signup.status === "SCHEDULED") {
-			const event = await ctx.db.get("events", signup.eventId);
-			if (event) {
-				const newSpotsAvailable = Math.min(
-					event.spotsTotal,
-					event.spotsAvailable + 1,
-				);
-				await ctx.db.patch("events", signup.eventId, {
-					spotsAvailable: newSpotsAvailable,
-				});
-			}
-		}
-		// Delete the signup
 		await ctx.db.delete("signups", args.signupId);
+		await syncOpenSpots(ctx, signup.eventId);
 		return null;
 	},
 });
