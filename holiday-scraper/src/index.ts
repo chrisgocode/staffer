@@ -1,7 +1,7 @@
 import { type CalendarReport, readCalendar } from "./calendar";
 import { type ConvexEnv, uploadHolidays, uploadSemesters } from "./convex";
 import { type GitHubEnv, reportIssue } from "./github";
-import { fetchOrExplain } from "./http";
+import { fetchOrExplain, messageOf } from "./http";
 
 export type Env = ConvexEnv & GitHubEnv;
 
@@ -96,10 +96,6 @@ function assertChecksPass(report: CalendarReport): void {
 			)
 			.join("\n\n"),
 	);
-}
-
-function messageOf(error: unknown): string {
-	return error instanceof Error ? error.message : String(error);
 }
 
 function isoDateOf(time: number): string {

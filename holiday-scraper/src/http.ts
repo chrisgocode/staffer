@@ -8,10 +8,14 @@ export async function fetchOrExplain(
 	try {
 		return await fetch(url, { ...init, method });
 	} catch (error) {
-		const reason = error instanceof Error ? error.message : String(error);
 		const { pathname } = new URL(url);
-		throw new Error(`Couldn't reach ${service} for ${method} ${pathname}: ${reason}`, {
-			cause: error,
-		});
+		throw new Error(
+			`Couldn't reach ${service} for ${method} ${pathname}: ${messageOf(error)}`,
+			{ cause: error },
+		);
 	}
+}
+
+export function messageOf(error: unknown): string {
+	return error instanceof Error ? error.message : String(error);
 }

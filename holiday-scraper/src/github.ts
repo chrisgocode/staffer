@@ -1,3 +1,5 @@
+import { fetchOrExplain } from "./http";
+
 export type GitHubEnv = { GITHUB_TOKEN: string; GITHUB_REPOSITORY: string };
 
 export type IssueReport = { title: string; labels: string[]; body: string };
@@ -16,9 +18,9 @@ export async function reportIssue(
 	const issues = `/repos/${env.GITHUB_REPOSITORY}/issues`;
 	const open = await openIssueTitled(env, report.title);
 	if (open === null) {
-		await gitHub(env, "POST", issues, report);
+		await gitHubRequest(env, "POST", issues, report);
 	} else if (whenAlreadyOpen === "comment") {
-		await gitHub(env, "POST", `${issues}/${open}/comments`, {
+		await gitHubRequest(env, "POST", `${issues}/${open}/comments`, {
 			body: report.body,
 		});
 	}
@@ -28,7 +30,7 @@ async function openIssueTitled(
 	env: GitHubEnv,
 	title: string,
 ): Promise<number | null> {
-	const response = await gitHub(
+	const response = await gitHubRequest(
 		env,
 		"GET",
 		`/repos/${env.GITHUB_REPOSITORY}/issues?state=open&per_page=100`,
@@ -50,14 +52,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null;
 }
 
-async function gitHub(
+async function gitHubRequest(
 	env: GitHubEnv,
 	method: string,
 	path: string,
 	body?: unknown,
 ): Promise<Response> {
-	const response = await fetch(new URL(path, "https://api.github.com"), {
-		method,
+	const url = new URL(path, "https://api.github.com");
+	const response = await fetchOrExplain(url, "GitHub", method, {
 		headers: {
 			Accept: "application/vnd.github+json",
 			Authorization: `Bearer ${env.GITHUB_TOKEN}`,

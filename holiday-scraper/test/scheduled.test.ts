@@ -10,7 +10,7 @@ const env: Env = {
 	GITHUB_REPOSITORY: "owner/repo",
 };
 
-type Request = {
+type SentRequest = {
 	method: string;
 	url: URL;
 	headers: Headers;
@@ -27,7 +27,7 @@ type World = {
 };
 
 let world: World;
-let requests: Request[];
+let requests: SentRequest[];
 const realFetch = globalThis.fetch;
 
 beforeEach(() => {
@@ -48,10 +48,10 @@ afterEach(() => {
 });
 
 async function stubbedFetch(
-	input: string | URL | globalThis.Request,
+	input: string | URL | Request,
 	init?: RequestInit,
 ): Promise<Response> {
-	const request = new globalThis.Request(input, init);
+	const request = new Request(input, init);
 	const url = new URL(request.url);
 	const text = await request.text();
 	requests.push({
@@ -73,8 +73,8 @@ function github(method: string, url: URL): Response {
 		if (world.gitHubIsDown) return new Response("down", { status: 502 });
 		return Response.json(
 			world.openIssues.map((issue) => ({
-					number: issue.number,
-					title: issue.title,
+				number: issue.number,
+				title: issue.title,
 				labels: issue.labels.map((name) => ({ name })),
 			})),
 		);
@@ -105,7 +105,7 @@ function convexRejecting(rejectedPath: string, rejection: () => Response) {
 		path === rejectedPath ? rejection() : Response.json({ success: true });
 }
 
-function sent(request: Request | undefined, field: string): unknown {
+function sent(request: SentRequest | undefined, field: string): unknown {
 	const body: unknown = request?.body;
 	if (typeof body !== "object" || body === null) return undefined;
 	return Object.entries(body).find(([key]) => key === field)?.[1];
@@ -125,7 +125,7 @@ function uploadsTo(path: string) {
 	);
 }
 
-function issueText(request: Request | undefined): string {
+function issueText(request: SentRequest | undefined): string {
 	return String(sent(request, "body"));
 }
 

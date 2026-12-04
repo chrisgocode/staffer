@@ -56,6 +56,12 @@ jobs:
           persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
       - run: bun install --frozen-lockfile
+      - name: Refuse to deploy without the production Convex URL
+        run: |
+          if grep -q 'REPLACE-ME' wrangler.jsonc; then
+            echo "::error file=holiday-scraper/wrangler.jsonc::Set CONVEX_URL to production's .convex.site URL before deploying."
+            exit 1
+          fi
       - name: Write secrets file
         # Uploaded with every deploy, so rotating a secret is "update the
         # GitHub secret, re-run this workflow".
