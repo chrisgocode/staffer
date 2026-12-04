@@ -3,6 +3,11 @@ import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import { mutation, query } from "./_generated/server";
 import {
+	assertAvatarFile,
+	assertNotOwnedByAnotherUser,
+	assertScheduleFile,
+} from "./fileOwnership";
+import {
 	getActiveIdentity,
 	getUserAccess,
 	requireActiveUser,
@@ -30,6 +35,9 @@ export const getCurrentUser = query({
 			calendarToken: v.optional(v.string()),
 			scheduleFileId: v.optional(v.id("_storage")),
 			scheduleFilename: v.optional(v.string()),
+			pendingScheduleFileId: v.optional(v.id("_storage")),
+			pendingScheduleFilename: v.optional(v.string()),
+			scheduleUploadError: v.optional(v.string()),
 			classSchedule: v.optional(
 				v.array(
 					v.object({
@@ -153,6 +161,8 @@ export const updateUserAvatar = mutation({
 	handler: async (ctx, args) => {
 		const { user: activeUser } = await requireActiveUser(ctx);
 		const userId = activeUser._id;
+		await assertNotOwnedByAnotherUser(ctx, args.storageId, userId);
+		await assertAvatarFile(ctx, args.storageId);
 
 		await ctx.db.patch("users", userId, {
 			imageId: args.storageId,
@@ -213,18 +223,28 @@ export const uploadSchedule = mutation({
 	handler: async (ctx, args) => {
 		const { user } = await requireActiveUser(ctx);
 		const userId = user._id;
+		await assertNotOwnedByAnotherUser(ctx, args.storageId, userId);
+		await assertScheduleFile(ctx, args.storageId);
+		if (args.storageId === user.scheduleFileId) return null;
 
-		// Clear old parsed schedule data since it's stale
+		// A newer upload supersedes one still being parsed.
+		if (
+			user.pendingScheduleFileId &&
+			user.pendingScheduleFileId !== args.storageId
+		) {
+			await ctx.storage.delete(user.pendingScheduleFileId);
+		}
+		// The current schedule and its classes stay in force until the new
+		// PDF parses; see finishScheduleUpload.
 		await ctx.db.patch("users", userId, {
-			scheduleFileId: args.storageId,
-			scheduleFilename: args.filename,
-			classSchedule: undefined,
+			pendingScheduleFileId: args.storageId,
+			pendingScheduleFilename: args.filename,
+			scheduleUploadError: undefined,
 		});
 
 		await ctx.scheduler.runAfter(0, internal.schedule.parse.parseSchedulePDF, {
 			userId,
 			storageId: args.storageId,
-			oldScheduleFileId: user.scheduleFileId,
 		});
 
 		return null;
@@ -238,15 +258,17 @@ export const deleteSchedule = mutation({
 		const { user } = await requireActiveUser(ctx);
 		const userId = user._id;
 
-		// Delete the schedule file from storage
-		if (user.scheduleFileId) {
-			await ctx.storage.delete(user.scheduleFileId);
+		for (const fileId of [user.scheduleFileId, user.pendingScheduleFileId]) {
+			if (fileId) await ctx.storage.delete(fileId);
 		}
 
 		await ctx.db.patch("users", userId, {
 			scheduleFileId: undefined,
 			scheduleFilename: undefined,
 			classSchedule: undefined,
+			pendingScheduleFileId: undefined,
+			pendingScheduleFilename: undefined,
+			scheduleUploadError: undefined,
 		});
 
 		return null;

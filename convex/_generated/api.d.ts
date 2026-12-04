@@ -15,6 +15,7 @@ import type * as calendar from "../calendar.js";
 import type * as dateTimeFormat from "../dateTimeFormat.js";
 import type * as eventCapacity from "../eventCapacity.js";
 import type * as events from "../events.js";
+import type * as fileOwnership from "../fileOwnership.js";
 import type * as http from "../http.js";
 import type * as permissions from "../permissions.js";
 import type * as schedule_parse from "../schedule/parse.js";
@@ -36,6 +37,7 @@ declare const fullApi: ApiFromModules<{
   dateTimeFormat: typeof dateTimeFormat;
   eventCapacity: typeof eventCapacity;
   events: typeof events;
+  fileOwnership: typeof fileOwnership;
   http: typeof http;
   permissions: typeof permissions;
   "schedule/parse": typeof schedule_parse;

@@ -8,6 +8,11 @@ import { api } from "@/convex/_generated/api";
 import { useMutation } from "convex/react";
 import { toast } from "sonner";
 import type { Id } from "@/convex/_generated/dataModel";
+import { getConvexErrorMessage } from "@/lib/convex-error";
+
+// Matches the server's check in convex/fileOwnership.ts.
+const AVATAR_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"];
+const AVATAR_MAX_BYTES = 5 * 1024 * 1024;
 
 export default function AvatarUpload({ imageUrl }: { imageUrl?: string }) {
   const generateUploadUrl = useMutation(api.users.generateUploadUrl);
@@ -18,8 +23,12 @@ export default function AvatarUpload({ imageUrl }: { imageUrl?: string }) {
     const file = event.target.files?.[0];
     if (!file) return;
 
-    if (!file.type.startsWith("image/")) {
-      toast.error("Please select an image file");
+    if (!AVATAR_TYPES.includes(file.type)) {
+      toast.error("Please select a PNG, JPEG, GIF, or WebP image");
+      return;
+    }
+    if (file.size > AVATAR_MAX_BYTES) {
+      toast.error("Avatars must be 5 MB or smaller");
       return;
     }
 
@@ -40,6 +49,7 @@ export default function AvatarUpload({ imageUrl }: { imageUrl?: string }) {
       await updateUserAvatar({ storageId });
     } catch (err) {
       console.error("Error uploading avatar:", err);
+      toast.error(getConvexErrorMessage(err, "Failed to upload avatar"));
     }
   };
 
@@ -74,6 +84,7 @@ export default function AvatarUpload({ imageUrl }: { imageUrl?: string }) {
         <input
           id="avatar-upload"
           type="file"
+          accept={AVATAR_TYPES.join(",")}
           className="sr-only"
           onChange={(event) => void handleAvatarUpload(event)}
         />
