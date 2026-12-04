@@ -42,6 +42,7 @@
   "exclude": [
     "node_modules",
     ".open-next",
-    ".wrangler"
+    ".wrangler",
+    "holiday-scraper"
   ]
 }

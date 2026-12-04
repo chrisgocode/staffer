@@ -40,6 +40,20 @@ updates:
           - "minor"
           - "patch"
 
+  - package-ecosystem: "bun"
+    directory: "/holiday-scraper"
+    commit-message:
+      prefix: "deps"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    groups:
+      holiday-scraper-minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
+
   - package-ecosystem: "github-actions"
     directory: "/"
     commit-message:

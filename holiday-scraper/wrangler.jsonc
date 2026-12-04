@@ -1,0 +1,13 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "nc-staffer-holiday-scraper",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-03",
+  "workers_dev": false,
+  "triggers": {
+    "crons": ["0 6 * * 1"]
+  },
+  "vars": {
+    "CONVEX_URL": "https://REPLACE-ME.convex.site"
+  }
+}
