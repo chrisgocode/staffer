@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.2.0](https://github.com/chrisgocode/staffer/compare/v0.1.2...v0.2.0) (2026-12-04)
+
+
+### Features
+
+* build and run the frontend as a Cloudflare Worker ([#77](https://github.com/chrisgocode/staffer/issues/77)) ([6eb73ba](https://github.com/chrisgocode/staffer/commit/6eb73ba6dc1789307a4e7869a09d517728f60694)), closes [#73](https://github.com/chrisgocode/staffer/issues/73)
+* **holiday-scraper:** Worker package that parses and validates BU's calendar ([#78](https://github.com/chrisgocode/staffer/issues/78)) ([ca26e73](https://github.com/chrisgocode/staffer/commit/ca26e73dca069b24cbdf258ca0b69c6c7f0ff28f)), closes [#71](https://github.com/chrisgocode/staffer/issues/71)
+
+
+### Bug Fixes
+
+* close event capacity, shift validation, and calendar feed bugs ([#83](https://github.com/chrisgocode/staffer/issues/83)) ([f45b42a](https://github.com/chrisgocode/staffer/commit/f45b42aec7f4bcef7785e708436d45e54e2d4971))
+* derive event capacity from signups and validate event input ([#95](https://github.com/chrisgocode/staffer/issues/95)) ([d2ab67e](https://github.com/chrisgocode/staffer/commit/d2ab67ec42255cc68ea846fa2d758409bcf53795))
+* guard uploaded files and keep schedules until a new PDF parses ([#96](https://github.com/chrisgocode/staffer/issues/96)) ([c5213aa](https://github.com/chrisgocode/staffer/commit/c5213aad1d4728fefcb6de4a219cc2d06f66c7de))
+* harden the calendar feed against injected lines and spec violations ([#98](https://github.com/chrisgocode/staffer/issues/98)) ([0f74017](https://github.com/chrisgocode/staffer/commit/0f7401764f60dd09f66839f1768ca553395a9020))
+* make class conflicts semester-aware and share one conflict module ([#99](https://github.com/chrisgocode/staffer/issues/99)) ([b967c4c](https://github.com/chrisgocode/staffer/commit/b967c4c2d5e50b280715fe7ea0fdd68ba9f73736))
+* protect nested pages in middleware and keep chosen names on sign-in ([#97](https://github.com/chrisgocode/staffer/issues/97)) ([1b3348f](https://github.com/chrisgocode/staffer/commit/1b3348f66e31080a4fb73014a10277b1b2eaacb0))
+
+
+### Dependencies
+
+* bump @convex-dev/auth to 0.0.96 ([#76](https://github.com/chrisgocode/staffer/issues/76)) ([d9b8997](https://github.com/chrisgocode/staffer/commit/d9b8997c0aa57b70aae8257c37e2aae2447c1c12)), closes [#69](https://github.com/chrisgocode/staffer/issues/69)
+
 ## [0.1.2](https://github.com/chrisgocode/staffer/compare/v0.1.1...v0.1.2) (2026-12-03)
 
 
