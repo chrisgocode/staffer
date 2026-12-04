@@ -12,6 +12,8 @@ import type * as access from "../access.js";
 import type * as accessControl from "../accessControl.js";
 import type * as auth from "../auth.js";
 import type * as calendar from "../calendar.js";
+import type * as dateTimeFormat from "../dateTimeFormat.js";
+import type * as eventCapacity from "../eventCapacity.js";
 import type * as events from "../events.js";
 import type * as http from "../http.js";
 import type * as permissions from "../permissions.js";
@@ -32,6 +34,8 @@ declare const fullApi: ApiFromModules<{
   accessControl: typeof accessControl;
   auth: typeof auth;
   calendar: typeof calendar;
+  dateTimeFormat: typeof dateTimeFormat;
+  eventCapacity: typeof eventCapacity;
   events: typeof events;
   http: typeof http;
   permissions: typeof permissions;
