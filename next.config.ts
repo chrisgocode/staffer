@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   images: {
+    // Workers has no built-in image optimizer, and the app has no IMAGES binding.
+    unoptimized: true,
     remotePatterns: [
       {
         protocol: "https",

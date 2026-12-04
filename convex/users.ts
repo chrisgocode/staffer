@@ -1,5 +1,5 @@
 import { getAuthUserId } from "@convex-dev/auth/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import { mutation, query } from "./_generated/server";
 import {
@@ -16,6 +16,7 @@ export const getCurrentUser = query({
 			_id: v.id("users"),
 			_creationTime: v.number(),
 			name: v.optional(v.string()),
+			customName: v.optional(v.string()),
 			email: v.optional(v.string()),
 			phone: v.optional(v.string()),
 			image: v.optional(v.string()),
@@ -192,9 +193,12 @@ export const updateUserName = mutation({
 		const { user: activeUser } = await requireActiveUser(ctx);
 		const userId = activeUser._id;
 
-		await ctx.db.patch("users", userId, {
-			name: args.name,
-		});
+		const name = args.name.trim();
+		if (name.length === 0 || name.length > 80) {
+			throw new ConvexError("Name must be 1 to 80 characters");
+		}
+
+		await ctx.db.patch("users", userId, { name, customName: name });
 
 		return null;
 	},

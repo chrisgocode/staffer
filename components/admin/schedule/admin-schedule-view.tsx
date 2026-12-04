@@ -38,6 +38,10 @@ export function StaffScheduleCalendar() {
 		semesterData?.semesters[0]?.semester ??
 		"";
 
+	const semesterDates = semesterData?.semesters.find(
+		(item) => item.semester === selectedSemester,
+	);
+
 	const { publishedShifts, staffMembers, publishSchedule, isLoading } =
 		useScheduleData(selectedSemester);
 
@@ -60,12 +64,14 @@ export function StaffScheduleCalendar() {
 		onShiftsChange: setShifts,
 		staffMembers,
 		selectedSemester,
+		semesterDates,
 	});
 	const resizeHandlers = useShiftResize({
 		shifts,
 		onShiftsChange: setShifts,
 		staffMembers,
 		selectedSemester,
+		semesterDates,
 	});
 
 	// Calculate blocked ranges for dragged student, moving shift, or resizing shift
@@ -112,6 +118,7 @@ export function StaffScheduleCalendar() {
 				preferences ?? undefined,
 				selectedSemester,
 				day,
+				semesterDates,
 			);
 		}
 		return rangesMap;
@@ -121,6 +128,7 @@ export function StaffScheduleCalendar() {
 		resizeHandlers.resizingShift,
 		staffMembers,
 		selectedSemester,
+		semesterDates,
 	]);
 
 	const bringToFront = (shiftId: string) => {

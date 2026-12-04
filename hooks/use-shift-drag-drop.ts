@@ -4,6 +4,7 @@ import type { Id } from "@/convex/_generated/dataModel";
 import {
 	doesShiftConflict,
 	getAllBlockedRanges,
+	type SemesterDates,
 } from "@/lib/schedule-conflict-utils";
 import { calculateSnappedTime } from "@/lib/schedule-utils";
 import type { DropPreview, Shift, StaffMember } from "@/lib/types";
@@ -13,6 +14,8 @@ interface UseShiftDragDropProps {
 	onShiftsChange: (shifts: Shift[]) => void;
 	staffMembers: StaffMember[];
 	selectedSemester: string;
+	/** Dates of the selected semester; classes outside them don't block. */
+	semesterDates?: SemesterDates;
 }
 
 export function useShiftDragDrop({
@@ -20,6 +23,7 @@ export function useShiftDragDrop({
 	onShiftsChange,
 	staffMembers,
 	selectedSemester,
+	semesterDates,
 }: UseShiftDragDropProps) {
 	const [draggedStaff, setDraggedStaff] = useState<StaffMember | null>(null);
 	const [movingShift, setMovingShift] = useState<Shift | null>(null);
@@ -97,6 +101,7 @@ export function useShiftDragDrop({
 			undefined, // Ignore preferences - admins can schedule over them
 			selectedSemester,
 			dayIndex,
+			semesterDates,
 		);
 
 		return doesShiftConflict(startTime, endTime, blockedRanges);

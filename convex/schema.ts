@@ -10,6 +10,9 @@ export default defineSchema({
 
 	users: defineTable({
 		name: v.string(),
+		// The name the user typed in settings. Convex Auth copies the Google
+		// profile name onto `name` at every sign-in; this restores it after.
+		customName: v.optional(v.string()),
 		image: v.optional(v.string()),
 		imageId: v.optional(
 			v.id("_storage"), // Convex storage ID
