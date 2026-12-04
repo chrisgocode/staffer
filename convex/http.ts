@@ -2,10 +2,33 @@ import { httpRouter } from "convex/server";
 import { internal } from "./_generated/api";
 import { httpAction } from "./_generated/server";
 import { auth } from "./auth";
+import { previewOriginFromState } from "./previewOAuthState";
 
 const http = httpRouter();
 
 auth.addHttpRoutes(http);
+
+// Google sign-in on a PR preview: Google redirects here, to production's one
+// registered preview URI, and this forwards to the preview the signed state
+// names. Only production holds PREVIEW_OAUTH_STATE_SECRET, so every other
+// deployment answers 400. See docs/adr/0001-preview-google-sign-in-forwarder.md.
+http.route({
+	path: "/api/preview-oauth/callback/google",
+	method: "GET",
+	handler: httpAction(async (_ctx, request) => {
+		const url = new URL(request.url);
+		const origin = await previewOriginFromState(
+			process.env.PREVIEW_OAUTH_STATE_SECRET,
+			url.searchParams.get("state"),
+		);
+		if (origin === null) return new Response("Invalid state", { status: 400 });
+		// Query unchanged, so the preview sees exactly what Google sent.
+		return new Response(null, {
+			status: 302,
+			headers: { Location: `${origin}/api/auth/callback/google${url.search}` },
+		});
+	}),
+});
 
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
