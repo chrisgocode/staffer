@@ -28,6 +28,7 @@ import {
 	AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import AvatarUpload from "@/components/ui/avatar-upload";
+import { getConvexErrorMessage } from "@/lib/convex-error";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -169,7 +170,9 @@ export default function Settings() {
 				() => toast.success("Your name has been successfully updated!"),
 				(error: unknown) => {
 					console.error(error);
-					toast.error("Something went wrong, please try again.");
+					toast.error(
+						getConvexErrorMessage(error, "Something went wrong, please try again."),
+					);
 				},
 			);
 		}

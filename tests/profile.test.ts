@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { api } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
-import { type Backend, newBackend, signIn } from "./support/convex";
+import { type Backend, newBackend, rejectionOf, signIn } from "./support/convex";
 
 function upload(t: Backend) {
 	return t.run((ctx) => ctx.storage.store(new Blob(["avatar"])));
@@ -38,5 +38,25 @@ describe("profile avatar", () => {
 		await student.as.mutation(api.users.updateUserAvatar, { storageId: file });
 
 		expect(await stored(t, file)).toBe(true);
+	});
+});
+
+describe("display name", () => {
+	test("names are trimmed and must be 1 to 80 characters", async () => {
+		const t = newBackend();
+		const student = await signIn(t, { name: "Sam Student", role: "STUDENT" });
+
+		const errors = await Promise.all(
+			["   ", "x".repeat(81)].map((name) =>
+				rejectionOf(student.as.mutation(api.users.updateUserName, { name })),
+			),
+		);
+		expect(errors).toEqual([
+			"Name must be 1 to 80 characters",
+			"Name must be 1 to 80 characters",
+		]);
+
+		await student.as.mutation(api.users.updateUserName, { name: "  Sam  " });
+		expect((await student.as.query(api.users.getCurrentUser, {}))?.name).toBe("Sam");
 	});
 });
