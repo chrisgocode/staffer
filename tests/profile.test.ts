@@ -218,3 +218,23 @@ describe("class schedule upload", () => {
 		expect(await stored(t, older)).toBe(false);
 	});
 });
+
+describe("display name", () => {
+	test("names are trimmed and must be 1 to 80 characters", async () => {
+		const t = newBackend();
+		const student = await signIn(t, { name: "Sam Student", role: "STUDENT" });
+
+		const errors = await Promise.all(
+			["   ", "x".repeat(81)].map((name) =>
+				rejectionOf(student.as.mutation(api.users.updateUserName, { name })),
+			),
+		);
+		expect(errors).toEqual([
+			"Name must be 1 to 80 characters",
+			"Name must be 1 to 80 characters",
+		]);
+
+		await student.as.mutation(api.users.updateUserName, { name: "  Sam  " });
+		expect((await student.as.query(api.users.getCurrentUser, {}))?.name).toBe("Sam");
+	});
+});

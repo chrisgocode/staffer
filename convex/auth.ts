@@ -54,6 +54,11 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
 				grant = await db.get(grantId);
 			}
 
+			const signedInUser = await db.get(args.userId);
+			if (signedInUser?.customName && signedInUser.customName !== signedInUser.name) {
+				await db.patch(args.userId, { name: signedInUser.customName });
+			}
+
 			if (!grant || grant.status !== "ACTIVE") return;
 			if (grant.userId && grant.userId !== args.userId) {
 				throw new Error("This access grant is linked to another account");
