@@ -21,9 +21,16 @@ async function setup() {
 	return { t, admin, student, token, fetchFeed };
 }
 
-/** Splits an ICS body into its VEVENTs, each as a list of property lines. */
+function octets(line: string) {
+	return new TextEncoder().encode(line).length;
+}
+
+/**
+ * Splits an ICS body into its VEVENTs, each as a list of property lines,
+ * unfolding long lines first as calendar clients do.
+ */
 function vevents(ics: string) {
-	return [...ics.matchAll(/BEGIN:VEVENT\r\n([\s\S]*?)\r\nEND:VEVENT/g)].map(
+	return [...ics.replaceAll(/\r\n[ \t]/g, "").matchAll(/BEGIN:VEVENT\r\n([\s\S]*?)\r\nEND:VEVENT/g)].map(
 		(match) => match[1].split("\r\n"),
 	);
 }
@@ -105,7 +112,7 @@ describe("calendar ICS feed", () => {
 		expect(vevents((await fetchFeed()).ics)).toEqual([
 			[
 				`UID:${signupId}-10:00@nc-events`,
-				"DTSTAMP:20260301T120000",
+				"DTSTAMP:20260301T120000Z",
 				"DTSTART;TZID=America/New_York:20260310T100000",
 				"DTEND;TZID=America/New_York:20260310T113000",
 				"SUMMARY:Tours\\; Q&A\\, Day 1",
@@ -116,9 +123,55 @@ describe("calendar ICS feed", () => {
 		]);
 	});
 
+	test("line breaks in event text cannot inject calendar properties", async () => {
+		const { t, admin, student, fetchFeed } = await setup();
+		const eventId = await createEvent(t, admin.userId, {
+			title: "Tours\rX-INJECTED:1",
+		});
+		await t.run((ctx) =>
+			ctx.db.patch("events", eventId, {
+				location: "Hall\r\nY-INJECTED:1",
+				description: "a\r\n\r\nb",
+			}),
+		);
+		const signupId = await student.as.mutation(api.signups.signupForEvent, {
+			eventId,
+			timeSlotStart: "10:00",
+			timeSlotEnd: "11:00",
+		});
+		await admin.as.mutation(api.signups.confirmSignup, { signupId, confirmed: true });
+
+		const { ics } = await fetchFeed();
+		// Every CR must end a line; a lone CR is a line break to many clients.
+		expect(/\r(?!\n)/.test(ics)).toBe(false);
+		const [event] = vevents(ics);
+		expect(event).toContain("SUMMARY:Tours\\nX-INJECTED:1");
+		expect(event).toContain("LOCATION:Hall\\nY-INJECTED:1");
+		expect(event).toContain("DESCRIPTION:a\\n\\nb");
+	});
+
+	test("folds long lines at 75 octets without splitting characters", async () => {
+		const { t, admin, student, fetchFeed } = await setup();
+		const description = `${"Bring your student ID. ".repeat(8)}Café olé — ${"é".repeat(40)}`;
+		const eventId = await createEvent(t, admin.userId);
+		await t.run((ctx) => ctx.db.patch("events", eventId, { description }));
+		const signupId = await student.as.mutation(api.signups.signupForEvent, {
+			eventId,
+			timeSlotStart: "10:00",
+			timeSlotEnd: "11:00",
+		});
+		await admin.as.mutation(api.signups.confirmSignup, { signupId, confirmed: true });
+
+		const { ics } = await fetchFeed();
+		expect(Math.max(...ics.split("\r\n").map(octets))).toBeLessThanOrEqual(75);
+		expect(ics).not.toContain("\uFFFD");
+		const unfolded = ics.replaceAll(/\r\n[ \t]/g, "");
+		expect(unfolded).toContain(`\r\nDESCRIPTION:${description}\r\n`);
+	});
+
 	test.each([
-		{ when: "before the semester", now: "2026-01-05T12:00:00Z", stamp: "20260105T120000" },
-		{ when: "after its holidays have passed", now: "2026-04-01T12:00:00Z", stamp: "20260401T120000" },
+		{ when: "before the semester", now: "2026-01-05T12:00:00Z", stamp: "20260105T120000Z" },
+		{ when: "after its holidays have passed", now: "2026-04-01T12:00:00Z", stamp: "20260401T120000Z" },
 	])("publishes weekly shifts, skipping closures and adding Monday substitutions, $when", async ({ now, stamp }) => {
 		setSystemTime(new Date(now));
 		const { t, admin, student, fetchFeed } = await setup();
