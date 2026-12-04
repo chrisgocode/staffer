@@ -1,7 +1,12 @@
-import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bun:test";
 import { api } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
 import { type Backend, createEvent, newBackend, signIn, rejectionOf } from "./support/convex";
+
+// Fixture events are dated 2026-03-10; signups need them to be upcoming.
+beforeEach(() => {
+	setSystemTime(new Date("2026-03-01T12:00:00Z"));
+});
 
 afterEach(() => {
 	setSystemTime();
@@ -73,6 +78,39 @@ describe("event management", () => {
 		)).toContain("endTime must be after startTime");
 	});
 
+	test("event dates and times must be real YYYY-MM-DD and zero-padded HH:MM", async () => {
+		const { admin, eventId } = await setup();
+		const base = {
+			title: "Open House",
+			location: "Main Hall",
+			date: "2026-04-01",
+			startTime: "09:00",
+			endTime: "11:00",
+			spotsTotal: 2,
+		};
+		const errors = await Promise.all(
+			[
+				{ date: "2026-02-30" },
+				{ date: "04/01/2026" },
+				{ startTime: "9:00" },
+				{ endTime: "11:00pm" },
+			].map((bad) =>
+				rejectionOf(admin.as.mutation(api.events.createEvent, { ...base, ...bad })),
+			),
+		);
+		expect(errors.map((error) => /Invalid (date|time)/.exec(error)?.[0])).toEqual([
+			"Invalid date",
+			"Invalid date",
+			"Invalid time",
+			"Invalid time",
+		]);
+		expect(
+			await rejectionOf(
+				admin.as.mutation(api.events.updateEvent, { eventId, date: "tomorrow" }),
+			),
+		).toContain("Invalid date");
+	});
+
 	test("date range lookup returns events dated inside the range", async () => {
 		const { t, admin, student, eventId } = await setup();
 		const lastDay = await createEvent(t, admin.userId, { date: "2026-03-31" });
@@ -112,6 +150,34 @@ describe("event management", () => {
 
 		await admin.as.mutation(api.events.updateEvent, { eventId, spotsTotal: 1 });
 		expect(await spotsAvailable(t, eventId)).toBe(0);
+	});
+
+	test("an event's hours cannot move away from slots students already chose", async () => {
+		const { admin, student, eventId } = await setup();
+		await student.as.mutation(api.signups.signupForEvent, {
+			eventId,
+			timeSlotStart: "10:00",
+			timeSlotEnd: "11:00",
+		});
+
+		expect(
+			await rejectionOf(
+				admin.as.mutation(api.events.updateEvent, {
+					eventId,
+					startTime: "12:00",
+					endTime: "15:00",
+				}),
+			),
+		).toContain("1 signup falls outside 12:00-15:00");
+
+		// Widening or keeping the slot inside the new hours is fine.
+		await admin.as.mutation(api.events.updateEvent, {
+			eventId,
+			startTime: "09:00",
+			endTime: "11:00",
+		});
+		const [event] = await admin.as.query(api.events.listEvents, {});
+		expect([event.startTime, event.endTime]).toEqual(["09:00", "11:00"]);
 	});
 
 	test("deleting an event removes its signups", async () => {
@@ -182,6 +248,57 @@ describe("event signups", () => {
 		)).toContain("Time slot start must be before end time");
 	});
 
+	test("signup slots must be zero-padded HH:MM times", async () => {
+		const { student, eventId } = await setup();
+		expect(
+			await rejectionOf(
+				student.as.mutation(api.signups.signupForEvent, {
+					eventId,
+					timeSlotStart: "10:00",
+					timeSlotEnd: "11:00x",
+				}),
+			),
+		).toContain("Invalid time");
+	});
+
+	test("past events take no new signups or slot changes", async () => {
+		const { t, admin, student, eventId } = await setup();
+		const signupId = await student.as.mutation(api.signups.signupForEvent, {
+			eventId,
+			timeSlotStart: "10:00",
+			timeSlotEnd: "11:00",
+		});
+		const past = await createEvent(t, admin.userId, { date: "2026-02-27" });
+		// 2026-03-11 at 02:00 UTC is still 2026-03-10 in New York.
+		setSystemTime(new Date("2026-03-11T02:00:00Z"));
+		const sameDay = await student.as.mutation(api.signups.signupForEvent, {
+			eventId: await createEvent(t, admin.userId, { date: "2026-03-10" }),
+			timeSlotStart: "10:00",
+			timeSlotEnd: "11:00",
+		});
+		expect(sameDay).toBeDefined();
+
+		setSystemTime(new Date("2026-03-11T12:00:00Z"));
+		expect(
+			await rejectionOf(
+				student.as.mutation(api.signups.signupForEvent, {
+					eventId: past,
+					timeSlotStart: "10:00",
+					timeSlotEnd: "11:00",
+				}),
+			),
+		).toContain("This event has already happened");
+		expect(
+			await rejectionOf(
+				student.as.mutation(api.signups.editSignupEvent, {
+					signupId,
+					timeSlotStart: "12:00",
+					timeSlotEnd: "13:00",
+				}),
+			),
+		).toContain("This event has already happened");
+	});
+
 	test("admins cannot sign up as students", async () => {
 		const { admin, eventId } = await setup();
 		expect(await rejectionOf(
@@ -241,6 +358,72 @@ describe("event signups", () => {
 			),
 		).toContain("This event is full");
 		expect(await spotsAvailable(t, eventId)).toBe(0);
+	});
+
+	test("capacity cannot shrink below the students already confirmed", async () => {
+		const { t, admin, student, eventId } = await setup();
+		const other = await signIn(t, { name: "Olive Other", role: "STUDENT" });
+		const signupIds = await Promise.all(
+			[student.as, other.as].map((as) =>
+				as.mutation(api.signups.signupForEvent, {
+					eventId,
+					timeSlotStart: "10:00",
+					timeSlotEnd: "11:00",
+				}),
+			),
+		);
+		await Promise.all(
+			signupIds.map((signupId) =>
+				admin.as.mutation(api.signups.confirmSignup, { signupId, confirmed: true }),
+			),
+		);
+
+		expect(
+			await rejectionOf(
+				admin.as.mutation(api.events.updateEvent, { eventId, spotsTotal: 1 }),
+			),
+		).toContain("2 students are already confirmed");
+		expect(await spotsAvailable(t, eventId)).toBe(0);
+	});
+
+	test("open spots stay in step with confirmed signups after a cancellation", async () => {
+		const { t, admin, student } = await setup();
+		// A stale counter (from data written before capacity was derived) must
+		// not let a cancellation open more spots than the event really has.
+		const eventId = await createEvent(t, admin.userId, {
+			spotsTotal: 1,
+			spotsAvailable: 1,
+		});
+		const other = await signIn(t, { name: "Olive Other", role: "STUDENT" });
+		const third = await signIn(t, { name: "Theo Third", role: "STUDENT" });
+		const ids = await Promise.all(
+			[student.as, other.as, third.as].map((as) =>
+				as.mutation(api.signups.signupForEvent, {
+					eventId,
+					timeSlotStart: "10:00",
+					timeSlotEnd: "11:00",
+				}),
+			),
+		);
+		await t.run(async (ctx) => {
+			await Promise.all(
+				ids
+					.slice(0, 2)
+					.map((id) => ctx.db.patch("signups", id, { status: "SCHEDULED" })),
+			);
+		});
+
+		await student.as.mutation(api.signups.cancelSignup, { signupId: ids[0] });
+
+		expect(await spotsAvailable(t, eventId)).toBe(0);
+		expect(
+			await rejectionOf(
+				admin.as.mutation(api.signups.confirmSignup, {
+					signupId: ids[2],
+					confirmed: true,
+				}),
+			),
+		).toContain("This event is full");
 	});
 
 	test("cancelling a scheduled signup frees its spot", async () => {
