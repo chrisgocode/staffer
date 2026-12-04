@@ -2,7 +2,11 @@ import { convexAuth } from "@convex-dev/auth/server";
 import { v } from "convex/values";
 import { internalMutation, type MutationCtx } from "./_generated/server";
 import { grantsFromEnvironment, normalizeEmail } from "./accessControl";
-import { callbackSignature, googleProvider } from "./previewGoogle";
+import {
+	googleProvider,
+	type PreviewEnv,
+	storeArgsForPreview,
+} from "./previewGoogle";
 
 function generateSecureToken(): string {
 	const array = new Uint8Array(32);
@@ -12,6 +16,13 @@ function generateSecureToken(): string {
 	);
 }
 
+function previewEnv(): PreviewEnv {
+	return {
+		PREVIEW_OAUTH_CALLBACK_URL: process.env.PREVIEW_OAUTH_CALLBACK_URL,
+		PREVIEW_OAUTH_STATE: process.env.PREVIEW_OAUTH_STATE,
+	};
+}
+
 const {
 	auth,
 	signIn,
@@ -19,12 +30,7 @@ const {
 	store: convexAuthStore,
 	isAuthenticated,
 } = convexAuth({
-	providers: [
-		googleProvider({
-			PREVIEW_OAUTH_CALLBACK_URL: process.env.PREVIEW_OAUTH_CALLBACK_URL,
-			PREVIEW_OAUTH_STATE: process.env.PREVIEW_OAUTH_STATE,
-		}),
-	],
+	providers: [googleProvider(previewEnv())],
 	callbacks: {
 		async afterUserCreatedOrUpdated(ctx, args) {
 			// Convex Auth exposes an untyped callback context even though this runs
@@ -110,31 +116,14 @@ if (typeof convexAuthHandler !== "function") {
  * (see previewGoogle.ts); everything else goes to Convex Auth unchanged.
  */
 export const store = internalMutation({
-	// Convex Auth's handler validates the rest.
+	// Convex Auth's own argument validator isn't exported, and `_handler` skips
+	// validation, so these arguments go unchecked. Only Convex Auth's own
+	// functions call this internal mutation.
 	args: { args: v.any() },
-	handler: async (ctx, fnArgs) => {
-		const args: unknown = fnArgs.args;
-		const previewState = process.env.PREVIEW_OAUTH_STATE;
-		if (
-			previewState &&
-			isVerifierSignature(args)
-		) {
-			const signature = callbackSignature(args.signature, previewState);
-			return await convexAuthHandler(ctx, { args: { ...args, signature } });
-		}
-		return await convexAuthHandler(ctx, fnArgs);
-	},
+	// Whatever Convex Auth's handler returns for each call type.
+	returns: v.any(),
+	handler: async (ctx, fnArgs) =>
+		await convexAuthHandler(ctx, {
+			args: storeArgsForPreview(fnArgs.args, previewEnv()),
+		}),
 });
-
-function isVerifierSignature(
-	args: unknown,
-): args is { type: "verifierSignature"; signature: string } {
-	return (
-		typeof args === "object" &&
-		args !== null &&
-		"type" in args &&
-		args.type === "verifierSignature" &&
-		"signature" in args &&
-		typeof args.signature === "string"
-	);
-}

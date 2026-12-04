@@ -8,22 +8,26 @@ import Google from "@auth/core/providers/google";
 // signature format. tests/preview-google-sign-in.test.ts runs them through
 // the library, so a Convex Auth upgrade that changes one fails CI.
 
-type PreviewEnv = {
+/** The deployment's preview sign-in variables. CI sets both on a preview. */
+export type PreviewEnv = {
 	PREVIEW_OAUTH_CALLBACK_URL?: string;
 	PREVIEW_OAUTH_STATE?: string;
 };
 
+/** The forwarder and state, only on a preview: production sets neither. */
+function previewSettings(env: PreviewEnv) {
+	const {
+		PREVIEW_OAUTH_CALLBACK_URL: forwarderUrl,
+		PREVIEW_OAUTH_STATE: state,
+	} = env;
+	return forwarderUrl && state ? { forwarderUrl, state } : null;
+}
+
 /** The Google provider for this deployment's environment. */
 export function googleProvider(env: PreviewEnv) {
-	// PR previews sign in through production's forwarder. CI sets both, and
-	// production sets neither.
-	if (env.PREVIEW_OAUTH_CALLBACK_URL && env.PREVIEW_OAUTH_STATE) {
-		return previewGoogle(
-			env.PREVIEW_OAUTH_CALLBACK_URL,
-			env.PREVIEW_OAUTH_STATE,
-		);
-	}
-	return Google;
+	const preview = previewSettings(env);
+	// PR previews sign in through production's forwarder.
+	return preview ? previewGoogle(preview.forwarderUrl, preview.state) : Google;
 }
 
 /**
@@ -65,11 +69,30 @@ function previewGoogle(forwarderUrl: string, state: string) {
 }
 
 /**
- * The verifier signature as the callback will compute it. Convex Auth signs
- * "<pkce> <state>" on the sign-in leg because the state is on the Google URL,
- * but only "<pkce>" on the callback, since Google's checks don't include
- * state.
+ * The `auth:store` arguments to pass on to Convex Auth. On a preview, a
+ * verifier signature is saved as the callback will compute it: Convex Auth
+ * signs "<pkce> <state>" on the sign-in leg because the state is on the Google
+ * URL, but only "<pkce>" on the callback, since Google's checks don't include
+ * state. Anything else passes through unchanged.
  */
-export function callbackSignature(signature: string, state: string): string {
-	return signature.replace(` ${state}`, "");
+export function storeArgsForPreview(args: unknown, env: PreviewEnv): unknown {
+	const preview = previewSettings(env);
+	if (!preview || !isVerifierSignature(args)) return args;
+	return {
+		...args,
+		signature: args.signature.replace(` ${preview.state}`, ""),
+	};
+}
+
+function isVerifierSignature(
+	args: unknown,
+): args is { type: "verifierSignature"; signature: string } {
+	return (
+		typeof args === "object" &&
+		args !== null &&
+		"type" in args &&
+		args.type === "verifierSignature" &&
+		"signature" in args &&
+		typeof args.signature === "string"
+	);
 }
