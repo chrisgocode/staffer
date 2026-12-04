@@ -13,6 +13,7 @@ import type * as accessControl from "../accessControl.js";
 import type * as auth from "../auth.js";
 import type * as calendar from "../calendar.js";
 import type * as events from "../events.js";
+import type * as fileOwnership from "../fileOwnership.js";
 import type * as http from "../http.js";
 import type * as permissions from "../permissions.js";
 import type * as schedule_conflictUtils from "../schedule/conflictUtils.js";
@@ -33,6 +34,7 @@ declare const fullApi: ApiFromModules<{
   auth: typeof auth;
   calendar: typeof calendar;
   events: typeof events;
+  fileOwnership: typeof fileOwnership;
   http: typeof http;
   permissions: typeof permissions;
   "schedule/conflictUtils": typeof schedule_conflictUtils;
