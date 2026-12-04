@@ -2,6 +2,8 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "nc-staffer-holiday-scraper",
   "main": "src/index.ts",
+  // No later than the newest date the pinned Wrangler's local runtime supports,
+  // or `wrangler dev` refuses to start.
   "compatibility_date": "2026-11-25",
   "workers_dev": false,
   "triggers": {
