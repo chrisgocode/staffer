@@ -1,4 +1,5 @@
 import { httpRouter } from "convex/server";
+import { z } from "zod";
 import { internal } from "./_generated/api";
 import { httpAction } from "./_generated/server";
 import { auth } from "./auth";
@@ -30,9 +31,7 @@ http.route({
 	}),
 });
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === "object" && value !== null && !Array.isArray(value);
-}
+const plainObject = z.record(z.string(), z.unknown());
 
 async function sha256(value: string) {
 	return new Uint8Array(
@@ -155,10 +154,9 @@ http.route({
 			}> = [];
 
 			for (let i = 0; i < holidays.length; i++) {
-				const holiday: unknown = holidays[i];
-
 				// Validate holiday is an object
-				if (!isRecord(holiday)) {
+				const parsedHoliday = plainObject.safeParse(holidays[i]);
+				if (!parsedHoliday.success) {
 					return new Response(
 						JSON.stringify({
 							error: `Invalid holiday at index ${i}: must be an object`,
@@ -170,7 +168,7 @@ http.route({
 					);
 				}
 
-				const holidayObj = holiday;
+				const holidayObj = parsedHoliday.data;
 
 				// Validate required fields
 				if (typeof holidayObj.date !== "string" || !holidayObj.date.trim()) {
@@ -381,10 +379,9 @@ http.route({
 			}> = [];
 
 			for (let i = 0; i < semesters.length; i++) {
-				const semester: unknown = semesters[i];
-
 				// Validate semester is an object
-				if (!isRecord(semester)) {
+				const parsedSemester = plainObject.safeParse(semesters[i]);
+				if (!parsedSemester.success) {
 					return new Response(
 						JSON.stringify({
 							error: `Invalid semester at index ${i}: must be an object`,
@@ -396,7 +393,7 @@ http.route({
 					);
 				}
 
-				const semesterObj = semester;
+				const semesterObj = parsedSemester.data;
 
 				// Validate required fields
 				if (
