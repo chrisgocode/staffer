@@ -300,3 +300,107 @@ describe("student schedule view", () => {
 		expect(staff.map((s) => s.name)).toEqual(["Sam Student"]);
 	});
 });
+
+async function setupSemesters() {
+	const t = newBackend();
+	const admin = await signIn(t, { name: "Ada Admin", role: "ADMIN" });
+	await t.run(async (ctx) => {
+		await ctx.db.insert("semesters", {
+			semester: "Spring 2026",
+			startDate: "2026-01-20",
+			endDate: "2026-05-06",
+			createdAt: 0,
+		});
+		await ctx.db.insert("semesters", {
+			semester: "Fall 2026",
+			startDate: "2026-09-02",
+			endDate: "2026-12-10",
+			createdAt: 0,
+		});
+	});
+	const springClass = (dates: string) =>
+		signIn(t, {
+			name: `Student ${dates}`,
+			role: "STUDENT",
+			classSchedule: [{ ...classSchedule[0], dates }],
+		});
+	return { t, admin, springClass };
+}
+
+describe("class conflicts follow the class's dates", () => {
+	const overClass = { dayOfWeek: 0, startTime: "12:00", endTime: "13:00" };
+
+	test("a spring class does not block shifts in the fall", async () => {
+		const { admin, springClass } = await setupSemesters();
+		const students = await Promise.all(
+			["1/20 - 5/6", "01/20/2026 - 05/06/2026"].map((dates) => springClass(dates)),
+		);
+
+		await admin.as.mutation(api.schedule.schedule.publishSchedule, {
+			semester: "Fall 2026",
+			shifts: students.map((student) => ({ userId: student.userId, ...overClass })),
+		});
+
+		const fall = await admin.as.query(api.schedule.schedule.getScheduleForSemester, {
+			semester: "Fall 2026",
+		});
+		expect(fall?.shifts).toHaveLength(2);
+	});
+
+	test("the class still blocks its own semester, and unreadable dates block everywhere", async () => {
+		const { admin, springClass } = await setupSemesters();
+		const [student, unknownDates] = await Promise.all([
+			springClass("1/20 - 5/6"),
+			springClass("TBA"),
+		]);
+		const errors = await Promise.all([
+			rejectionOf(
+				admin.as.mutation(api.schedule.schedule.publishSchedule, {
+					semester: "Spring 2026",
+					shifts: [{ userId: student.userId, ...overClass }],
+				}),
+			),
+			rejectionOf(
+				admin.as.mutation(api.schedule.schedule.publishSchedule, {
+					semester: "Fall 2026",
+					shifts: [{ userId: unknownDates.userId, ...overClass }],
+				}),
+			),
+		]);
+		expect(errors.map((error) => error.includes("conflicts with class time"))).toEqual([
+			true,
+			true,
+		]);
+	});
+});
+
+describe("class times", () => {
+	test("classes without a meeting time block nothing; 24-hour times still block", async () => {
+		const t = newBackend();
+		const admin = await signIn(t, { name: "Ada Admin", role: "ADMIN" });
+		const online = await signIn(t, {
+			name: "Olive Online",
+			role: "STUDENT",
+			classSchedule: [{ days: "MoWe", startTime: "TBA", endTime: "TBA", dates: "" }],
+		});
+		const morning = await signIn(t, {
+			name: "Max Morning",
+			role: "STUDENT",
+			classSchedule: [{ days: "Mo", startTime: "9:00", endTime: "10:00", dates: "" }],
+		});
+		const shift = { dayOfWeek: 0, startTime: "09:30", endTime: "11:00" };
+
+		await admin.as.mutation(api.schedule.schedule.publishSchedule, {
+			semester: "Spring 2026",
+			shifts: [{ userId: online.userId, ...shift }],
+		});
+		expect(
+			await rejectionOf(
+				admin.as.mutation(api.schedule.schedule.publishSchedule, {
+					semester: "Spring 2026",
+					shifts: [{ userId: morning.userId, ...shift }],
+				}),
+			),
+		).toContain("Shift conflicts with class time for Max Morning");
+	});
+});

@@ -45,14 +45,10 @@ export function parseDaysToIndices(days: string): number[] {
  * "1:45 pm" → "13:45"
  * "9:00 am" → "09:00"
  */
-export function parse12HourTo24Hour(time: string): string {
-	const trimmed = time.trim().toLowerCase();
-	const match = trimmed.match(/(\d{1,2}):(\d{2})\s*(am|pm)/);
-
-	if (!match) {
-		// If already in 24-hour format or invalid, return as-is
-		return time;
-	}
+export function parse12HourTo24Hour(time: string): string | null {
+	const match = /^(\d{1,2}):(\d{2})\s*(am|pm)?$/.exec(time.trim().toLowerCase());
+	// "TBA" and other non-times: the class has no meeting time to block.
+	if (!match) return null;
 
 	let hours = parseInt(match[1], 10);
 	const minutes = match[2];
@@ -63,30 +59,79 @@ export function parse12HourTo24Hour(time: string): string {
 	} else if (period === "am" && hours === 12) {
 		hours = 0;
 	}
+	if (hours > 23 || Number(minutes) > 59) return null;
 
 	return `${hours.toString().padStart(2, "0")}:${minutes}`;
 }
 
+/** A semester's first and last day, as YYYY-MM-DD. */
+export interface SemesterDates {
+	startDate: string;
+	endDate: string;
+}
+
+const CLASS_DATES =
+	/^\s*(\d{1,2})\/(\d{1,2})(?:\/(\d{2}|\d{4}))?\s*-\s*(\d{1,2})\/(\d{1,2})(?:\/(\d{2}|\d{4}))?\s*$/;
+
+/** "26" → 2026; four-digit years pass through. */
+function fullYear(year: number | undefined) {
+	if (year === undefined) return undefined;
+	return year < 100 ? 2000 + year : year;
+}
+
+function isoDate(year: number, month: number, day: number) {
+	return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
 /**
- * Get all blocked time ranges for a user on a specific day
+ * Whether a class (by its registrar dates, "1/20 - 5/6" or
+ * "01/20/2026 - 05/06/2026") meets during a semester. Dates without a year
+ * take the semester's year. Unless the dates are readable and clearly fall
+ * outside the semester, the class counts as meeting.
+ */
+export function classMeetsDuringSemester(
+	dates: string,
+	semester: SemesterDates | undefined,
+): boolean {
+	const match = CLASS_DATES.exec(dates);
+	if (!semester || !match) return true;
+	const [startMonth, startDay, startYear, endMonth, endDay, endYear] = match
+		.slice(1)
+		.map((part) => (part === undefined ? undefined : Number(part)));
+	const baseYear = Number(semester.startDate.slice(0, 4));
+	const firstYear = fullYear(startYear) ?? baseYear;
+	let lastYear = fullYear(endYear) ?? firstYear;
+	const start = isoDate(firstYear, startMonth!, startDay!);
+	let end = isoDate(lastYear, endMonth!, endDay!);
+	// A year-less range that wraps past December ends the following year.
+	if (endYear === undefined && end < start) {
+		lastYear += 1;
+		end = isoDate(lastYear, endMonth!, endDay!);
+	}
+	return start <= semester.endDate && end >= semester.startDate;
+}
+
+/**
+ * Get all blocked time ranges for a user on a specific day. With the
+ * semester's dates, classes that do not meet during that semester are skipped.
  */
 export function getBlockedRangesForUser(
 	classSchedule: ClassSchedule[],
 	dayOfWeek: number,
+	semesterDates?: SemesterDates,
 ): BlockedTimeRange[] {
 	const blockedRanges: BlockedTimeRange[] = [];
 
 	for (const classItem of classSchedule) {
+		if (!classMeetsDuringSemester(classItem.dates, semesterDates)) continue;
 		const classDays = parseDaysToIndices(classItem.days);
 
+		const startTime = parse12HourTo24Hour(classItem.startTime);
+		const endTime = parse12HourTo24Hour(classItem.endTime);
+
 		// Check if this class occurs on the requested day
-		if (classDays.includes(dayOfWeek)) {
-			blockedRanges.push({
-				dayOfWeek,
-				startTime: parse12HourTo24Hour(classItem.startTime),
-				endTime: parse12HourTo24Hour(classItem.endTime),
-				source: "class",
-			});
+		if (classDays.includes(dayOfWeek) && startTime && endTime) {
+			blockedRanges.push({ dayOfWeek, startTime, endTime, source: "class" });
 		}
 	}
 
@@ -224,8 +269,13 @@ export function getAllBlockedRanges(
 	preferences: Record<string, SchedulePreferences> | undefined,
 	semester: string,
 	dayOfWeek: number,
+	semesterDates?: SemesterDates,
 ): BlockedTimeRange[] {
-	const classRanges = getBlockedRangesForUser(classSchedule ?? [], dayOfWeek);
+	const classRanges = getBlockedRangesForUser(
+		classSchedule ?? [],
+		dayOfWeek,
+		semesterDates,
+	);
 	const preferenceRanges = getBlockedRangesFromPreferences(
 		preferences,
 		semester,

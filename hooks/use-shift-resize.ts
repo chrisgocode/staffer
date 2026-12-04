@@ -4,6 +4,7 @@ import type { Id } from "@/convex/_generated/dataModel";
 import {
 	doesShiftConflict,
 	getAllBlockedRanges,
+	type SemesterDates,
 } from "@/lib/schedule-conflict-utils";
 import { getShiftPosition, positionToTime } from "@/lib/schedule-utils";
 import type { Shift, StaffMember } from "@/lib/types";
@@ -15,6 +16,8 @@ interface UseShiftResizeProps {
 	onShiftsChange: (shifts: Shift[]) => void;
 	staffMembers: StaffMember[];
 	selectedSemester: string;
+	/** Dates of the selected semester; classes outside them don't block. */
+	semesterDates?: SemesterDates;
 }
 
 export function useShiftResize({
@@ -22,6 +25,7 @@ export function useShiftResize({
 	onShiftsChange,
 	staffMembers,
 	selectedSemester,
+	semesterDates,
 }: UseShiftResizeProps) {
 	const [draggingShift, setDraggingShift] = useState<Id<"staffShifts"> | null>(
 		null,
@@ -49,6 +53,7 @@ export function useShiftResize({
 			undefined, // Ignore preferences - admins can schedule over them
 			selectedSemester,
 			shift.dayOfWeek,
+			semesterDates,
 		);
 		return doesShiftConflict(shift.startTime, shift.endTime, blockedRanges);
 	};
