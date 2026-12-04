@@ -1,7 +1,8 @@
-import Google from "@auth/core/providers/google";
 import { convexAuth } from "@convex-dev/auth/server";
-import type { MutationCtx } from "./_generated/server";
+import { v } from "convex/values";
+import { internalMutation, type MutationCtx } from "./_generated/server";
 import { grantsFromEnvironment, normalizeEmail } from "./accessControl";
+import { callbackSignature, googleProvider } from "./previewGoogle";
 
 function generateSecureToken(): string {
 	const array = new Uint8Array(32);
@@ -11,8 +12,19 @@ function generateSecureToken(): string {
 	);
 }
 
-export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
-	providers: [Google],
+const {
+	auth,
+	signIn,
+	signOut,
+	store: convexAuthStore,
+	isAuthenticated,
+} = convexAuth({
+	providers: [
+		googleProvider({
+			PREVIEW_OAUTH_CALLBACK_URL: process.env.PREVIEW_OAUTH_CALLBACK_URL,
+			PREVIEW_OAUTH_STATE: process.env.PREVIEW_OAUTH_STATE,
+		}),
+	],
 	callbacks: {
 		async afterUserCreatedOrUpdated(ctx, args) {
 			// Convex Auth exposes an untyped callback context even though this runs
@@ -76,3 +88,53 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
 		},
 	},
 });
+
+export { auth, signIn, signOut, isAuthenticated };
+
+// Convex Auth's own store handler. `_handler` is private Convex API, so keep
+// `@convex-dev/auth` and `convex` on versions where it still exists.
+const convexAuthHandler = (
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion
+	convexAuthStore as unknown as {
+		_handler?: (ctx: MutationCtx, args: { args: unknown }) => Promise<unknown>;
+	}
+)._handler;
+// Fail the deploy, not the first sign-in, if an upgrade drops it.
+if (typeof convexAuthHandler !== "function") {
+	throw new Error("Convex Auth's store no longer exposes `_handler`");
+}
+
+/**
+ * Convex Auth calls `auth:store` by name, so this replaces its store. On a PR
+ * preview it saves the verifier signature the Google callback will look up
+ * (see previewGoogle.ts); everything else goes to Convex Auth unchanged.
+ */
+export const store = internalMutation({
+	// Convex Auth's handler validates the rest.
+	args: { args: v.any() },
+	handler: async (ctx, fnArgs) => {
+		const args: unknown = fnArgs.args;
+		const previewState = process.env.PREVIEW_OAUTH_STATE;
+		if (
+			previewState &&
+			isVerifierSignature(args)
+		) {
+			const signature = callbackSignature(args.signature, previewState);
+			return await convexAuthHandler(ctx, { args: { ...args, signature } });
+		}
+		return await convexAuthHandler(ctx, fnArgs);
+	},
+});
+
+function isVerifierSignature(
+	args: unknown,
+): args is { type: "verifierSignature"; signature: string } {
+	return (
+		typeof args === "object" &&
+		args !== null &&
+		"type" in args &&
+		args.type === "verifierSignature" &&
+		"signature" in args &&
+		typeof args.signature === "string"
+	);
+}
