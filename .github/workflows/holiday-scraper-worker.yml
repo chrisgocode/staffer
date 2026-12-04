@@ -5,12 +5,18 @@ on:
     paths:
       - "holiday-scraper/**"
       - ".github/workflows/holiday-scraper-worker.yml"
+  push:
+    branches: [main]
+    paths:
+      - "holiday-scraper/**"
+      - ".github/workflows/holiday-scraper-worker.yml"
+  workflow_dispatch:
 
 permissions: {}
 
 concurrency:
-  group: holiday-scraper-worker-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  group: holiday-scraper-worker-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
@@ -29,3 +35,45 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bunx tsc --noEmit
       - run: bun test
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    # Deploys queue rather than cancel, so a deploy is never cut off halfway.
+    concurrency:
+      group: holiday-scraper-worker-deploy
+      cancel-in-progress: false
+    defaults:
+      run:
+        working-directory: holiday-scraper
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - run: bun install --frozen-lockfile
+      - name: Write secrets file
+        # Uploaded with every deploy, so rotating a secret is "update the
+        # GitHub secret, re-run this workflow".
+        run: |
+          umask 077
+          jq -n \
+            --arg convex "$CONVEX_API_KEY" \
+            --arg github "$GITHUB_TOKEN_FOR_ISSUES" \
+            '{CONVEX_API_KEY: $convex, GITHUB_TOKEN: $github}' \
+            > "$RUNNER_TEMP/holiday-scraper-secrets.json"
+        env:
+          CONVEX_API_KEY: ${{ secrets.CONVEX_API_KEY }}
+          GITHUB_TOKEN_FOR_ISSUES: ${{ secrets.HOLIDAY_SCRAPER_GITHUB_TOKEN }}
+      # The package's pinned Wrangler, from its lockfile.
+      - run: ./node_modules/.bin/wrangler deploy --secrets-file "$RUNNER_TEMP/holiday-scraper-secrets.json"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Remove secrets file
+        if: always()
+        run: rm -f "$RUNNER_TEMP/holiday-scraper-secrets.json"

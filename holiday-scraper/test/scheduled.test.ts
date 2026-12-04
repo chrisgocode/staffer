@@ -1,0 +1,299 @@
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import worker, { type Env } from "../src/index";
+import page from "./fixtures/bu-registrar-2026-12-03.json";
+import drifted from "./fixtures/drifted-two-column.json";
+
+const env: Env = {
+	CONVEX_URL: "https://example-prod.convex.site",
+	CONVEX_API_KEY: "convex-key",
+	GITHUB_TOKEN: "github-token",
+	GITHUB_REPOSITORY: "owner/repo",
+};
+
+type Request = {
+	method: string;
+	url: URL;
+	headers: Headers;
+	body: unknown;
+};
+
+type Issue = { number: number; title: string; labels: string[] };
+
+type World = {
+	bu: () => Response;
+	convex: (path: string) => Response;
+	openIssues: Issue[];
+	gitHubIsDown: boolean;
+};
+
+let world: World;
+let requests: Request[];
+const realFetch = globalThis.fetch;
+
+beforeEach(() => {
+	world = {
+		bu: () => Response.json(page),
+		convex: () => Response.json({ success: true }),
+		openIssues: [],
+		gitHubIsDown: false,
+	};
+	requests = [];
+	globalThis.fetch = Object.assign(stubbedFetch, {
+		preconnect: realFetch.preconnect,
+	});
+});
+
+afterEach(() => {
+	globalThis.fetch = realFetch;
+});
+
+async function stubbedFetch(
+	input: string | URL | globalThis.Request,
+	init?: RequestInit,
+): Promise<Response> {
+	const request = new globalThis.Request(input, init);
+	const url = new URL(request.url);
+	const text = await request.text();
+	requests.push({
+		method: request.method,
+		url,
+		headers: request.headers,
+		body: text === "" ? undefined : JSON.parse(text),
+	});
+	if (url.hostname === "www.bu.edu") return world.bu();
+	if (url.hostname === "example-prod.convex.site") {
+		return world.convex(url.pathname);
+	}
+	if (url.hostname === "api.github.com") return github(request.method, url);
+	throw new Error(`unexpected fetch to ${url.href}`);
+}
+
+function github(method: string, url: URL): Response {
+	if (method === "GET" && url.pathname === "/repos/owner/repo/issues") {
+		if (world.gitHubIsDown) return new Response("down", { status: 502 });
+		return Response.json(
+			world.openIssues.map((issue) => ({
+					number: issue.number,
+					title: issue.title,
+				labels: issue.labels.map((name) => ({ name })),
+			})),
+		);
+	}
+	if (method === "POST") return Response.json({ number: 1 }, { status: 201 });
+	return new Response("not found", { status: 404 });
+}
+
+function run(scheduledTime = Date.UTC(2026, 11, 7, 6)): Promise<void> {
+	const controller: ScheduledController = {
+		scheduledTime,
+		cron: "0 6 * * 1",
+		noRetry: () => {},
+	};
+	return worker.scheduled(controller, env);
+}
+
+/** Runs the cron, expecting it to rethrow, and returns what it threw. */
+function failure(): Promise<string> {
+	return run().then(
+		() => "the run succeeded",
+		(error: unknown) => String(error),
+	);
+}
+
+function convexRejecting(rejectedPath: string, rejection: () => Response) {
+	return (path: string) =>
+		path === rejectedPath ? rejection() : Response.json({ success: true });
+}
+
+function sent(request: Request | undefined, field: string): unknown {
+	const body: unknown = request?.body;
+	if (typeof body !== "object" || body === null) return undefined;
+	return Object.entries(body).find(([key]) => key === field)?.[1];
+}
+
+function pageWith(rendered: string) {
+	return { ...page, content: { rendered } };
+}
+
+const pageWithNoLastDayOfClasses = pageWith(
+	page.content.rendered.replaceAll("Last Day of Classes", "Classes wrap up"),
+);
+
+function uploadsTo(path: string) {
+	return requests.filter(
+		(r) => r.url.hostname === "example-prod.convex.site" && r.url.pathname === path,
+	);
+}
+
+function issueText(request: Request | undefined): string {
+	return String(sent(request, "body"));
+}
+
+function githubWrites() {
+	return requests.filter(
+		(r) => r.url.hostname === "api.github.com" && r.method === "POST",
+	);
+}
+
+describe("a healthy run", () => {
+	test("uploads semesters and holidays to Convex with the Bearer key", async () => {
+		await run();
+
+		const [semesters] = uploadsTo("/calendar/uploadSemesters");
+		const [holidays] = uploadsTo("/calendar/uploadHolidays");
+		expect(semesters?.method).toBe("POST");
+		expect(semesters?.headers.get("Authorization")).toBe("Bearer convex-key");
+		expect(sent(semesters, "semesters")).toContainEqual({
+			semester: "Spring 2027",
+			startDate: "2027-01-19",
+			endDate: "2027-04-29",
+		});
+		expect(holidays?.headers.get("Authorization")).toBe("Bearer convex-key");
+		expect(sent(holidays, "holidays")).toContainEqual({
+			date: "2026-09-07",
+			name: "Labor Day Holiday",
+			semester: "Fall 2026",
+			isMonday: true,
+			isSubstitution: false,
+		});
+		expect(githubWrites()).toEqual([]);
+	});
+});
+
+describe("a failed check", () => {
+	beforeEach(() => {
+		world.bu = () => Response.json(pageWithNoLastDayOfClasses);
+	});
+
+	test("uploads nothing", async () => {
+		await run().catch(() => {});
+
+		expect(uploadsTo("/calendar/uploadSemesters")).toEqual([]);
+		expect(uploadsTo("/calendar/uploadHolidays")).toEqual([]);
+	});
+
+	test("opens a bug issue naming the check, then rethrows", async () => {
+		expect(await failure()).toMatch(/semester-bounds/);
+
+		const [issue] = githubWrites();
+		expect(issue?.url.pathname).toBe("/repos/owner/repo/issues");
+		expect(issue?.headers.get("Authorization")).toBe("Bearer github-token");
+		expect(issue?.body).toMatchObject({
+			title: "Holiday scraper run failed",
+			labels: ["bug"],
+		});
+		expect(issueText(issue)).toContain("semester-bounds");
+		expect(issueText(issue)).toContain("Fall 2026 has no last day of classes");
+	});
+
+	test("comments on the open failure issue instead of opening another", async () => {
+		world.openIssues = [
+			{ number: 7, title: "BU calendar layout changed", labels: [] },
+			{ number: 12, title: "Holiday scraper run failed", labels: ["bug"] },
+		];
+
+		expect(await failure()).toMatch(/semester-bounds/);
+
+		const writes = githubWrites();
+		expect(writes.map((w) => w.url.pathname)).toEqual([
+			"/repos/owner/repo/issues/12/comments",
+		]);
+		expect(issueText(writes[0])).toContain("semester-bounds");
+	});
+
+	test("still rethrows the check failure when GitHub is down", async () => {
+		world.gitHubIsDown = true;
+
+		expect(await failure()).toMatch(/semester-bounds/);
+	});
+});
+
+describe("each failure kind opens a bug issue naming its cause, then rethrows", () => {
+	test("BU can't be reached", async () => {
+		world.bu = () => {
+			throw new TypeError("network connection lost");
+		};
+
+		expect(await failure()).toContain("Error");
+
+		const text = issueText(githubWrites()[0]);
+		expect(text).toContain("Couldn't reach BU");
+		expect(text).toContain("network connection lost");
+		expect(uploadsTo("/calendar/uploadSemesters")).toEqual([]);
+	});
+
+	test("BU answers with an error status", async () => {
+		world.bu = () => new Response("gone", { status: 503 });
+
+		expect(await failure()).toContain("Error");
+
+		expect(issueText(githubWrites()[0])).toContain("503");
+		expect(uploadsTo("/calendar/uploadSemesters")).toEqual([]);
+	});
+
+	test("BU's page has no calendar in it", async () => {
+		world.bu = () => Response.json(pageWith("<p>Calendar coming soon</p>"));
+
+		expect(await failure()).toContain("Error");
+
+		expect(issueText(githubWrites()[0])).toContain("found no semesters");
+		expect(uploadsTo("/calendar/uploadSemesters")).toEqual([]);
+	});
+
+	test("Convex rejects the semesters, so holidays aren't uploaded", async () => {
+		world.convex = () => new Response("Invalid API key", { status: 401 });
+
+		expect(await failure()).toContain("Error");
+
+		const text = issueText(githubWrites()[0]);
+		expect(text).toContain("/calendar/uploadSemesters");
+		expect(text).toContain("401");
+		expect(uploadsTo("/calendar/uploadHolidays")).toEqual([]);
+	});
+
+	test("Convex rejects the holidays", async () => {
+		world.convex = convexRejecting(
+			"/calendar/uploadHolidays",
+			() => new Response("Too many holidays", { status: 400 }),
+		);
+
+		expect(await failure()).toContain("Error");
+
+		const text = issueText(githubWrites()[0]);
+		expect(text).toContain("/calendar/uploadHolidays");
+		expect(text).toContain("400");
+		expect(text).toContain("Too many holidays");
+	});
+});
+
+describe("a drifted layout that still passes every check", () => {
+	beforeEach(() => {
+		world.bu = () => Response.json(drifted);
+	});
+
+	test("uploads as usual and opens a separate layout-changed issue", async () => {
+		await run();
+
+		expect(uploadsTo("/calendar/uploadSemesters")).toHaveLength(1);
+		expect(uploadsTo("/calendar/uploadHolidays")).toHaveLength(1);
+		const [issue, ...others] = githubWrites();
+		expect(others).toEqual([]);
+		expect(issue?.url.pathname).toBe("/repos/owner/repo/issues");
+		expect(issue?.body).toMatchObject({ title: "BU calendar layout changed" });
+		expect(issue?.body).not.toMatchObject({ labels: ["bug"] });
+		expect(issueText(issue)).toContain(
+			"Fall 2026: semester header isn't a three-column header row",
+		);
+	});
+
+	test("leaves an already-open layout-changed issue alone", async () => {
+		world.openIssues = [
+			{ number: 7, title: "BU calendar layout changed", labels: [] },
+		];
+
+		await run();
+
+		expect(githubWrites()).toEqual([]);
+		expect(uploadsTo("/calendar/uploadHolidays")).toHaveLength(1);
+	});
+});
