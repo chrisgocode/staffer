@@ -39,17 +39,16 @@ async function openIssueTitled(
 	if (!Array.isArray(issues)) return null;
 	const match: unknown = issues.find(
 		(issue: unknown) =>
-			isRecord(issue) &&
+			typeof issue === "object" &&
+			issue !== null &&
+			"title" in issue &&
 			issue.title === title &&
-			issue.pull_request === undefined,
+			!("pull_request" in issue),
 	);
-	return isRecord(match) && typeof match.number === "number"
-		? match.number
-		: null;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === "object" && value !== null;
+	if (typeof match !== "object" || match === null || !("number" in match)) {
+		return null;
+	}
+	return typeof match.number === "number" ? match.number : null;
 }
 
 async function gitHubRequest(
