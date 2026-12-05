@@ -14,7 +14,28 @@ The preview job runs the PR's code with `VERCEL_TOKEN`, so label a PR only after
 
 ### Google sign-in on previews
 
-Each Convex preview backend has a new `*.convex.site` host, and Google only redirects to pre-registered URIs, so Google sign-in won't complete on a preview unless that preview's callback is registered with the OAuth client. Pages that don't need a signed-in user work as usual.
+Each Convex preview backend has a new `*.convex.site` host, and Google only redirects to pre-registered URIs, so previews sign in through a forwarder on production's Convex site ([ADR 0001](adr/0001-preview-google-sign-in-forwarder.md)):
+
+1. The preview sends Google to production's `/api/preview-oauth/callback/google`, with a `state` that names the preview's site origin, signed by CI.
+2. Production checks the signature and redirects to the preview's own `/api/auth/callback/google`, query unchanged. Anything else gets a 400.
+3. The preview finishes sign-in as usual.
+
+Previews use their own Google OAuth client, whose only redirect URI is production's forwarder, and their own JWT key pair.
+
+| Variable | Where | What it is |
+| --- | --- | --- |
+| `PREVIEW_OAUTH_STATE_SECRET` | Production Convex env and GitHub repo secret | 32 random bytes that sign and verify preview states. |
+| `PREVIEW_OAUTH_STATE` | Each preview's Convex env, set by CI | `bun scripts/sign-preview-state.ts <preview site origin>`, run with `PREVIEW_OAUTH_STATE_SECRET` in the environment. |
+| `PREVIEW_OAUTH_CALLBACK_URL` | Each preview's Convex env, set by CI | Production's forwarder: `https://<production>.convex.site/api/preview-oauth/callback/google`. |
+| `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` | Convex preview defaults | The preview OAuth client, never production's. |
+| `JWT_PRIVATE_KEY`, `JWKS` | Convex preview defaults | A key pair used only by previews. |
+
+Two rules keep this safe:
+
+- **Never set `PREVIEW_OAUTH_CALLBACK_URL` or `PREVIEW_OAUTH_STATE` on production.** Real sign-ins would go through the forwarder.
+- **Never put `PREVIEW_OAUTH_STATE_SECRET` in the preview defaults.** A preview could then sign a state for any origin, turning the forwarder into a redirect for PR code.
+
+A preview without both `PREVIEW_OAUTH_*` variables signs in with plain Google, which completes only if its callback is registered with the OAuth client. Pages that don't need a signed-in user work either way.
 
 ## Setup
 
