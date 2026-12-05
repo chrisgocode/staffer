@@ -51,19 +51,24 @@ type PendingAction =
 
 export default function Settings() {
 	const user = useQuery(api.users.getCurrentUser);
+
 	const hasActiveAccess =
 		user?.accessStatus === "ACTIVE" && user.role === "ADMIN";
+
 	const grants = useQuery(
 		api.access.listAccessGrants,
 		hasActiveAccess ? {} : "skip",
 	);
+
 	const updateUserName = useMutation(api.users.updateUserName);
 	const grantAccess = useMutation(api.access.grantAccess);
 	const revokeAccess = useMutation(api.access.revokeAccess);
+
 	const setCanManageEvents = useMutation(
 		api.access.setCanManageEvents,
 	).withOptimisticUpdate((localStore, args) => {
 		const current = localStore.getQuery(api.access.listAccessGrants, {});
+
 		if (!current) return;
 		localStore.setQuery(
 			api.access.listAccessGrants,
@@ -75,26 +80,35 @@ export default function Settings() {
 			),
 		);
 	});
+
 	const migrateFromEnvironment = useMutation(api.access.migrateFromEnvironment);
 	const router = useRouter();
 	const [isEditingName, setIsEditingName] = useState(false);
 	const [editedName, setEditedName] = useState<string | null>(null);
 	const [accessQuery, setAccessQuery] = useState("");
 	const [showRevokedUsers, setShowRevokedUsers] = useState(false);
+
 	const [pendingAction, setPendingAction] = useState<PendingAction | null>(
 		null,
 	);
+
 	const pendingEventManagerUpdates = useRef(new Set<Id<"users">>());
+
 	const [pendingEventManagerIds, setPendingEventManagerIds] = useState(
 		new Set<Id<"users">>(),
 	);
+
 	const pendingRestores = useRef(new Set<string>());
+
 	const [pendingRestoreEmails, setPendingRestoreEmails] = useState(
 		new Set<string>(),
 	);
+
 	const isLoading = user === undefined;
+
 	const revokedCount =
 		grants?.filter((grant) => grant.status === "REVOKED").length ?? 0;
+
 	const visibleGrants = useMemo(
 		() =>
 			(grants ?? []).filter(
@@ -102,12 +116,15 @@ export default function Settings() {
 			),
 		[grants, showRevokedUsers],
 	);
+
 	const accessGrantSearch = useMemo(
 		() => createAccessGrantSearch(visibleGrants),
 		[visibleGrants],
 	);
+
 	const matchingGrants = useMemo(() => {
 		const query = accessQuery.trim();
+
 		return query
 			? accessGrantSearch.search(query).map(({ item }) => item)
 			: visibleGrants;
@@ -125,6 +142,7 @@ export default function Settings() {
 
 	const handleNameSave = async () => {
 		if (editedName === null || !user) return;
+
 		try {
 			if (editedName !== user.name) await updateUserName({ name: editedName });
 			setIsEditingName(false);
@@ -157,6 +175,7 @@ export default function Settings() {
 		if (pendingRestores.current.has(emailAddress)) return;
 		pendingRestores.current.add(emailAddress);
 		setPendingRestoreEmails((current) => new Set(current).add(emailAddress));
+
 		try {
 			await handleRoleChange(
 				emailAddress,
@@ -169,6 +188,7 @@ export default function Settings() {
 			setPendingRestoreEmails((current) => {
 				const next = new Set(current);
 				next.delete(emailAddress);
+
 				return next;
 			});
 		}
@@ -187,7 +207,9 @@ export default function Settings() {
 	const confirmPendingAction = async () => {
 		const action = pendingAction;
 		setPendingAction(null);
+
 		if (!action) return;
+
 		if (action.type === "role") {
 			await handleRoleChange(action.email, action.role);
 		} else {
@@ -228,6 +250,7 @@ export default function Settings() {
 			setPendingEventManagerIds((current) => {
 				const next = new Set(current);
 				next.delete(userId);
+
 				return next;
 			});
 		}
@@ -382,9 +405,12 @@ export default function Settings() {
 											{matchingGrants.map((grant) => {
 												const isPending =
 													grant.status === "ACTIVE" && !grant.hasSignedIn;
+
 												let statusLabel = "Active";
+
 												if (grant.status === "REVOKED") statusLabel = "Revoked";
 												else if (isPending) statusLabel = "Awaiting sign-in";
+
 												return (
 													<div
 														key={grant._id}

@@ -48,11 +48,15 @@ function result(name: CheckName, problems: string[]): CheckResult {
 
 function boundsProblems(reading: SemesterReading): string[] {
 	const { name, startDate, endDate } = reading;
+
 	if (startDate === null) return [`${name} has no first day of classes`];
+
 	if (endDate === null) return [`${name} has no last day of classes`];
+
 	if (endDate <= startDate) {
 		return [`${name} ends (${endDate}) before it starts (${startDate})`];
 	}
+
 	return [];
 }
 
@@ -61,12 +65,11 @@ function missingUpcomingSemesters(
 	today: string,
 ): string[] {
 	const names = new Set(readings.map((reading) => reading.name));
+
 	return [
 		upcomingSemesterName("Fall", FALL_HAS_STARTED_BY, today),
 		upcomingSemesterName("Spring", SPRING_HAS_STARTED_BY, today),
-	]
-		.filter((name) => !names.has(name))
-		.map((name) => `${name} is missing`);
+	].flatMap((name) => (names.has(name) ? [] : [`${name} is missing`]));
 }
 
 function upcomingSemesterName(
@@ -76,17 +79,21 @@ function upcomingSemesterName(
 ): string {
 	const year = yearOf(today);
 	const hasStartedThisYear = today >= `${year}-${hasStartedBy}`;
+
 	return semesterName({ season, year: hasStartedThisYear ? year + 1 : year });
 }
 
 function holidaysOutsideSemester(reading: SemesterReading): string[] {
 	const { name, startDate, endDate, holidays } = reading;
+
 	if (startDate === null || endDate === null) {
 		return holidays.map(
 			(h) => `${h.name} on ${h.date} is in ${name}, which has no dates`,
 		);
 	}
+
 	const earliest = addDays(startDate, -DAYS_A_HOLIDAY_MAY_PRECEDE_CLASSES);
+
 	return holidays
 		.filter((h) => h.date < earliest || h.date > endDate)
 		.map(
@@ -97,18 +104,23 @@ function holidaysOutsideSemester(reading: SemesterReading): string[] {
 
 function academicYearsWithFewHolidays(readings: SemesterReading[]): string[] {
 	const holidayNamesByYear = new Map<number, Set<string>>();
+
 	for (const reading of readings) {
 		const year = academicYearStartingYear(reading.key);
 		const names = holidayNamesByYear.get(year) ?? new Set<string>();
+
 		for (const holiday of reading.holidays) {
 			if (!holiday.isSubstitution) names.add(holiday.name);
 		}
+
 		holidayNamesByYear.set(year, names);
 	}
-	return [...holidayNamesByYear]
-		.filter(([, names]) => names.size < MIN_DISTINCT_HOLIDAYS_PER_ACADEMIC_YEAR)
-		.map(
-			([year, names]) =>
-				`${year}-${year + 1} has ${names.size} holiday(s); expected at least ${MIN_DISTINCT_HOLIDAYS_PER_ACADEMIC_YEAR}`,
-		);
+
+	return [...holidayNamesByYear].flatMap(([year, names]) =>
+		names.size < MIN_DISTINCT_HOLIDAYS_PER_ACADEMIC_YEAR
+			? [
+					`${year}-${year + 1} has ${names.size} holiday(s); expected at least ${MIN_DISTINCT_HOLIDAYS_PER_ACADEMIC_YEAR}`,
+				]
+			: [],
+	);
 }

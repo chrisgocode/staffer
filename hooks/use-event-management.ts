@@ -9,9 +9,11 @@ import type { EventSignup } from "@/lib/types";
 
 export function useEventManagement(eventId: Id<"events"> | undefined) {
 	const router = useRouter();
+
 	const [signupToRemove, setSignupToRemove] = useState<Id<"signups"> | null>(
 		null,
 	);
+
 	const [showDeleteDialog, setShowDeleteDialog] = useState(false);
 
 	const updateSignupStatus = useMutation(api.signups.confirmSignup);
@@ -24,8 +26,8 @@ export function useEventManagement(eventId: Id<"events"> | undefined) {
 				toast.success("Signup Approved", {
 					description: "The student has been scheduled for this event",
 				}),
-			(error: unknown) =>
-				toast.error(getConvexErrorMessage(error, "Failed to approve signup")),
+			(cause: unknown) =>
+				toast.error(getConvexErrorMessage(cause, "Failed to approve signup")),
 		);
 	};
 
@@ -36,6 +38,7 @@ export function useEventManagement(eventId: Id<"events"> | undefined) {
 	const confirmRemoveStudent = (signups: EventSignup[]) => {
 		if (!eventId || !signupToRemove) return;
 		const s = signups.find((u) => u._id === signupToRemove);
+
 		if (!s) return;
 		removeStudentFromEvent({
 			eventId,
@@ -52,6 +55,7 @@ export function useEventManagement(eventId: Id<"events"> | undefined) {
 
 	const handleDeleteEvent = async () => {
 		if (!eventId) return;
+
 		try {
 			await deleteEvent({ eventId });
 			toast.success("Event Deleted", {

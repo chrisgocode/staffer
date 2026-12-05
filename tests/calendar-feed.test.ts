@@ -15,14 +15,18 @@ async function setup() {
 	const t = newBackend();
 	const admin = await signIn(t, { name: "Ada Admin", role: "ADMIN" });
 	const student = await signIn(t, { name: "Sam Student", role: "STUDENT" });
+
 	const { token } = await student.as.mutation(
 		api.calendar.generateCalendarToken,
 		{},
 	);
+
 	const fetchFeed = async (feedToken = token) => {
 		const response = await t.fetch(`/calendar/${feedToken}.ics`);
+
 		return { response, ics: await response.text() };
 	};
+
 	return { t, admin, student, token, fetchFeed };
 }
 
@@ -62,11 +66,13 @@ describe("calendar ICS feed", () => {
 	test("unknown, regenerated, and revoked tokens serve no events", async () => {
 		const { t, admin, student, token, fetchFeed } = await setup();
 		const eventId = await createEvent(t, admin.userId);
+
 		const signupId = await student.as.mutation(api.signups.signupForEvent, {
 			eventId,
 			timeSlotStart: "10:00",
 			timeSlotEnd: "11:00",
 		});
+
 		await admin.as.mutation(api.signups.confirmSignup, { signupId, confirmed: true });
 		expect(vevents((await fetchFeed()).ics)).toHaveLength(1);
 
@@ -76,6 +82,7 @@ describe("calendar ICS feed", () => {
 			api.calendar.generateCalendarToken,
 			{},
 		);
+
 		expect(vevents((await fetchFeed(token)).ics)).toEqual([]);
 		expect(vevents((await fetchFeed(fresh)).ics)).toHaveLength(1);
 
@@ -91,6 +98,7 @@ describe("calendar ICS feed", () => {
 
 	test("includes only confirmed event signups, with escaped text", async () => {
 		const { t, admin, student, fetchFeed } = await setup();
+
 		const eventId = await t.run((ctx) =>
 			ctx.db.insert("events", {
 				title: "Tours; Q&A, Day 1",
@@ -105,11 +113,13 @@ describe("calendar ICS feed", () => {
 				createdBy: admin.userId,
 			}),
 		);
+
 		const signupId = await student.as.mutation(api.signups.signupForEvent, {
 			eventId,
 			timeSlotStart: "10:00",
 			timeSlotEnd: "11:30",
 		});
+
 		expect(vevents((await fetchFeed()).ics)).toEqual([]);
 
 		await admin.as.mutation(api.signups.confirmSignup, { signupId, confirmed: true });
@@ -130,20 +140,24 @@ describe("calendar ICS feed", () => {
 
 	test("line breaks in event text cannot inject calendar properties", async () => {
 		const { t, admin, student, fetchFeed } = await setup();
+
 		const eventId = await createEvent(t, admin.userId, {
 			title: "Tours\rX-INJECTED:1",
 		});
+
 		await t.run((ctx) =>
 			ctx.db.patch("events", eventId, {
 				location: "Hall\r\nY-INJECTED:1",
 				description: "a\r\n\r\nb",
 			}),
 		);
+
 		const signupId = await student.as.mutation(api.signups.signupForEvent, {
 			eventId,
 			timeSlotStart: "10:00",
 			timeSlotEnd: "11:00",
 		});
+
 		await admin.as.mutation(api.signups.confirmSignup, { signupId, confirmed: true });
 
 		const { ics } = await fetchFeed();
@@ -157,14 +171,16 @@ describe("calendar ICS feed", () => {
 
 	test("folds long lines at 75 octets without splitting characters", async () => {
 		const { t, admin, student, fetchFeed } = await setup();
-		const description = `${"Bring your student ID. ".repeat(8)}Café olé — ${"é".repeat(40)}`;
+		const description = `${"Bring your student ID. ".repeat(8)}Café olé \u2014 ${"é".repeat(40)}`;
 		const eventId = await createEvent(t, admin.userId);
 		await t.run((ctx) => ctx.db.patch("events", eventId, { description }));
+
 		const signupId = await student.as.mutation(api.signups.signupForEvent, {
 			eventId,
 			timeSlotStart: "10:00",
 			timeSlotEnd: "11:00",
 		});
+
 		await admin.as.mutation(api.signups.confirmSignup, { signupId, confirmed: true });
 
 		const { ics } = await fetchFeed();
@@ -206,6 +222,7 @@ describe("calendar ICS feed", () => {
 				),
 			);
 		});
+
 		const scheduleId = await admin.as.mutation(
 			api.schedule.schedule.publishSchedule,
 			{
@@ -215,6 +232,7 @@ describe("calendar ICS feed", () => {
 				],
 			},
 		);
+
 		const shiftId = await t.run(async (ctx) =>
 			(
 				await ctx.db

@@ -8,6 +8,7 @@ export async function confirmedCount(ctx: MutationCtx, eventId: Id<"events">) {
 		.query("signups")
 		.withIndex("by_event_id", (q) => q.eq("eventId", eventId))
 		.collect();
+
 	return signups.filter((signup) => signup.status === "SCHEDULED").length;
 }
 
@@ -18,6 +19,7 @@ export async function confirmedCount(ctx: MutationCtx, eventId: Id<"events">) {
  */
 export async function syncOpenSpots(ctx: MutationCtx, eventId: Id<"events">) {
 	const event = await ctx.db.get("events", eventId);
+
 	if (!event) return;
 	const confirmed = await confirmedCount(ctx, eventId);
 	await ctx.db.patch("events", eventId, {

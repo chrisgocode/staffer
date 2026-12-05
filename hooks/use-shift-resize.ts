@@ -30,6 +30,7 @@ export function useShiftResize({
 	const [draggingShift, setDraggingShift] = useState<Id<"staffShifts"> | null>(
 		null,
 	);
+
 	const [tempShift, setTempShift] = useState<Shift | null>(null);
 	const containerRef = useRef<HTMLDivElement>(null);
 	const shiftsRef = useRef<Shift[]>(shifts);
@@ -47,7 +48,9 @@ export function useShiftResize({
 	const conflictsWithClasses = (shift: Shift) => {
 		// Validate against class schedule only - preferences are informational only for admins
 		const staffMember = staffMembers.find((s) => s._id === shift.userId);
+
 		if (!staffMember) return false;
+
 		const blockedRanges = getAllBlockedRanges(
 			staffMember.classSchedule ?? undefined,
 			undefined, // Ignore preferences - admins can schedule over them
@@ -55,6 +58,7 @@ export function useShiftResize({
 			shift.dayOfWeek,
 			semesterDates,
 		);
+
 		return doesShiftConflict(shift.startTime, shift.endTime, blockedRanges);
 	};
 
@@ -71,6 +75,7 @@ export function useShiftResize({
 
 		const handleMouseMove = (event: MouseEvent) => {
 			const container = containerRef.current;
+
 			if (!container) return;
 
 			const rect = container.getBoundingClientRect();
@@ -82,6 +87,7 @@ export function useShiftResize({
 				resized.startTime,
 				resized.endTime,
 			);
+
 			const currentTop = Number.parseFloat(currentPosition.top);
 			const currentHeight = Number.parseFloat(currentPosition.height);
 
@@ -113,6 +119,7 @@ export function useShiftResize({
 
 			if (conflictsWithClasses(resized)) {
 				toast.error("Cannot resize shift into class time");
+
 				return;
 			}
 

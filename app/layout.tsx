@@ -14,11 +14,13 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 	weight: ["200", "300", "400", "500", "600", "700", "800"],
 	variable: "--font-sans",
 });
+
 const ibmPlexMono = IBM_Plex_Mono({
 	subsets: ["latin"],
 	weight: ["100", "200", "300", "400", "500", "600", "700"],
 	variable: "--font-mono",
 });
+
 const lora = Lora({
 	subsets: ["latin"],
 	weight: ["400", "500", "600", "700"],

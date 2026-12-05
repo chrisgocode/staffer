@@ -12,7 +12,9 @@
   ],
   "jsPlugins": [
     "eslint-plugin-react-you-might-not-need-an-effect",
-    "./lint/staffer-plugin.mts"
+    "./lint/staffer-plugin.mts",
+    "eslint-plugin-slop",
+    "./lint/anti-slop/index.ts"
   ],
   "categories": {
     "correctness": "error",
@@ -35,7 +37,8 @@
     "out/**",
     "build/**",
     "next-env.d.ts",
-    "convex/_generated/**"
+    "convex/_generated/**",
+    "lint/anti-slop/**"
   ],
   "rules": {
     "eqeqeq": [
@@ -183,7 +186,32 @@
       }
     ],
     "oxc/no-map-spread": "off",
-    "staffer/no-trivial-function": "error"
+    "staffer/no-trivial-function": "error",
+    "slop/max-comment-length": "error",
+    "slop/no-em-dash": "error",
+    "slop/no-jargon": "error",
+    "slop/no-static-only-class": "error",
+    "slop/no-trivial-functions": "error",
+    "slop/no-trivial-type-aliases": "error",
+    "slop/prefer-jsdoc": "error",
+    "anti-slop/no-array-filter-map": "error",
+    "anti-slop/no-reduce-accumulator-copy": "error",
+    "anti-slop/no-chained-type-assertions": "error",
+    "anti-slop/no-conditional-empty-object-spread": "error",
+    "anti-slop/no-known-value-widening": "error",
+    "anti-slop/no-module-mocking": "error",
+    "anti-slop/no-object-parameters": "error",
+    "anti-slop/no-reflect-apply": "error",
+    "anti-slop/no-reflect-get": "error",
+    "anti-slop/no-runtime-typeof": "error",
+    "anti-slop/no-unsafe-dictionary-type": "error",
+    "anti-slop/no-shape-in-symbol-names": "error",
+    "anti-slop/no-unknown-parameters": "error",
+    "anti-slop/no-unknown-returns": "error",
+    "anti-slop/no-unknown-type-aliases": "error",
+    "anti-slop/no-widen-then-assert": "error",
+    "anti-slop/require-readable-spacing": "error",
+    "anti-slop/require-safety-comment-for-type-assertion": "error"
   },
   "overrides": [
     {

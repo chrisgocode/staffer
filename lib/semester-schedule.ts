@@ -21,13 +21,17 @@ export function resolveStudentSemesters({
 	const ordered = semesters.toSorted((a, b) =>
 		a.startDate.localeCompare(b.startDate),
 	);
+
 	const currentIndex = ordered.findIndex(
 		(semester) => semester.startDate <= today && today <= semester.endDate,
 	);
+
 	const current = currentIndex === -1 ? undefined : ordered[currentIndex];
+
 	const next = current
 		? ordered.at(currentIndex + 1)
 		: ordered.find((semester) => semester.startDate > today);
+
 	const canPreviewNext =
 		current &&
 		next &&
@@ -39,6 +43,7 @@ export function resolveStudentSemesters({
 		!current &&
 		next &&
 		publishedSchedules.some((schedule) => schedule.semester === next.semester);
+
 	const previousPublished = ordered
 		.toReversed()
 		.find(
@@ -48,9 +53,11 @@ export function resolveStudentSemesters({
 					(schedule) => schedule.semester === semester.semester,
 				),
 		);
+
 	const latestPublished = publishedSchedules
 		.toSorted((a, b) => b.createdAt - a.createdAt)
 		.at(0);
+
 	const defaultSemester =
 		current?.semester ??
 		(upcomingPublished
@@ -66,6 +73,7 @@ export function resolveStudentSemesters({
 			],
 		};
 	}
+
 	return {
 		defaultSemester,
 		allowedSemesters: defaultSemester === undefined ? [] : [defaultSemester],

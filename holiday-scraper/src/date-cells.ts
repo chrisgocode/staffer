@@ -21,10 +21,13 @@ const MONTH_ABBREVIATIONS = [
 	"nov",
 	"dec",
 ];
+
 const MONTH_WORD =
 	"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?";
+
 const MONTH_TOKEN = new RegExp(`^${MONTH_WORD}$`, "i");
-const DASH = "\\s*[-–—]\\s*";
+const DASH = "\\s*[-\u2013\u2014]\\s*";
+
 const DAY_OR_DAY_RANGE = new RegExp(
 	`^(?:(?<startMonth>${MONTH_WORD})\\s+)?(?<startDay>\\d{1,2})(?:${DASH}(?:(?<endMonth>${MONTH_WORD})\\s+)?(?<endDay>\\d{1,2}))?\\**$`,
 	"i",
@@ -32,12 +35,15 @@ const DAY_OR_DAY_RANGE = new RegExp(
 
 export function zeroBasedMonthOfToken(text: string): number | null {
 	if (!MONTH_TOKEN.test(text)) return null;
+
 	return MONTH_ABBREVIATIONS.indexOf(text.slice(0, 3).toLowerCase());
 }
 
 export function dateCellOf(text: string): DateCell | null {
 	const groups = DAY_OR_DAY_RANGE.exec(text)?.groups;
+
 	if (groups?.startDay === undefined) return null;
+
 	return {
 		startMonth: monthOrNull(groups.startMonth),
 		startDay: Number(groups.startDay),
@@ -74,15 +80,19 @@ export class CarriedMonth {
 		const startYear = this.year;
 		const endMonth = endMonthOf(cell, startMonth);
 		const endYear = endMonth < startMonth ? startYear + 1 : startYear;
+
 		if (cell.endMonth !== null) this.carryInto(endMonth, endYear);
 
 		const start = isoDateIfExists(startYear, startMonth, cell.startDay);
+
 		const end = isoDateIfExists(
 			endYear,
 			endMonth,
 			cell.endDay ?? cell.startDay,
 		);
+
 		if (start === null || end === null || end < start) return null;
+
 		return datesFromTo(start, end);
 	}
 
@@ -100,7 +110,9 @@ export class CarriedMonth {
 
 function endMonthOf(cell: DateCell, startMonth: number): number {
 	if (cell.endMonth !== null) return cell.endMonth;
+
 	const wrapsIntoNextMonth =
 		cell.endDay !== null && cell.endDay < cell.startDay;
+
 	return wrapsIntoNextMonth ? (startMonth + 1) % 12 : startMonth;
 }

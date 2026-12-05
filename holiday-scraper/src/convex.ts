@@ -19,7 +19,11 @@ export async function uploadHolidays(
 	await post(env, "/calendar/uploadHolidays", { holidays });
 }
 
-async function post(env: ConvexEnv, path: string, body: unknown): Promise<void> {
+async function post(
+	env: ConvexEnv,
+	path: string,
+	body: { semesters: SemesterDates[] } | { holidays: Holiday[] },
+): Promise<void> {
 	const response = await fetchOrExplain(new URL(path, env.CONVEX_URL), "Convex", "POST", {
 		headers: {
 			"Content-Type": "application/json",
@@ -27,6 +31,7 @@ async function post(env: ConvexEnv, path: string, body: unknown): Promise<void> 
 		},
 		body: JSON.stringify(body),
 	});
+
 	if (!response.ok) {
 		const detail = (await response.text()).slice(0, MAX_DETAIL_LENGTH);
 		throw new Error(

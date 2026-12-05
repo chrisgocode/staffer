@@ -73,6 +73,7 @@ export const Dropzone = ({
       if (fileRejections.length > 0) {
         const message = fileRejections.at(0)?.errors.at(0)?.message;
         onError?.(new Error(message));
+
         return;
       }
 
@@ -182,6 +183,7 @@ export const DropzoneEmptyState = ({
 
   const hasMinSize = minSize !== undefined && minSize > 0;
   const hasMaxSize = maxSize !== undefined && maxSize > 0;
+
   if (hasMinSize && hasMaxSize) {
     caption += ` between ${renderBytes(minSize)} and ${renderBytes(maxSize)}`;
   } else if (hasMinSize) {

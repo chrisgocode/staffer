@@ -1,5 +1,6 @@
 import { ConvexError, v } from "convex/values";
 import { dateInNewYork } from "../lib/read-only-schedule";
+import type { Doc } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
 import { assertDate, assertTime } from "./dateTimeFormat";
 import { confirmedCount, syncOpenSpots } from "./eventCapacity";
@@ -26,12 +27,13 @@ const eventSchema = v.object({
 	updatedAt: v.number(),
 });
 
-// Get all events
+/** Get all events */
 export const listEvents = query({
 	args: {},
 	returns: v.array(eventSchema),
 	handler: async (ctx) => {
 		if (!(await getActiveIdentity(ctx))) return [];
+
 		return await ctx.db
 			.query("events")
 			.withIndex("by_start_and_end_time")
@@ -44,6 +46,7 @@ export const listUpcomingEvents = query({
 	returns: v.array(eventSchema),
 	handler: async (ctx) => {
 		if (!(await getActiveIdentity(ctx))) return [];
+
 		// Events are dated in New York; the server clock is UTC.
 		const events = await ctx.db
 			.query("events")
@@ -55,7 +58,7 @@ export const listUpcomingEvents = query({
 	},
 });
 
-// Get events by date range
+/** Get events by date range */
 export const getEventsByDateRange = query({
 	args: {
 		startDate: v.string(),
@@ -64,6 +67,7 @@ export const getEventsByDateRange = query({
 	returns: v.array(eventSchema),
 	handler: async (ctx, args) => {
 		if (!(await getActiveIdentity(ctx))) return [];
+
 		return await ctx.db
 			.query("events")
 			.withIndex("by_date", (q) =>
@@ -73,7 +77,7 @@ export const getEventsByDateRange = query({
 	},
 });
 
-// Create a new event (Admin or Event Manager)
+/** Create a new event (Admin or Event Manager) */
 export const createEvent = mutation({
 	args: {
 		title: v.string(),
@@ -91,9 +95,11 @@ export const createEvent = mutation({
 		assertDate(args.date);
 		assertTime(args.startTime);
 		assertTime(args.endTime);
+
 		if (args.startTime >= args.endTime) {
 			throw new Error("Event end time must be after start time");
 		}
+
 		assertValidSpotsTotal(args.spotsTotal);
 
 		return await ctx.db.insert("events", {
@@ -111,7 +117,7 @@ export const createEvent = mutation({
 	},
 });
 
-// Update an event (Admin or Event Manager)
+/** Update an event (Admin or Event Manager) */
 export const updateEvent = mutation({
 	args: {
 		eventId: v.id("events"),
@@ -129,45 +135,46 @@ export const updateEvent = mutation({
 
 		// Fetch existing event to validate time changes
 		const existingEvent = await ctx.db.get("events", args.eventId);
+
 		if (!existingEvent) {
 			throw new Error("Event not found");
 		}
 
-		const updateData: Partial<{
-			title: string;
-			description: string | undefined;
-			location: string;
-			date: string;
-			startTime: string;
-			endTime: string;
-			spotsTotal: number;
-			spotsAvailable: number;
-			updatedAt: number;
-		}> = {
+		const updateData: Partial<Doc<"events">> = {
 			updatedAt: Date.now(),
 		};
 
 		if (args.date !== undefined) assertDate(args.date);
+
 		if (args.startTime !== undefined) assertTime(args.startTime);
+
 		if (args.endTime !== undefined) assertTime(args.endTime);
 
 		if (args.title !== undefined) updateData.title = args.title;
+
 		if (args.description !== undefined)
 			updateData.description = args.description;
+
 		if (args.location !== undefined) updateData.location = args.location;
+
 		if (args.date !== undefined) updateData.date = args.date;
+
 		if (args.startTime !== undefined) updateData.startTime = args.startTime;
+
 		if (args.endTime !== undefined) updateData.endTime = args.endTime;
+
 		if (args.spotsTotal !== undefined) {
 			// Derive open spots on the server: a client-computed value goes stale
 			// as soon as a signup is confirmed or cancelled while the form is open.
 			assertValidSpotsTotal(args.spotsTotal);
 			const confirmed = await confirmedCount(ctx, args.eventId);
+
 			if (args.spotsTotal < confirmed) {
 				throw new ConvexError(
 					`${confirmed} students are already confirmed; remove some before lowering total spots to ${args.spotsTotal}`,
 				);
 			}
+
 			updateData.spotsTotal = args.spotsTotal;
 			updateData.spotsAvailable = args.spotsTotal - confirmed;
 		}
@@ -188,12 +195,14 @@ export const updateEvent = mutation({
 				.query("signups")
 				.withIndex("by_event_id", (q) => q.eq("eventId", args.eventId))
 				.collect();
+
 			const stranded = signups.filter((signup) =>
 				signup.timeslots.some(
 					(slot) =>
 						slot.startTime < finalStartTime || slot.endTime > finalEndTime,
 				),
 			).length;
+
 			if (stranded > 0) {
 				throw new ConvexError(
 					`${stranded} ${stranded === 1 ? "signup falls" : "signups fall"} outside ${finalStartTime}-${finalEndTime}; remove those students or keep their slots inside the new hours`,
@@ -202,11 +211,12 @@ export const updateEvent = mutation({
 		}
 
 		await ctx.db.patch("events", args.eventId, updateData);
+
 		return null;
 	},
 });
 
-// Delete an event (Admin or Event Manager)
+/** Delete an event (Admin or Event Manager) */
 export const deleteEvent = mutation({
 	args: {
 		eventId: v.id("events"),
@@ -219,13 +229,15 @@ export const deleteEvent = mutation({
 			.query("signups")
 			.withIndex("by_event_id", (q) => q.eq("eventId", args.eventId))
 			.collect();
+
 		await Promise.all(signups.map((s) => ctx.db.delete("signups", s._id)));
 		await ctx.db.delete("events", args.eventId);
+
 		return null;
 	},
 });
 
-// Remove a student from an event (Admin or Event Manager)
+/** Remove a student from an event (Admin or Event Manager) */
 export const removeStudentFromEvent = mutation({
 	args: {
 		eventId: v.id("events"),
@@ -237,6 +249,7 @@ export const removeStudentFromEvent = mutation({
 
 		// Check if event exists
 		const event = await ctx.db.get("events", args.eventId);
+
 		if (!event) {
 			throw new Error("Event not found");
 		}
@@ -248,12 +261,14 @@ export const removeStudentFromEvent = mutation({
 				q.eq("eventId", args.eventId).eq("studentId", args.studentId),
 			)
 			.unique();
+
 		if (!signup) {
 			throw new Error("Signup not found for this student and event");
 		}
 
 		await ctx.db.delete("signups", signup._id);
 		await syncOpenSpots(ctx, args.eventId);
+
 		return null;
 	},
 });

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { z } from "zod";
 import worker, { type Env } from "../src/index";
 import page from "./fixtures/bu-registrar-2026-12-03.json";
 import drifted from "./fixtures/drifted-two-column.json";
@@ -10,11 +11,22 @@ const env: Env = {
 	GITHUB_REPOSITORY: "owner/repo",
 };
 
+// The fields of an upload or issue request body that these tests read.
+const sentBody = z
+	.object({
+		semesters: z.array(z.unknown()).optional(),
+		holidays: z.array(z.unknown()).optional(),
+		title: z.string().optional(),
+		labels: z.array(z.string()).optional(),
+		body: z.string().optional(),
+	})
+	.optional();
+
 type SentRequest = {
 	method: string;
 	url: URL;
 	headers: Headers;
-	body: unknown;
+	body: z.infer<typeof sentBody>;
 };
 
 type Issue = { number: number; title: string; labels: string[] };
@@ -58,12 +70,15 @@ async function stubbedFetch(
 		method: request.method,
 		url,
 		headers: request.headers,
-		body: text === "" ? undefined : JSON.parse(text),
+		body: text === "" ? undefined : sentBody.parse(JSON.parse(text)),
 	});
+
 	if (url.hostname === "www.bu.edu") return world.bu();
+
 	if (url.hostname === "example-prod.convex.site") {
 		return world.convex(url.pathname);
 	}
+
 	if (url.hostname === "api.github.com") return github(request.method, url);
 	throw new Error(`unexpected fetch to ${url.href}`);
 }
@@ -71,6 +86,7 @@ async function stubbedFetch(
 function github(method: string, url: URL): Response {
 	if (method === "GET" && url.pathname === "/repos/owner/repo/issues") {
 		if (world.gitHubIsDown) return new Response("down", { status: 502 });
+
 		return Response.json(
 			world.openIssues.map((issue) => ({
 				number: issue.number,
@@ -79,7 +95,9 @@ function github(method: string, url: URL): Response {
 			})),
 		);
 	}
+
 	if (method === "POST") return Response.json({ number: 1 }, { status: 201 });
+
 	return new Response("not found", { status: 404 });
 }
 
@@ -89,6 +107,7 @@ function run(scheduledTime = Date.UTC(2026, 11, 7, 6)): Promise<void> {
 		cron: "0 6 * * 1",
 		noRetry: () => {},
 	};
+
 	return worker.scheduled(controller, env);
 }
 
@@ -96,19 +115,13 @@ function run(scheduledTime = Date.UTC(2026, 11, 7, 6)): Promise<void> {
 function failure(): Promise<string> {
 	return run().then(
 		() => "the run succeeded",
-		(error: unknown) => String(error),
+		(cause: unknown) => String(cause),
 	);
 }
 
 function convexRejecting(rejectedPath: string, rejection: () => Response) {
 	return (path: string) =>
 		path === rejectedPath ? rejection() : Response.json({ success: true });
-}
-
-function sent(request: SentRequest | undefined, field: string): unknown {
-	const body: unknown = request?.body;
-	if (typeof body !== "object" || body === null) return undefined;
-	return Object.entries(body).find(([key]) => key === field)?.[1];
 }
 
 function pageWith(rendered: string) {
@@ -126,7 +139,7 @@ function uploadsTo(path: string) {
 }
 
 function issueText(request: SentRequest | undefined): string {
-	return String(sent(request, "body"));
+	return request?.body?.body ?? "";
 }
 
 function githubWrites() {
@@ -143,13 +156,13 @@ describe("a healthy run", () => {
 		const [holidays] = uploadsTo("/calendar/uploadHolidays");
 		expect(semesters?.method).toBe("POST");
 		expect(semesters?.headers.get("Authorization")).toBe("Bearer convex-key");
-		expect(sent(semesters, "semesters")).toContainEqual({
+		expect(semesters?.body?.semesters).toContainEqual({
 			semester: "Spring 2027",
 			startDate: "2027-01-19",
 			endDate: "2027-04-29",
 		});
 		expect(holidays?.headers.get("Authorization")).toBe("Bearer convex-key");
-		expect(sent(holidays, "holidays")).toContainEqual({
+		expect(holidays?.body?.holidays).toContainEqual({
 			date: "2026-09-07",
 			name: "Labor Day Holiday",
 			semester: "Fall 2026",
@@ -237,6 +250,15 @@ describe("each failure kind opens a bug issue naming its cause, then rethrows", 
 		expect(await failure()).toContain("Error");
 
 		expect(issueText(githubWrites()[0])).toContain("found no semesters");
+		expect(uploadsTo("/calendar/uploadSemesters")).toEqual([]);
+	});
+
+	test("BU's JSON isn't a WordPress page", async () => {
+		world.bu = () => Response.json({ content: { raw: "<table></table>" } });
+
+		expect(await failure()).toContain("Error");
+
+		expect(issueText(githubWrites()[0])).toContain("no content.rendered string");
 		expect(uploadsTo("/calendar/uploadSemesters")).toEqual([]);
 	});
 

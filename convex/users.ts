@@ -118,17 +118,20 @@ export const getCurrentUser = query({
 	),
 	handler: async (ctx) => {
 		const userId = await getAuthUserId(ctx);
+
 		if (userId === null) {
 			return null;
 		}
 
 		const user = await ctx.db.get("users", userId);
+
 		if (!user) {
 			return null;
 		}
 
 		// Resolve avatar URL
 		let imageUrl: string | undefined;
+
 		if (user.imageId) {
 			imageUrl = (await ctx.storage.getUrl(user.imageId)) ?? undefined;
 		} else if (user.image) {
@@ -136,6 +139,7 @@ export const getCurrentUser = query({
 		}
 
 		const access = await getUserAccess(ctx, user);
+
 		return {
 			...user,
 			imageUrl,
@@ -151,6 +155,7 @@ export const generateUploadUrl = mutation({
 	returns: v.string(),
 	handler: async (ctx) => {
 		await requireActiveUser(ctx);
+
 		return await ctx.storage.generateUploadUrl();
 	},
 });
@@ -167,6 +172,7 @@ export const updateUserAvatar = mutation({
 		await ctx.db.patch("users", userId, {
 			imageId: args.storageId,
 		});
+
 		// The replaced file is no longer referenced anywhere.
 		if (activeUser.imageId && activeUser.imageId !== args.storageId) {
 			await ctx.storage.delete(activeUser.imageId);
@@ -186,6 +192,7 @@ export const deleteUserAvatar = mutation({
 		await ctx.db.patch("users", userId, {
 			imageId: undefined,
 		});
+
 		if (activeUser.imageId) {
 			await ctx.storage.delete(activeUser.imageId);
 		}
@@ -204,6 +211,7 @@ export const updateUserName = mutation({
 		const userId = activeUser._id;
 
 		const name = args.name.trim();
+
 		if (name.length === 0 || name.length > 80) {
 			throw new ConvexError("Name must be 1 to 80 characters");
 		}
@@ -225,6 +233,7 @@ export const uploadSchedule = mutation({
 		const userId = user._id;
 		await assertNotOwnedByAnotherUser(ctx, args.storageId, userId);
 		await assertScheduleFile(ctx, args.storageId);
+
 		if (args.storageId === user.scheduleFileId) return null;
 
 		// A newer upload supersedes one still being parsed.
@@ -234,6 +243,7 @@ export const uploadSchedule = mutation({
 		) {
 			await ctx.storage.delete(user.pendingScheduleFileId);
 		}
+
 		// The current schedule and its classes stay in force until the new
 		// PDF parses; see finishScheduleUpload.
 		await ctx.db.patch("users", userId, {
@@ -280,8 +290,10 @@ export const getScheduleUrl = query({
 	returns: v.union(v.null(), v.string()),
 	handler: async (ctx) => {
 		const identity = await getActiveIdentity(ctx);
+
 		if (!identity) return null;
 		const { user } = identity;
+
 		if (!user.scheduleFileId) {
 			return null;
 		}
@@ -303,6 +315,7 @@ export const updateCalendarPreferences = mutation({
 		// Get existing preferences or create new structure
 		const currentPreferences = user.preferences ?? {};
 		const currentUi = currentPreferences.ui ?? {};
+
 		const currentCalendar = currentUi.calendar ?? {
 			enlarged: false,
 			view: "month" as const,

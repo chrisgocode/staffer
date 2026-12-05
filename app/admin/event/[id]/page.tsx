@@ -28,23 +28,29 @@ import { useEventManagement } from "@/hooks/use-event-management";
 export default function EventDetailPage() {
 	const routeParams = useParams<{ id: string }>();
 	const user = useQuery(api.users.getCurrentUser);
+
 	const hasActiveAccess =
 		user?.accessStatus === "ACTIVE" &&
 		(user.role === "ADMIN" || user.canManageEvents);
+
 	const events = useQuery(
 		api.events.listEvents,
 		hasActiveAccess ? {} : "skip",
 	);
+
 	const event = events?.find((e) => e._id === routeParams.id);
+
 	const eventSignups =
 		useQuery(
 			api.signups.getEventSignups,
 			hasActiveAccess && event ? { eventId: event._id } : "skip",
 		) ?? [];
+
 	const searchParams = useSearchParams();
 	const router = useRouter();
 	const [createDialogOpen, setCreateDialogOpen] = useState(false);
 	const editDialogOpen = searchParams.get("edit") === "1";
+
 	const isLoading =
 		user === undefined || (hasActiveAccess && events === undefined);
 

@@ -102,6 +102,7 @@ export function DayColumn({
 					.map((shift) => {
 						const displayShift =
 							draggingShift === shift._id && tempShift ? tempShift : shift;
+
 						const isDragging = draggingShift === shift._id;
 						const isMoving = movingShift?._id === shift._id;
 

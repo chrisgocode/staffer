@@ -12,15 +12,19 @@ function calculateStaffHours(userId: string, shifts: Shift[]): number {
 	const staffShifts = shifts.filter((shift) => shift.userId === userId);
 
 	let totalHours = 0;
+
 	for (const shift of staffShifts) {
 		// Validate and parse startTime
 		const startParts = shift.startTime.split(":");
+
 		if (startParts.length !== 2) {
 			console.warn(`Invalid startTime format for shift: ${shift.startTime}`);
 			continue;
 		}
+
 		const startHour = Number(startParts[0]);
 		const startMin = Number(startParts[1]);
+
 		if (!Number.isFinite(startHour) || !Number.isFinite(startMin)) {
 			console.warn(`Invalid startTime numbers for shift: ${shift.startTime}`);
 			continue;
@@ -28,12 +32,15 @@ function calculateStaffHours(userId: string, shifts: Shift[]): number {
 
 		// Validate and parse endTime
 		const endParts = shift.endTime.split(":");
+
 		if (endParts.length !== 2) {
 			console.warn(`Invalid endTime format for shift: ${shift.endTime}`);
 			continue;
 		}
+
 		const endHour = Number(endParts[0]);
 		const endMin = Number(endParts[1]);
+
 		if (!Number.isFinite(endHour) || !Number.isFinite(endMin)) {
 			console.warn(`Invalid endTime numbers for shift: ${shift.endTime}`);
 			continue;
@@ -70,6 +77,7 @@ export function StaffSidebar({
 			<div className="space-y-2 max-h-[600px] overflow-y-auto pr-2">
 				{staffMembers.map((staff) => {
 					const hours = calculateStaffHours(staff._id, shifts);
+
 					return (
 						<div
 							key={staff._id}

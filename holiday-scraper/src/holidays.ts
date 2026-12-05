@@ -22,8 +22,10 @@ const HOLIDAY_NAME_BY_KIND: Record<
 
 export function holidaysOf(event: CalendarEvent, semester: string): Holiday[] {
 	const kind = dayOffKindOf(event.description);
+
 	if (kind === null) return [];
 	const name = HOLIDAY_NAME_BY_KIND[kind](event.description);
+
 	return event.dates.map((date) => ({
 		date,
 		name,
@@ -37,8 +39,11 @@ function dayOffKindOf(description: string): DayOffKind | null {
 	if (/substitut/i.test(description) && /monday/i.test(description)) {
 		return "monday-substitution";
 	}
+
 	if (/\brecess\b/i.test(description)) return "recess";
+
 	if (/\bholiday\b|classes suspended/i.test(description)) return "holiday";
+
 	return null;
 }
 

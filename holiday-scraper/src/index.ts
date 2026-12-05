@@ -2,6 +2,7 @@ import { type CalendarReport, readCalendar } from "./calendar";
 import { type ConvexEnv, uploadHolidays, uploadSemesters } from "./convex";
 import { type GitHubEnv, reportIssue } from "./github";
 import { fetchOrExplain, messageOf } from "./http";
+import { type CalendarPage, calendarPage } from "./page";
 
 export type Env = ConvexEnv & GitHubEnv;
 
@@ -13,12 +14,14 @@ export default {
 	async scheduled(controller, env) {
 		const today = isoDateOf(controller.scheduledTime);
 		let report: CalendarReport;
+
 		try {
 			report = await scrapeAndUpload(env, today);
 		} catch (error) {
 			await reportFailure(env, today, error);
 			throw error;
 		}
+
 		if (report.drift.length > 0) await reportDrift(env, report.drift);
 	},
 } satisfies ExportedHandler<Env>;
@@ -32,15 +35,17 @@ async function scrapeAndUpload(
 	assertChecksPass(report);
 	await uploadSemesters(env, report.semesters);
 	await uploadHolidays(env, report.holidays);
+
 	return report;
 }
 
 async function reportFailure(
 	env: Env,
 	today: string,
-	error: unknown,
+	cause: unknown,
 ): Promise<void> {
-	const body = `The holiday scraper's run on ${today} failed:\n\n${messageOf(error)}`;
+	const body = `The holiday scraper's run on ${today} failed:\n\n${messageOf(cause)}`;
+
 	try {
 		await reportIssue(
 			env,
@@ -68,14 +73,22 @@ async function reportDrift(env: Env, drift: string[]): Promise<void> {
 	);
 }
 
-async function fetchCalendarPage(): Promise<unknown> {
+async function fetchCalendarPage(): Promise<CalendarPage> {
 	const response = await fetchOrExplain(BU_CALENDAR_URL, "BU", "GET");
+
 	if (!response.ok) {
 		throw new Error(
 			`BU answered ${response.status} to GET ${BU_CALENDAR_URL}`,
 		);
 	}
-	return response.json();
+
+	const page = calendarPage.safeParse(await response.json());
+
+	if (!page.success) {
+		throw new Error("BU calendar page has no content.rendered string");
+	}
+
+	return page.data;
 }
 
 function assertFoundSomething(report: CalendarReport): void {
@@ -87,6 +100,7 @@ function assertFoundSomething(report: CalendarReport): void {
 
 function assertChecksPass(report: CalendarReport): void {
 	const failed = report.checks.filter((check) => !check.ok);
+
 	if (failed.length === 0) return;
 	throw new Error(
 		failed

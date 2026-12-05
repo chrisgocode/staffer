@@ -37,6 +37,7 @@ export function GrantAccessDialog({ disabled = false }: { disabled?: boolean }) 
 
 	const handleOpenChange = (nextOpen: boolean) => {
 		setOpen(nextOpen);
+
 		if (!nextOpen && !isSaving) {
 			setEmail("");
 			setRole("STUDENT");
@@ -45,8 +46,10 @@ export function GrantAccessDialog({ disabled = false }: { disabled?: boolean }) 
 
 	const handleSubmit = async (event: React.SubmitEvent<HTMLFormElement>) => {
 		event.preventDefault();
+
 		if (isSaving) return;
 		setIsSaving(true);
+
 		try {
 			await grantAccess({ email, role });
 			toast.success("Access granted");

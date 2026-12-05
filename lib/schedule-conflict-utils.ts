@@ -17,20 +17,21 @@ export interface BlockedTimeRange {
  * Mo=0, Tu=1, We=2, Th=3, Fr=4
  */
 export function parseDaysToIndices(days: string): number[] {
-	const dayMap: Record<string, number> = {
-		Mo: 0,
-		Tu: 1,
-		We: 2,
-		Th: 3,
-		Fr: 4,
-	};
+	const dayMap = new Map([
+		["Mo", 0],
+		["Tu", 1],
+		["We", 2],
+		["Th", 3],
+		["Fr", 4],
+	]);
 
 	const indices: number[] = [];
 	const dayPattern = /(Mo|Tu|We|Th|Fr)/g;
 	let match;
 
 	while ((match = dayPattern.exec(days)) !== null) {
-		const dayIndex = dayMap[match[0]];
+		const dayIndex = dayMap.get(match[0]);
+
 		if (dayIndex !== undefined && !indices.includes(dayIndex)) {
 			indices.push(dayIndex);
 		}
@@ -47,6 +48,7 @@ export function parseDaysToIndices(days: string): number[] {
  */
 export function parse12HourTo24Hour(time: string): string | null {
 	const match = /^(\d{1,2}):(\d{2})\s*(am|pm)?$/.exec(time.trim().toLowerCase());
+
 	// "TBA" and other non-times: the class has no meeting time to block.
 	if (!match) return null;
 
@@ -59,6 +61,7 @@ export function parse12HourTo24Hour(time: string): string | null {
 	} else if (period === "am" && hours === 12) {
 		hours = 0;
 	}
+
 	if (hours > 23 || Number(minutes) > 59) return null;
 
 	return `${hours.toString().padStart(2, "0")}:${minutes}`;
@@ -76,6 +79,7 @@ const CLASS_DATES =
 /** "26" → 2026; four-digit years pass through. */
 function fullYear(year: number | undefined) {
 	if (year === undefined) return undefined;
+
 	return year < 100 ? 2000 + year : year;
 }
 
@@ -94,20 +98,25 @@ export function classMeetsDuringSemester(
 	semester: SemesterDates | undefined,
 ): boolean {
 	const match = CLASS_DATES.exec(dates);
+
 	if (!semester || !match) return true;
+
 	const [startMonth, startDay, startYear, endMonth, endDay, endYear] = match
 		.slice(1)
 		.map((part) => (part === undefined ? undefined : Number(part)));
+
 	const baseYear = Number(semester.startDate.slice(0, 4));
 	const firstYear = fullYear(startYear) ?? baseYear;
 	let lastYear = fullYear(endYear) ?? firstYear;
 	const start = isoDate(firstYear, startMonth!, startDay!);
 	let end = isoDate(lastYear, endMonth!, endDay!);
+
 	// A year-less range that wraps past December ends the following year.
 	if (endYear === undefined && end < start) {
 		lastYear += 1;
 		end = isoDate(lastYear, endMonth!, endDay!);
 	}
+
 	return start <= semester.endDate && end >= semester.startDate;
 }
 
@@ -145,11 +154,14 @@ export function getBlockedRangesForUser(
  */
 function parseTimeToMinutes(time: string): number {
 	const match = time.trim().match(/(\d{1,2}):(\d{2})/);
+
 	if (!match) {
 		throw new Error(`Invalid time format: ${time}`);
 	}
+
 	const hours = parseInt(match[1], 10);
 	const minutes = parseInt(match[2], 10);
+
 	return hours * 60 + minutes;
 }
 
@@ -218,26 +230,32 @@ export function getBlockedRangesFromPreferences(
 	if (!preferences) return [];
 
 	// Look up preferences for the specific semester
-	// Indexing a Record hides that the key may be missing.
+	// SAFETY: widens to undefined because indexing a Record hides that the key
+	// may be missing.
 	const semesterPreferences = preferences[semester] as
 		| SchedulePreferences
 		| undefined;
+
 	if (!semesterPreferences) return [];
 
-	const dayMap: Record<number, keyof SchedulePreferences> = {
-		0: "monday",
-		1: "tuesday",
-		2: "wednesday",
-		3: "thursday",
-		4: "friday",
-	};
+	const dayMap = new Map<number, keyof SchedulePreferences>([
+		[0, "monday"],
+		[1, "tuesday"],
+		[2, "wednesday"],
+		[3, "thursday"],
+		[4, "friday"],
+	]);
 
-	const dayKey = dayMap[dayOfWeek];
+	const dayKey = dayMap.get(dayOfWeek);
+
 	if (!dayKey) return [];
 
+	// SAFETY: widens to undefined so preferences stored without this day are
+	// treated as having no blocks.
 	const dayPref = semesterPreferences[dayKey] as
 		| SchedulePreferences[typeof dayKey]
 		| undefined;
+
 	if (!dayPref) return [];
 
 	// If full day is off, return a range covering entire day
@@ -276,6 +294,7 @@ export function getAllBlockedRanges(
 		dayOfWeek,
 		semesterDates,
 	);
+
 	const preferenceRanges = getBlockedRangesFromPreferences(
 		preferences,
 		semester,

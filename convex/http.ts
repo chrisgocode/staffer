@@ -8,8 +8,6 @@ const http = httpRouter();
 
 auth.addHttpRoutes(http);
 
-const plainObject = z.record(z.string(), z.unknown());
-
 async function sha256(value: string) {
 	return new Uint8Array(
 		await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)),
@@ -27,7 +25,9 @@ function jsonError(status: number, error: string) {
 async function secretsMatch(provided: string, expected: string) {
 	const [a, b] = await Promise.all([sha256(provided), sha256(expected)]);
 	let difference = 0;
+
 	for (let i = 0; i < a.length; i++) difference |= a[i] ^ b[i];
+
 	return difference === 0;
 }
 
@@ -37,448 +37,144 @@ async function secretsMatch(provided: string, expected: string) {
  */
 async function authorizeScraper(request: Request): Promise<Response | null> {
 	const apiKey = process.env.HTTP_API_KEY;
+
 	if (!apiKey) return jsonError(500, "API key not configured");
 
 	const authHeader = request.headers.get("Authorization");
+
 	if (!authHeader?.startsWith("Bearer ")) {
 		return jsonError(401, "Missing or invalid Authorization header");
 	}
+
 	if (!(await secretsMatch(authHeader.slice("Bearer ".length), apiKey))) {
 		return jsonError(401, "Invalid API key");
 	}
+
 	return null;
 }
 
-// Upload holidays endpoint
+const nonEmptyString = z.string().trim().min(1);
+
+const isoDate = z
+	.string()
+	.trim()
+	.regex(/^\d{4}-\d{2}-\d{2}$/, "must be in YYYY-MM-DD format");
+
+// Unknown fields are stripped, so only these reach the mutations.
+const holidayUpload = z.object({
+	holidays: z
+		.array(
+			z.object({
+				date: nonEmptyString,
+				name: nonEmptyString,
+				isMonday: z.boolean(),
+				semester: z
+					.string()
+					.trim()
+					.optional()
+					.transform((semester) => semester || undefined),
+				isSubstitution: z.boolean().optional(),
+			}),
+		)
+		.max(1000),
+});
+
+const semesterUpload = z.object({
+	semesters: z
+		.array(
+			z.object({
+				semester: nonEmptyString,
+				startDate: isoDate,
+				endDate: isoDate,
+			}),
+		)
+		.max(100),
+});
+
+/**
+ * Reads the request's JSON body through `schema`. Returns the parsed upload,
+ * or the 400 response to send.
+ */
+async function readUpload<T>(
+	request: Request,
+	schema: z.ZodType<T>,
+): Promise<{ upload: T } | { rejection: Response }> {
+	let body: unknown;
+
+	try {
+		body = await request.json();
+	} catch {
+		return { rejection: jsonError(400, "Invalid JSON in request body") };
+	}
+
+	const parsed = schema.safeParse(body);
+
+	return parsed.success
+		? { upload: parsed.data }
+		: { rejection: jsonError(400, z.prettifyError(parsed.error)) };
+}
+
+function internalError(cause: unknown) {
+	return new Response(
+		JSON.stringify({
+			error: "Internal server error",
+			message: cause instanceof Error ? cause.message : "Unknown error",
+		}),
+		{ status: 500, headers: { "Content-Type": "application/json" } },
+	);
+}
+
+function uploaded(count: number) {
+	return new Response(JSON.stringify({ success: true, count }), {
+		status: 200,
+		headers: { "Content-Type": "application/json" },
+	});
+}
+
 http.route({
 	path: "/calendar/uploadHolidays",
 	method: "POST",
 	handler: httpAction(async (ctx, request) => {
 		try {
 			const unauthorized = await authorizeScraper(request);
+
 			if (unauthorized) return unauthorized;
 
-			// Parse request body
-			let body: unknown;
-			try {
-				body = await request.json();
-			} catch {
-				return new Response(
-					JSON.stringify({ error: "Invalid JSON in request body" }),
-					{
-						status: 400,
-						headers: { "Content-Type": "application/json" },
-					},
-				);
-			}
+			const result = await readUpload(request, holidayUpload);
 
-			// Validate body structure
-			if (body === null || typeof body !== "object") {
-				return new Response(
-					JSON.stringify({ error: "Request body must be an object" }),
-					{
-						status: 400,
-						headers: { "Content-Type": "application/json" },
-					},
-				);
-			}
+			if ("rejection" in result) return result.rejection;
 
-			const { holidays } = body as { holidays?: unknown };
+			const { holidays } = result.upload;
 
-			// Validate holidays array exists
-			if (holidays === undefined || holidays === null) {
-				return new Response(
-					JSON.stringify({ error: "Missing required field: holidays" }),
-					{
-						status: 400,
-						headers: { "Content-Type": "application/json" },
-					},
-				);
-			}
+			await ctx.runMutation(internal.calendar.storeHolidays, { holidays });
 
-			// Validate holidays is an array
-			if (!Array.isArray(holidays)) {
-				return new Response(
-					JSON.stringify({ error: "holidays must be an array" }),
-					{
-						status: 400,
-						headers: { "Content-Type": "application/json" },
-					},
-				);
-			}
-
-			// Enforce maximum array length to prevent DoS
-			const MAX_HOLIDAYS = 1000;
-			if (holidays.length > MAX_HOLIDAYS) {
-				return new Response(
-					JSON.stringify({
-						error: `Too many holidays. Maximum allowed: ${MAX_HOLIDAYS}`,
-					}),
-					{
-						status: 400,
-						headers: { "Content-Type": "application/json" },
-					},
-				);
-			}
-
-			// Validate and sanitize each holiday element
-			const sanitizedHolidays: Array<{
-				date: string;
-				name: string;
-				semester?: string;
-				isMonday: boolean;
-				isSubstitution?: boolean;
-			}> = [];
-
-			for (let i = 0; i < holidays.length; i++) {
-				// Validate holiday is an object
-				const parsedHoliday = plainObject.safeParse(holidays[i]);
-				if (!parsedHoliday.success) {
-					return new Response(
-						JSON.stringify({
-							error: `Invalid holiday at index ${i}: must be an object`,
-						}),
-						{
-							status: 400,
-							headers: { "Content-Type": "application/json" },
-						},
-					);
-				}
-
-				const holidayObj = parsedHoliday.data;
-
-				// Validate required fields
-				if (typeof holidayObj.date !== "string" || !holidayObj.date.trim()) {
-					return new Response(
-						JSON.stringify({
-							error: `Invalid holiday at index ${i}: date must be a non-empty string`,
-						}),
-						{
-							status: 400,
-							headers: { "Content-Type": "application/json" },
-						},
-					);
-				}
-
-				if (typeof holidayObj.name !== "string" || !holidayObj.name.trim()) {
-					return new Response(
-						JSON.stringify({
-							error: `Invalid holiday at index ${i}: name must be a non-empty string`,
-						}),
-						{
-							status: 400,
-							headers: { "Content-Type": "application/json" },
-						},
-					);
-				}
-
-				if (typeof holidayObj.isMonday !== "boolean") {
-					return new Response(
-						JSON.stringify({
-							error: `Invalid holiday at index ${i}: isMonday must be a boolean`,
-						}),
-						{
-							status: 400,
-							headers: { "Content-Type": "application/json" },
-						},
-					);
-				}
-
-				// Validate optional fields if present
-				if (
-					holidayObj.semester !== undefined &&
-					typeof holidayObj.semester !== "string"
-				) {
-					return new Response(
-						JSON.stringify({
-							error: `Invalid holiday at index ${i}: semester must be a string if provided`,
-						}),
-						{
-							status: 400,
-							headers: { "Content-Type": "application/json" },
-						},
-					);
-				}
-
-				if (
-					holidayObj.isSubstitution !== undefined &&
-					typeof holidayObj.isSubstitution !== "boolean"
-				) {
-					return new Response(
-						JSON.stringify({
-							error: `Invalid holiday at index ${i}: isSubstitution must be a boolean if provided`,
-						}),
-						{
-							status: 400,
-							headers: { "Content-Type": "application/json" },
-						},
-					);
-				}
-
-				// Sanitize and normalize the holiday object
-				const sanitized: {
-					date: string;
-					name: string;
-					semester?: string;
-					isMonday: boolean;
-					isSubstitution?: boolean;
-				} = {
-					date: holidayObj.date.trim(),
-					name: holidayObj.name.trim(),
-					isMonday: holidayObj.isMonday,
-				};
-
-				if (
-					holidayObj.semester !== undefined &&
-					typeof holidayObj.semester === "string"
-				) {
-					sanitized.semester = holidayObj.semester.trim() || undefined;
-				}
-
-				if (
-					holidayObj.isSubstitution !== undefined &&
-					typeof holidayObj.isSubstitution === "boolean"
-				) {
-					sanitized.isSubstitution = holidayObj.isSubstitution;
-				}
-
-				sanitizedHolidays.push(sanitized);
-			}
-
-			// Call mutation with sanitized data
-			await ctx.runMutation(internal.calendar.storeHolidays, {
-				holidays: sanitizedHolidays,
-			});
-
-			return new Response(
-				JSON.stringify({
-					success: true,
-					count: sanitizedHolidays.length,
-				}),
-				{
-					status: 200,
-					headers: { "Content-Type": "application/json" },
-				},
-			);
-		} catch (error) {
-			// Handle internal server errors
-			return new Response(
-				JSON.stringify({
-					error: "Internal server error",
-					message: error instanceof Error ? error.message : "Unknown error",
-				}),
-				{
-					status: 500,
-					headers: { "Content-Type": "application/json" },
-				},
-			);
+			return uploaded(holidays.length);
+		} catch (cause) {
+			return internalError(cause);
 		}
 	}),
 });
 
-// Upload semesters endpoint
 http.route({
 	path: "/calendar/uploadSemesters",
 	method: "POST",
 	handler: httpAction(async (ctx, request) => {
 		try {
 			const unauthorized = await authorizeScraper(request);
+
 			if (unauthorized) return unauthorized;
 
-			// Parse request body
-			let body: unknown;
-			try {
-				body = await request.json();
-			} catch {
-				return new Response(
-					JSON.stringify({ error: "Invalid JSON in request body" }),
-					{
-						status: 400,
-						headers: { "Content-Type": "application/json" },
-					},
-				);
-			}
+			const result = await readUpload(request, semesterUpload);
 
-			// Validate body structure
-			if (body === null || typeof body !== "object") {
-				return new Response(
-					JSON.stringify({ error: "Request body must be an object" }),
-					{
-						status: 400,
-						headers: { "Content-Type": "application/json" },
-					},
-				);
-			}
+			if ("rejection" in result) return result.rejection;
 
-			const { semesters } = body as { semesters?: unknown };
+			const { semesters } = result.upload;
 
-			// Validate semesters array exists
-			if (semesters === undefined || semesters === null) {
-				return new Response(
-					JSON.stringify({ error: "Missing required field: semesters" }),
-					{
-						status: 400,
-						headers: { "Content-Type": "application/json" },
-					},
-				);
-			}
+			await ctx.runMutation(internal.calendar.storeSemesters, { semesters });
 
-			// Validate semesters is an array
-			if (!Array.isArray(semesters)) {
-				return new Response(
-					JSON.stringify({ error: "semesters must be an array" }),
-					{
-						status: 400,
-						headers: { "Content-Type": "application/json" },
-					},
-				);
-			}
-
-			// Enforce maximum array length to prevent DoS
-			const MAX_SEMESTERS = 100;
-			if (semesters.length > MAX_SEMESTERS) {
-				return new Response(
-					JSON.stringify({
-						error: `Too many semesters. Maximum allowed: ${MAX_SEMESTERS}`,
-					}),
-					{
-						status: 400,
-						headers: { "Content-Type": "application/json" },
-					},
-				);
-			}
-
-			// Validate and sanitize each semester element
-			const sanitizedSemesters: Array<{
-				semester: string;
-				startDate: string;
-				endDate: string;
-			}> = [];
-
-			for (let i = 0; i < semesters.length; i++) {
-				// Validate semester is an object
-				const parsedSemester = plainObject.safeParse(semesters[i]);
-				if (!parsedSemester.success) {
-					return new Response(
-						JSON.stringify({
-							error: `Invalid semester at index ${i}: must be an object`,
-						}),
-						{
-							status: 400,
-							headers: { "Content-Type": "application/json" },
-						},
-					);
-				}
-
-				const semesterObj = parsedSemester.data;
-
-				// Validate required fields
-				if (
-					typeof semesterObj.semester !== "string" ||
-					!semesterObj.semester.trim()
-				) {
-					return new Response(
-						JSON.stringify({
-							error: `Invalid semester at index ${i}: semester must be a non-empty string`,
-						}),
-						{
-							status: 400,
-							headers: { "Content-Type": "application/json" },
-						},
-					);
-				}
-
-				if (
-					typeof semesterObj.startDate !== "string" ||
-					!semesterObj.startDate.trim()
-				) {
-					return new Response(
-						JSON.stringify({
-							error: `Invalid semester at index ${i}: startDate must be a non-empty string`,
-						}),
-						{
-							status: 400,
-							headers: { "Content-Type": "application/json" },
-						},
-					);
-				}
-
-				if (
-					typeof semesterObj.endDate !== "string" ||
-					!semesterObj.endDate.trim()
-				) {
-					return new Response(
-						JSON.stringify({
-							error: `Invalid semester at index ${i}: endDate must be a non-empty string`,
-						}),
-						{
-							status: 400,
-							headers: { "Content-Type": "application/json" },
-						},
-					);
-				}
-
-				// Validate date formats (YYYY-MM-DD)
-				const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
-				if (!dateRegex.test(semesterObj.startDate.trim())) {
-					return new Response(
-						JSON.stringify({
-							error: `Invalid semester at index ${i}: startDate must be in YYYY-MM-DD format`,
-						}),
-						{
-							status: 400,
-							headers: { "Content-Type": "application/json" },
-						},
-					);
-				}
-
-				if (!dateRegex.test(semesterObj.endDate.trim())) {
-					return new Response(
-						JSON.stringify({
-							error: `Invalid semester at index ${i}: endDate must be in YYYY-MM-DD format`,
-						}),
-						{
-							status: 400,
-							headers: { "Content-Type": "application/json" },
-						},
-					);
-				}
-
-				// Sanitize and normalize the semester object
-				sanitizedSemesters.push({
-					semester: semesterObj.semester.trim(),
-					startDate: semesterObj.startDate.trim(),
-					endDate: semesterObj.endDate.trim(),
-				});
-			}
-
-			// Call mutation with sanitized data
-			await ctx.runMutation(internal.calendar.storeSemesters, {
-				semesters: sanitizedSemesters,
-			});
-
-			return new Response(
-				JSON.stringify({
-					success: true,
-					count: sanitizedSemesters.length,
-				}),
-				{
-					status: 200,
-					headers: { "Content-Type": "application/json" },
-				},
-			);
-		} catch (error) {
-			// Handle internal server errors
-			return new Response(
-				JSON.stringify({
-					error: "Internal server error",
-					message: error instanceof Error ? error.message : "Unknown error",
-				}),
-				{
-					status: 500,
-					headers: { "Content-Type": "application/json" },
-				},
-			);
+			return uploaded(semesters.length);
+		} catch (cause) {
+			return internalError(cause);
 		}
 	}),
 });
@@ -510,6 +206,7 @@ http.route({
 		const now = new Date();
 		const sixMonthsLater = new Date(now);
 		sixMonthsLater.setMonth(sixMonthsLater.getMonth() + 6);
+
 		const coveredDates = [
 			now.toISOString().split("T")[0],
 			sixMonthsLater.toISOString().split("T")[0],
@@ -655,17 +352,21 @@ function generateICS(
 			const scheduleStartDate = item.semesterStartDate
 				? parseISODateLocal(item.semesterStartDate)
 				: new Date(item.scheduleCreatedAt);
+
 			const currentDay = scheduleStartDate.getDay();
 			const currentDayOur = jsDayToOurDay(currentDay);
 			let daysToAdd = (item.dayOfWeek - currentDayOur + 7) % 7;
+
 			// When using semester start date, don't check time-of-day (it's midnight)
 			// Only check time for legacy fallback (scheduleCreatedAt)
 			if (daysToAdd === 0 && !item.semesterStartDate) {
 				// Check if we've passed the time today
 				const [hours, minutes] = item.startTime.split(":").map(Number);
 				const shiftTime = hours * 60 + minutes;
+
 				const nowTime =
 					scheduleStartDate.getHours() * 60 + scheduleStartDate.getMinutes();
+
 				if (nowTime > shiftTime) {
 					daysToAdd = 7;
 				}
@@ -691,6 +392,7 @@ function generateICS(
 
 			// Calculate end date: use semester end date if available, otherwise fall back to 16 weeks
 			let lastDay: string;
+
 			if (item.semesterEndDate) {
 				lastDay = item.semesterEndDate;
 			} else {
@@ -698,6 +400,7 @@ function generateICS(
 				endDate.setDate(endDate.getDate() + 16 * 7);
 				lastDay = `${endDate.getFullYear()}-${String(endDate.getMonth() + 1).padStart(2, "0")}-${String(endDate.getDate()).padStart(2, "0")}`;
 			}
+
 			// RFC 5545: with a TZID DTSTART, UNTIL must be a UTC date-time. A bare
 			// date reads as midnight in some clients and drops the last day's shift.
 			const endDateStr = endOfNewYorkDayUtc(lastDay);
@@ -706,13 +409,18 @@ function generateICS(
 			const semesterStart = item.semesterStartDate
 				? parseISODateLocal(item.semesterStartDate)
 				: null;
+
 			const semesterEnd = item.semesterEndDate
 				? parseISODateLocal(item.semesterEndDate)
 				: null;
+
 			const relevantHolidays = holidays.filter((h) => {
 				const d = parseISODateLocal(h.date);
+
 				if (semesterStart && d < semesterStart) return false;
+
 				if (semesterEnd && d > semesterEnd) return false;
+
 				return true;
 			});
 
@@ -727,21 +435,26 @@ function generateICS(
 			// - substitution dates matching the shift weekday (normal schedule suppressed)
 			const relevantExdateHolidays = relevantHolidays.filter((h) => {
 				const holidayDayOur = jsDayToOurDay(parseISODateLocal(h.date).getDay());
+
 				// Always only exclude events that would occur on that weekday
 				if (holidayDayOur !== item.dayOfWeek) return false;
+
 				// For closures: exclude the shift occurrence on that date
 				// For substitutions: also exclude the normal schedule on that date
 				return true;
 			});
+
 			if (relevantExdateHolidays.length > 0) {
 				const exdates = relevantExdateHolidays
 					.map((holiday) => {
 						const [hours, minutes] = item.startTime.split(":").map(Number);
+
 						return formatICSDateTime(
 							`${holiday.date}T${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:00`,
 						);
 					})
 					.join(",");
+
 				lines.push(`EXDATE;TZID=America/New_York:${exdates}`);
 			}
 
@@ -771,6 +484,7 @@ function generateICS(
 
 	// Create one-time events for substitution days (e.g. "Substitute a Monday schedule of classes")
 	const substitutionDays = holidays.filter((h) => h.isSubstitution);
+
 	for (const substitution of substitutionDays) {
 		const substitutionDate = parseISODateLocal(substitution.date);
 
@@ -779,11 +493,13 @@ function generateICS(
 			const shiftSemesterStart = shift.semesterStartDate
 				? parseISODateLocal(shift.semesterStartDate)
 				: null;
+
 			const shiftSemesterEnd = shift.semesterEndDate
 				? parseISODateLocal(shift.semesterEndDate)
 				: null;
 
 			if (shiftSemesterStart && substitutionDate < shiftSemesterStart) continue;
+
 			if (shiftSemesterEnd && substitutionDate > shiftSemesterEnd) continue;
 
 			const [hours, minutes] = shift.startTime.split(":").map(Number);
@@ -831,6 +547,7 @@ function formatICSDateTime(dateTimeString: string): string {
 	const hours = String(date.getHours()).padStart(2, "0");
 	const minutes = String(date.getMinutes()).padStart(2, "0");
 	const seconds = String(date.getSeconds()).padStart(2, "0");
+
 	return `${year}${month}${day}T${hours}${minutes}${seconds}`;
 }
 
@@ -842,19 +559,24 @@ function foldICSLine(line: string): string {
 	const parts: string[] = [];
 	let current = "";
 	let currentOctets = 0;
+
 	for (const char of line) {
 		const octets = encoder.encode(char).length;
 		// Continuation lines spend one octet on their leading space.
 		const limit = parts.length === 0 ? 75 : 74;
+
 		if (currentOctets + octets > limit) {
 			parts.push(current);
 			current = "";
 			currentOctets = 0;
 		}
+
 		current += char;
 		currentOctets += octets;
 	}
+
 	parts.push(current);
+
 	return parts.join("\r\n ");
 }
 
@@ -868,15 +590,19 @@ function formatICSUtc(epochMs: number): string {
 function endOfNewYorkDayUtc(dateStr: string): string {
 	const [year, month, day] = dateStr.split("-").map(Number);
 	const wallClock = Date.UTC(year, month - 1, day, 23, 59, 59);
+
 	const offsetName = new Intl.DateTimeFormat("en-US", {
 		timeZone: "America/New_York",
 		timeZoneName: "shortOffset",
 	})
 		.formatToParts(new Date(wallClock))
 		.find((part) => part.type === "timeZoneName")?.value;
+
 	const offset = /^GMT([+-]\d+)$/.exec(offsetName ?? "");
+
 	if (!offset) throw new Error(`Unexpected New York offset: ${offsetName}`);
 	const utc = new Date(wallClock - Number(offset[1]) * 60 * 60 * 1000);
+
 	return `${utc.toISOString().slice(0, 19).replaceAll(/[-:]/g, "")}Z`;
 }
 
@@ -884,6 +610,7 @@ function endOfNewYorkDayUtc(dateStr: string): string {
 // Avoids UTC parsing quirks of new Date("YYYY-MM-DD")
 function parseISODateLocal(dateStr: string): Date {
 	const [year, month, day] = dateStr.split("-").map(Number);
+
 	return new Date(year, month - 1, day);
 }
 

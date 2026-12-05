@@ -152,6 +152,7 @@ export function useShiftDragDrop({
 				toast.error("Cannot schedule shift during class time");
 				setMovingShift(null);
 				setDropPreview(null);
+
 				return;
 			}
 
@@ -168,6 +169,7 @@ export function useShiftDragDrop({
 				toast.error("This conflicts with an existing shift");
 				setMovingShift(null);
 				setDropPreview(null);
+
 				return;
 			}
 
@@ -197,6 +199,7 @@ export function useShiftDragDrop({
 				toast.error("Cannot schedule shift during class time");
 				setDraggedStaff(null);
 				setDropPreview(null);
+
 				return;
 			}
 
@@ -212,14 +215,16 @@ export function useShiftDragDrop({
 				toast.error("This shift conflicts with an existing shift");
 				setDraggedStaff(null);
 				setDropPreview(null);
+
 				return;
 			}
 
 			// Add new shift to local state with temporary ID
 			tempIdCounter.current += 1;
 			const maxZ = Math.max(0, ...shifts.map((s) => s.zIndex ?? 0));
+
 			const newShift: Shift = {
-				// creating a temp id because the shift is not yet created in the database
+				// SAFETY: a temporary ID until the shift is created in the database.
 				// oxlint-disable-next-line typescript/no-unsafe-type-assertion
 				_id: `temp-${tempIdCounter.current}` as Id<"staffShifts">,
 				userId: draggedStaff._id,
@@ -230,6 +235,7 @@ export function useShiftDragDrop({
 				color: draggedStaff.color,
 				zIndex: maxZ + 1,
 			};
+
 			onShiftsChange([...shifts, newShift]);
 		}
 

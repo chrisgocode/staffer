@@ -17,6 +17,7 @@ async function setup() {
 	const admin = await signIn(t, { name: "Ada Admin", role: "ADMIN" });
 	const student = await signIn(t, { name: "Sam Student", role: "STUDENT" });
 	const eventId = await createEvent(t, admin.userId);
+
 	return { t, admin, student, eventId };
 }
 
@@ -27,6 +28,7 @@ function spotsAvailable(t: Backend, eventId: Id<"events">) {
 describe("event management", () => {
 	test("event managers create events that signed-in users can list", async () => {
 		const { t, student } = await setup();
+
 		const manager = await signIn(t, {
 			name: "Mia Manager",
 			role: "STUDENT",
@@ -80,6 +82,7 @@ describe("event management", () => {
 
 	test("event dates and times must be real YYYY-MM-DD and zero-padded HH:MM", async () => {
 		const { admin, eventId } = await setup();
+
 		const base = {
 			title: "Open House",
 			location: "Main Hall",
@@ -88,6 +91,7 @@ describe("event management", () => {
 			endTime: "11:00",
 			spotsTotal: 2,
 		};
+
 		const errors = await Promise.all(
 			[
 				{ date: "2026-02-30" },
@@ -98,6 +102,7 @@ describe("event management", () => {
 				rejectionOf(admin.as.mutation(api.events.createEvent, { ...base, ...bad })),
 			),
 		);
+
 		expect(errors.map((error) => /Invalid (date|time)/.exec(error)?.[0])).toEqual([
 			"Invalid date",
 			"Invalid date",
@@ -121,6 +126,7 @@ describe("event management", () => {
 			startDate: "2026-03-01",
 			endDate: "2026-03-31",
 		});
+
 		expect(events.map((e) => e._id)).toEqual([eventId, lastDay]);
 	});
 
@@ -138,11 +144,13 @@ describe("event management", () => {
 
 	test("resizing an event recomputes open spots from scheduled signups", async () => {
 		const { t, admin, student, eventId } = await setup();
+
 		const signupId = await student.as.mutation(api.signups.signupForEvent, {
 			eventId,
 			timeSlotStart: "10:00",
 			timeSlotEnd: "11:00",
 		});
+
 		await admin.as.mutation(api.signups.confirmSignup, { signupId, confirmed: true });
 
 		await admin.as.mutation(api.events.updateEvent, { eventId, spotsTotal: 5 });
@@ -263,19 +271,23 @@ describe("event signups", () => {
 
 	test("past events take no new signups or slot changes", async () => {
 		const { t, admin, student, eventId } = await setup();
+
 		const signupId = await student.as.mutation(api.signups.signupForEvent, {
 			eventId,
 			timeSlotStart: "10:00",
 			timeSlotEnd: "11:00",
 		});
+
 		const past = await createEvent(t, admin.userId, { date: "2026-02-27" });
 		// 2026-03-11 at 02:00 UTC is still 2026-03-10 in New York.
 		setSystemTime(new Date("2026-03-11T02:00:00Z"));
+
 		const sameDay = await student.as.mutation(api.signups.signupForEvent, {
 			eventId: await createEvent(t, admin.userId, { date: "2026-03-10" }),
 			timeSlotStart: "10:00",
 			timeSlotEnd: "11:00",
 		});
+
 		expect(sameDay).toBeDefined();
 
 		setSystemTime(new Date("2026-03-11T12:00:00Z"));
@@ -312,6 +324,7 @@ describe("event signups", () => {
 
 	test("confirming consumes a spot and unconfirming returns it", async () => {
 		const { t, admin, student, eventId } = await setup();
+
 		const signupId = await student.as.mutation(api.signups.signupForEvent, {
 			eventId,
 			timeSlotStart: "10:00",
@@ -331,17 +344,21 @@ describe("event signups", () => {
 
 	test("a full event cannot confirm another signup", async () => {
 		const { t, admin, student } = await setup();
+
 		const eventId = await createEvent(t, admin.userId, {
 			spotsTotal: 1,
 			spotsAvailable: 1,
 		});
+
 		const other = await signIn(t, { name: "Olive Other", role: "STUDENT" });
+
 		const signup = (as: typeof student.as) =>
 			as.mutation(api.signups.signupForEvent, {
 				eventId,
 				timeSlotStart: "10:00",
 				timeSlotEnd: "11:00",
 			});
+
 		const first = await signup(student.as);
 		const second = await signup(other.as);
 		await admin.as.mutation(api.signups.confirmSignup, {
@@ -363,6 +380,7 @@ describe("event signups", () => {
 	test("capacity cannot shrink below the students already confirmed", async () => {
 		const { t, admin, student, eventId } = await setup();
 		const other = await signIn(t, { name: "Olive Other", role: "STUDENT" });
+
 		const signupIds = await Promise.all(
 			[student.as, other.as].map((as) =>
 				as.mutation(api.signups.signupForEvent, {
@@ -372,6 +390,7 @@ describe("event signups", () => {
 				}),
 			),
 		);
+
 		await Promise.all(
 			signupIds.map((signupId) =>
 				admin.as.mutation(api.signups.confirmSignup, { signupId, confirmed: true }),
@@ -388,14 +407,17 @@ describe("event signups", () => {
 
 	test("open spots stay in step with confirmed signups after a cancellation", async () => {
 		const { t, admin, student } = await setup();
+
 		// A stale counter (from data written before capacity was derived) must
 		// not let a cancellation open more spots than the event really has.
 		const eventId = await createEvent(t, admin.userId, {
 			spotsTotal: 1,
 			spotsAvailable: 1,
 		});
+
 		const other = await signIn(t, { name: "Olive Other", role: "STUDENT" });
 		const third = await signIn(t, { name: "Theo Third", role: "STUDENT" });
+
 		const ids = await Promise.all(
 			[student.as, other.as, third.as].map((as) =>
 				as.mutation(api.signups.signupForEvent, {
@@ -405,6 +427,7 @@ describe("event signups", () => {
 				}),
 			),
 		);
+
 		await t.run(async (ctx) => {
 			await Promise.all(
 				ids
@@ -428,11 +451,13 @@ describe("event signups", () => {
 
 	test("cancelling a scheduled signup frees its spot", async () => {
 		const { t, admin, student, eventId } = await setup();
+
 		const signupId = await student.as.mutation(api.signups.signupForEvent, {
 			eventId,
 			timeSlotStart: "10:00",
 			timeSlotEnd: "11:00",
 		});
+
 		await admin.as.mutation(api.signups.confirmSignup, { signupId, confirmed: true });
 
 		await student.as.mutation(api.signups.cancelSignup, { signupId });
@@ -445,11 +470,13 @@ describe("event signups", () => {
 
 	test("removing a student frees their spot without exceeding capacity", async () => {
 		const { t, admin, student, eventId } = await setup();
+
 		const signupId = await student.as.mutation(api.signups.signupForEvent, {
 			eventId,
 			timeSlotStart: "10:00",
 			timeSlotEnd: "11:00",
 		});
+
 		await admin.as.mutation(api.signups.confirmSignup, { signupId, confirmed: true });
 
 		await admin.as.mutation(api.events.removeStudentFromEvent, {
@@ -469,6 +496,7 @@ describe("event signups", () => {
 	test("students can only edit or cancel their own signups", async () => {
 		const { t, student, eventId } = await setup();
 		const other = await signIn(t, { name: "Olive Other", role: "STUDENT" });
+
 		const signupId = await student.as.mutation(api.signups.signupForEvent, {
 			eventId,
 			timeSlotStart: "10:00",
@@ -489,11 +517,13 @@ describe("event signups", () => {
 
 	test("editing a confirmed signup sends it back for approval and frees its spot", async () => {
 		const { t, admin, student, eventId } = await setup();
+
 		const signupId = await student.as.mutation(api.signups.signupForEvent, {
 			eventId,
 			timeSlotStart: "10:00",
 			timeSlotEnd: "11:00",
 		});
+
 		await admin.as.mutation(api.signups.confirmSignup, { signupId, confirmed: true });
 
 		await student.as.mutation(api.signups.editSignupEvent, {

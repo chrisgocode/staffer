@@ -21,14 +21,18 @@ export default function AvatarUpload({ imageUrl }: { imageUrl?: string }) {
 
   const handleAvatarUpload = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
+
     if (!file) return;
 
     if (!AVATAR_TYPES.includes(file.type)) {
       toast.error("Please select a PNG, JPEG, GIF, or WebP image");
+
       return;
     }
+
     if (file.size > AVATAR_MAX_BYTES) {
       toast.error("Avatars must be 5 MB or smaller");
+
       return;
     }
 
@@ -40,12 +44,15 @@ export default function AvatarUpload({ imageUrl }: { imageUrl?: string }) {
         headers: { "Content-Type": file.type },
         body: file,
       });
+
       if (!result.ok) throw new Error(`Upload failed: ${result.statusText}`);
-      // Convex's upload endpoint responds with the new file's storage ID.
+
+      // SAFETY: Convex's upload endpoint responds with the new file's storage ID.
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion
       const { storageId } = (await result.json()) as {
         storageId: Id<"_storage">;
       };
+
       await updateUserAvatar({ storageId });
     } catch (err) {
       console.error("Error uploading avatar:", err);

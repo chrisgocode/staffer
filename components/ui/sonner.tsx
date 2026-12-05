@@ -12,8 +12,10 @@ import { Toaster as Sonner, type ToasterProps } from "sonner"
 
 const Toaster = ({ ...props }: ToasterProps) => {
   const { theme } = useTheme()
+
   const toasterTheme: ToasterProps["theme"] =
     theme === "light" || theme === "dark" ? theme : "system"
+
   const style: React.CSSProperties & Record<`--${string}`, string> = {
     "--normal-bg": "var(--popover)",
     "--normal-text": "var(--popover-foreground)",
