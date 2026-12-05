@@ -74,12 +74,14 @@ export function UpcomingEventsList({
 		if (isNaN(pageNum) || value.trim() === "") {
 			toast.error("Please enter a valid number");
 			setPageInput(currentPage.toString());
+
 			return;
 		}
 
 		if (pageNum < 1 || pageNum > totalPages) {
 			toast.error(`Please enter a number between 1 and ${totalPages}`);
 			setPageInput(currentPage.toString());
+
 			return;
 		}
 
@@ -106,6 +108,7 @@ export function UpcomingEventsList({
 					<div className="flex overflow-x-auto gap-4 pb-4">
 						{displayEvents.map((event) => {
 							const signup = getSignupStatus(event._id);
+
 							return (
 								<button
 									key={event._id}
@@ -152,6 +155,7 @@ export function UpcomingEventsList({
 					!isEnlarged &&
 					displayEvents.map((event) => {
 						const signup = getSignupStatus(event._id);
+
 						return (
 							<button
 								key={event._id}

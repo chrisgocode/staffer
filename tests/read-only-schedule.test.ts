@@ -9,6 +9,7 @@ const shifts = [
 	{ _id: "monday", dayOfWeek: 0 },
 	{ _id: "tuesday", dayOfWeek: 1 },
 ];
+
 const semester = { startDate: "2026-01-20", endDate: "2026-05-06" };
 
 describe("read-only schedule dates", () => {

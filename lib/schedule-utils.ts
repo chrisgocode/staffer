@@ -1,17 +1,21 @@
 function parseTime(time: string) {
 	const [hours, minutes] = time.split(":").map(Number);
+
 	if (isNaN(hours) || isNaN(minutes)) {
 		throw new Error(`Invalid time format: ${time}`);
 	}
+
 	return hours + minutes / 60;
 }
 
 export function getShiftPosition(startTime: string, endTime: string) {
 	const start = parseTime(startTime);
 	const end = parseTime(endTime);
+
 	if (start < 8 || end > 21 || start >= end) {
 		throw new Error(`Invalid time range: ${startTime} - ${endTime}`);
 	}
+
 	const duration = end - start;
 
 	// Calculate position relative to 8 AM start
@@ -27,6 +31,7 @@ export function snapToQuarterHour(time: string): string {
 
 	if (roundedMinutes === 60) {
 		const nextHour = (hours + 1) % 24;
+
 		return `${nextHour.toString().padStart(2, "0")}:00`;
 	}
 
@@ -36,6 +41,7 @@ export function snapToQuarterHour(time: string): string {
 function formatHour(hour: number) {
 	const h = Math.floor(hour);
 	const m = Math.round((hour - h) * 60);
+
 	return `${h.toString().padStart(2, "0")}:${m.toString().padStart(2, "0")}`;
 }
 
@@ -58,6 +64,7 @@ export function calculateSnappedTime(percentY: number, duration?: number) {
 
 	const minMinutes = 8 * 60; // 480
 	const maxMinutes = 21 * 60; // 1260
+
 	const clampedSnappedMinutes = Math.max(
 		minMinutes,
 		Math.min(snappedMinutes, maxMinutes),
@@ -72,6 +79,7 @@ export function calculateSnappedTime(percentY: number, duration?: number) {
 		const endHour = Math.floor(endMinutes / 60);
 		const endMin = endMinutes % 60;
 		const endTime = `${endHour.toString().padStart(2, "0")}:${endMin.toString().padStart(2, "0")}`;
+
 		return { startTime, endTime };
 	}
 
@@ -93,6 +101,7 @@ export function getWeekDates(weekOffset = 0): [Date, Date, Date, Date, Date] {
 		new Date(monday),
 		new Date(monday),
 	];
+
 	dates[1].setDate(dates[0].getDate() + 1);
 	dates[2].setDate(dates[0].getDate() + 2);
 	dates[3].setDate(dates[0].getDate() + 3);

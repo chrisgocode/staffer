@@ -23,6 +23,7 @@ async function findSemesterDates(
 		.query("semesters")
 		.withIndex("by_semester", (q) => q.eq("semester", semester))
 		.first();
+
 	return dates ?? undefined;
 }
 
@@ -38,11 +39,13 @@ function assertValidShift(dayOfWeek: number, startTime: string, endTime: string)
 			`Invalid dayOfWeek: ${dayOfWeek}. Must be an integer between 0 (Monday) and 4 (Friday).`,
 		);
 	}
+
 	for (const time of [startTime, endTime]) {
 		if (!SHIFT_TIME.test(time)) {
 			throw new Error(`Invalid shift time: ${time}. Expected HH:MM.`);
 		}
 	}
+
 	if (startTime >= endTime) {
 		throw new Error("Shift must end after it starts");
 	}
@@ -69,9 +72,11 @@ export const finishScheduleUpload = internalMutation({
 	returns: v.null(),
 	handler: async (ctx, args) => {
 		const user = await ctx.db.get("users", args.userId);
+
 		if (!user || user.pendingScheduleFileId !== args.storageId) return null;
 
 		const filename = user.pendingScheduleFilename;
+
 		if (args.classSchedule.length === 0) {
 			await ctx.storage.delete(args.storageId);
 			await ctx.db.patch("users", user._id, {
@@ -79,6 +84,7 @@ export const finishScheduleUpload = internalMutation({
 				pendingScheduleFilename: undefined,
 				scheduleUploadError: `No classes were found in ${filename ?? "that PDF"}. Your previous schedule was kept.`,
 			});
+
 			return null;
 		}
 
@@ -91,11 +97,12 @@ export const finishScheduleUpload = internalMutation({
 			pendingScheduleFilename: undefined,
 			scheduleUploadError: undefined,
 		});
+
 		return null;
 	},
 });
 
-// Get the active schedule for a semester
+/** Get the active schedule for a semester */
 export const getScheduleForSemester = query({
 	args: { semester: v.string() },
 	returns: v.union(
@@ -121,6 +128,7 @@ export const getScheduleForSemester = query({
 	),
 	handler: async (ctx, args) => {
 		const identity = await getActiveIdentity(ctx);
+
 		if (!identity || identity.access.role !== "ADMIN") return null;
 
 		// Find active schedule for semester
@@ -145,6 +153,7 @@ export const getScheduleForSemester = query({
 		const enrichedShifts = await Promise.all(
 			shifts.map(async (shift) => {
 				const user = await ctx.db.get("users", shift.userId);
+
 				return {
 					_id: shift._id,
 					userId: shift.userId,
@@ -177,6 +186,7 @@ export const listSemesters = query({
 	}),
 	handler: async (ctx) => {
 		if (!(await getActiveIdentity(ctx))) return { semesters: [] };
+
 		const semesters = (await ctx.db.query("semesters").collect())
 			.map(({ semester, startDate, endDate }) => ({
 				semester,
@@ -184,17 +194,20 @@ export const listSemesters = query({
 				endDate,
 			}))
 			.toSorted((a, b) => a.startDate.localeCompare(b.startDate));
+
 		const publishedSchedules = (await ctx.db.query("staffSchedules").collect())
 			.filter((schedule) => schedule.isActive)
 			.toSorted((a, b) => b.createdAt - a.createdAt);
+
 		const { defaultSemester } = resolveStudentSemesters({
 			semesters,
 			publishedSchedules,
 			today: dateInNewYork(),
 		});
+
 		return {
 			semesters,
-			...(defaultSemester ? { defaultSemester } : {}),
+			defaultSemester: defaultSemester || undefined,
 		};
 	},
 });
@@ -236,29 +249,38 @@ export const getStudentSchedule = query({
 	}),
 	handler: async (ctx, args) => {
 		const identity = await getActiveIdentity(ctx);
+
 		if (!identity || identity.access.role !== "STUDENT") {
 			return { visibleSemesters: [], schedule: null, holidays: [] };
 		}
+
 		const { user } = identity;
 		const semesters = await ctx.db.query("semesters").collect();
+
 		const publishedSchedules = (await ctx.db.query("staffSchedules").collect())
 			.filter((schedule) => schedule.isActive)
 			.toSorted((a, b) => b.createdAt - a.createdAt);
+
 		const visibility = resolveStudentSemesters({
 			semesters,
 			publishedSchedules,
 			today: dateInNewYork(),
 		});
+
 		if (args.semester && !visibility.allowedSemesters.includes(args.semester)) {
 			throw new ConvexError("This semester is not available");
 		}
+
 		const selectedSemester = args.semester ?? visibility.defaultSemester;
+
 		const semesterDates = semesters.find(
 			(semester) => semester.semester === selectedSemester,
 		);
+
 		const selectedSchedule = publishedSchedules.find(
 			(schedule) => schedule.semester === selectedSemester,
 		);
+
 		const shifts = selectedSchedule
 			? await ctx.db
 					.query("staffShifts")
@@ -267,9 +289,11 @@ export const getStudentSchedule = query({
 					)
 					.collect()
 			: [];
+
 		const enrichedShifts = await Promise.all(
 			shifts.map(async (shift) => {
 				const staffMember = await ctx.db.get("users", shift.userId);
+
 				return {
 					_id: shift._id,
 					userId: shift.userId,
@@ -281,6 +305,7 @@ export const getStudentSchedule = query({
 				};
 			}),
 		);
+
 		const holidays = semesterDates
 			? await ctx.db
 					.query("holidays")
@@ -291,8 +316,10 @@ export const getStudentSchedule = query({
 					)
 					.collect()
 			: [];
+
 		const visibleSemesters = visibility.allowedSemesters.map((semester) => {
 			const dates = semesters.find((item) => item.semester === semester);
+
 			return dates
 				? {
 						semester,
@@ -303,7 +330,7 @@ export const getStudentSchedule = query({
 		});
 
 		return {
-			...(selectedSemester ? { selectedSemester } : {}),
+			selectedSemester: selectedSemester || undefined,
 			visibleSemesters,
 			schedule: selectedSchedule ? { shifts: enrichedShifts } : null,
 			holidays: holidays.map((holiday) => ({
@@ -315,7 +342,7 @@ export const getStudentSchedule = query({
 	},
 });
 
-// Get all student staff members
+/** Get all student staff members */
 export const getStaffMembers = query({
 	args: {},
 	returns: v.array(
@@ -403,6 +430,7 @@ export const getStaffMembers = query({
 	),
 	handler: async (ctx) => {
 		const identity = await getActiveIdentity(ctx);
+
 		if (!identity || identity.access.role !== "ADMIN") return [];
 
 		const grants = await ctx.db
@@ -411,6 +439,7 @@ export const getStaffMembers = query({
 				q.eq("status", "ACTIVE").eq("role", "STUDENT"),
 			)
 			.collect();
+
 		const staff = await Promise.all(
 			grants.map((grant) =>
 				grant.userId ? ctx.db.get("users", grant.userId) : Promise.resolve(null),
@@ -429,7 +458,7 @@ export const getStaffMembers = query({
 	},
 });
 
-// Add a shift to the schedule
+/** Add a shift to the schedule */
 export const addShift = mutation({
 	args: {
 		scheduleId: v.id("staffSchedules"),
@@ -445,16 +474,20 @@ export const addShift = mutation({
 
 		// Get the schedule to determine semester
 		const schedule = await ctx.db.get("staffSchedules", args.scheduleId);
+
 		if (!schedule) {
 			throw new Error(`Schedule not found: ${args.scheduleId}`);
 		}
 
 		// Get the user associated with this shift
 		const user = await ctx.db.get("users", args.userId);
+
 		if (!user) {
 			throw new Error(`User not found: ${args.userId}`);
 		}
+
 		const access = await getUserAccess(ctx, user);
+
 		if (access?.status !== "ACTIVE" || access.role !== "STUDENT") {
 			throw new Error("Shifts can only be assigned to active students");
 		}
@@ -486,7 +519,7 @@ export const addShift = mutation({
 	},
 });
 
-// Update shift times/day
+/** Update shift times/day */
 export const updateShift = mutation({
 	args: {
 		shiftId: v.id("staffShifts"),
@@ -500,6 +533,7 @@ export const updateShift = mutation({
 
 		// Fetch the existing shift record first
 		const existingShift = await ctx.db.get("staffShifts", args.shiftId);
+
 		if (!existingShift) {
 			throw new Error(`Shift not found: ${args.shiftId}`);
 		}
@@ -512,16 +546,20 @@ export const updateShift = mutation({
 
 		// Get the schedule to determine semester
 		const schedule = await ctx.db.get("staffSchedules", existingShift.scheduleId);
+
 		if (!schedule) {
 			throw new Error(`Schedule not found: ${existingShift.scheduleId}`);
 		}
 
 		// Get the user associated with this shift
 		const user = await ctx.db.get("users", existingShift.userId);
+
 		if (!user) {
 			throw new Error(`User not found: ${existingShift.userId}`);
 		}
+
 		const access = await getUserAccess(ctx, user);
+
 		if (access?.status !== "ACTIVE" || access.role !== "STUDENT") {
 			throw new Error("Shifts can only be assigned to active students");
 		}
@@ -545,22 +583,24 @@ export const updateShift = mutation({
 		// Proceed with patch if no schedule conflicts detected
 		const { shiftId, ...updates } = args;
 		await ctx.db.patch("staffShifts", shiftId, updates);
+
 		return null;
 	},
 });
 
-// Delete a shift
+/** Delete a shift */
 export const deleteShift = mutation({
 	args: { shiftId: v.id("staffShifts") },
 	returns: v.null(),
 	handler: async (ctx, args) => {
 		await requireAdmin(ctx);
 		await ctx.db.delete("staffShifts", args.shiftId);
+
 		return null;
 	},
 });
 
-// Publish entire schedule (create schedule + bulk insert shifts)
+/** Publish entire schedule (create schedule + bulk insert shifts) */
 export const publishSchedule = mutation({
 	args: {
 		semester: v.string(),
@@ -588,10 +628,13 @@ export const publishSchedule = mutation({
 			const dayOfWeek = shift.dayOfWeek;
 
 			const user = await ctx.db.get("users", shift.userId);
+
 			if (!user) {
 				throw new Error(`User not found: ${shift.userId}`);
 			}
+
 			const access = await getUserAccess(ctx, user);
+
 			if (access?.status !== "ACTIVE" || access.role !== "STUDENT") {
 				throw new Error("Shifts can only be assigned to active students");
 			}

@@ -16,6 +16,7 @@ export default convexAuthNextjsMiddleware(async (request, { convexAuth }) => {
   ) {
     return nextjsMiddlewareRedirect(request, "/");
   }
+
   return undefined;
 });
 

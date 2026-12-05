@@ -51,6 +51,7 @@ function parseScheduleText(text: string): ClassSchedule[] {
 					console.warn(warning);
 				}
 			}
+
 			// Start a new class
 			currentClass = {};
 			currentClass.days = line.replace("Days:", "").trim();
@@ -89,6 +90,7 @@ function parseScheduleText(text: string): ClassSchedule[] {
 export async function parsePDF(data: Uint8Array): Promise<ClassSchedule[]> {
 	const parser = new PDFParse({ data });
 	const scheduleText = await parser.getText();
+
 	return parseScheduleText(scheduleText.text);
 }
 
@@ -101,8 +103,10 @@ export const parseSchedulePDF = internalAction({
 	handler: async (ctx, args) => {
 		// An unreadable file is reported the same way as a PDF with no classes.
 		let classSchedule: ClassSchedule[] = [];
+
 		try {
 			const file = await ctx.storage.get(args.storageId);
+
 			if (file) {
 				classSchedule = await parsePDF(new Uint8Array(await file.arrayBuffer()));
 				console.info(`Parsed ${classSchedule.length} classes from schedule PDF`);
@@ -116,6 +120,7 @@ export const parseSchedulePDF = internalAction({
 			storageId: args.storageId,
 			classSchedule,
 		});
+
 		return null;
 	},
 });

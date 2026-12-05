@@ -76,43 +76,54 @@ const defaultSchedulePreferences: SchedulePreferences = {
 
 function dayButtonClass(isSelected: boolean, hasPreferences: boolean) {
 	if (isSelected) return "border-primary bg-primary/5";
+
 	if (hasPreferences) return "border-amber-500/50 bg-amber-500/5";
+
 	return "border-border hover:border-muted-foreground/50";
 }
 
 export default function Settings() {
 	const user = useQuery(api.users.getCurrentUser);
+
 	const hasActiveAccess =
 		user?.accessStatus === "ACTIVE" && user.role === "STUDENT";
+
 	const semesterData = useQuery(
 		api.schedule.schedule.listSemesters,
 		hasActiveAccess ? {} : "skip",
 	);
+
 	const getCalendarURL = useQuery(
 		api.calendar.getMyCalendarUrl,
 		hasActiveAccess ? {} : "skip",
 	);
+
 	const generateCalendarToken = useMutation(api.calendar.generateCalendarToken);
 	const updateUserName = useMutation(api.users.updateUserName);
 	const generateUploadUrl = useMutation(api.users.generateUploadUrl);
 	const uploadSchedule = useMutation(api.users.uploadSchedule);
 	const deleteSchedule = useMutation(api.users.deleteSchedule);
+
 	const scheduleUrl = useQuery(
 		api.users.getScheduleUrl,
 		hasActiveAccess ? {} : "skip",
 	);
+
 	const updateSchedulePreferences = useMutation(
 		api.users.updateSchedulePreferences,
 	);
+
 	const router = useRouter();
 	const [isActive, setIsActive] = useState(false);
 	const [editedName, setEditedName] = useState<string | null>(null);
 	const [isUploadingSchedule, setIsUploadingSchedule] = useState(false);
+
 	// Unsaved edits to one semester's preferences.
 	const [preferencesDraft, setPreferencesDraft] = useState<{
 		semester: string;
 		preferences: SchedulePreferences;
 	} | null>(null);
+
 	const [selectedDay, setSelectedDay] = useState<DayOfWeek | null>(null);
 	const [chosenSemester, setChosenSemester] = useState<string | null>(null);
 
@@ -121,11 +132,14 @@ export default function Settings() {
 		semesterData?.defaultSemester ??
 		semesterData?.semesters[0]?.semester ??
 		"";
+
 	const savedPreferences = user?.preferences?.schedule?.[selectedSemester];
+
 	const schedulePreferences =
 		preferencesDraft?.semester === selectedSemester
 			? preferencesDraft.preferences
 			: (savedPreferences ?? defaultSchedulePreferences);
+
 	const setSchedulePreferences = (
 		update: (prev: SchedulePreferences) => SchedulePreferences,
 	) => {
@@ -152,14 +166,17 @@ export default function Settings() {
 
 	const handleEditClick = (e: React.MouseEvent) => {
 		e.preventDefault();
+
 		if (!isActive && user) {
 			setEditedName(user.name);
 		}
+
 		setIsActive(!isActive);
 	};
 
 	const handleSubmit = (e: React.MouseEvent) => {
 		e.preventDefault();
+
 		if (editedName === null || !user) {
 			return;
 		}
@@ -168,10 +185,10 @@ export default function Settings() {
 		if (editedName !== user.name) {
 			updateUserName({ name: editedName }).then(
 				() => toast.success("Your name has been successfully updated!"),
-				(error: unknown) => {
-					console.error(error);
+				(cause: unknown) => {
+					console.error(cause);
 					toast.error(
-						getConvexErrorMessage(error, "Something went wrong, please try again."),
+						getConvexErrorMessage(cause, "Something went wrong, please try again."),
 					);
 				},
 			);
@@ -192,21 +209,25 @@ export default function Settings() {
 
 	const handleScheduleUpload = async (files: File[]) => {
 		const file = files.at(0);
+
 		if (!file) return;
 
 		// Validate file type
 		if (file.type !== "application/pdf") {
 			toast.error("Invalid file type. Please upload a PDF file.");
+
 			return;
 		}
 
 		// Validate file size (1MB = 1048576 bytes)
 		if (file.size > 1048576) {
 			toast.error("File size exceeds 1MB. Please upload a smaller file.");
+
 			return;
 		}
 
 		setIsUploadingSchedule(true);
+
 		try {
 			// Get upload URL
 			const uploadUrl = await generateUploadUrl();
@@ -222,7 +243,7 @@ export default function Settings() {
 				throw new Error("Upload failed");
 			}
 
-			// Convex's upload endpoint responds with the new file's storage ID.
+			// SAFETY: Convex's upload endpoint responds with the new file's storage ID.
 			// oxlint-disable-next-line typescript/no-unsafe-type-assertion
 			const { storageId } = (await result.json()) as {
 				storageId: Id<"_storage">;
@@ -302,6 +323,7 @@ export default function Settings() {
 
 	const handleSavePreferences = async () => {
 		if (!selectedSemester) return;
+
 		try {
 			await updateSchedulePreferences({
 				semester: selectedSemester,
@@ -567,8 +589,10 @@ export default function Settings() {
 							<div className="grid grid-cols-5 gap-2">
 								{daysOfWeek.map(({ key, short }) => {
 									const dayPref = schedulePreferences[key];
+
 									const hasPreferences =
 										dayPref.isFullDayOff || dayPref.timeBlocks.length > 0;
+
 									const isSelected = selectedDay === key;
 
 									return (

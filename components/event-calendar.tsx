@@ -59,6 +59,7 @@ const monthNames = [
 	"November",
 	"December",
 ];
+
 const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 export function EventCalendar({
@@ -81,6 +82,7 @@ export function EventCalendar({
 
 	const moveMonth = (amount: number) =>
 		setCurrentDate(new Date(year, month + amount, 1));
+
 	const moveWeek = (amount: number) =>
 		setCurrentDate(moveEventDay(currentDate, amount * 7));
 
@@ -100,6 +102,7 @@ export function EventCalendar({
 	const renderMonthView = () => {
 		const firstDay = new Date(year, month, 1);
 		const daysInMonth = new Date(year, month + 1, 0).getDate();
+
 		const cells = Array.from({ length: firstDay.getDay() }, (_, index) => (
 			<div key={`empty-${index}`} className="min-h-28 p-2" />
 		));
@@ -181,6 +184,7 @@ export function EventCalendar({
 
 	const renderDayView = () => {
 		const dayEvents = eventsForDate(events, currentDate);
+
 		return (
 			<div className="min-h-80 rounded-lg border p-3">
 				<div className="space-y-2">
@@ -198,12 +202,15 @@ export function EventCalendar({
 	const weekTitle = () => {
 		const sunday = weekDays[0];
 		const saturday = weekDays[6];
+
 		return sunday.getMonth() === saturday.getMonth()
 			? `${monthNames[sunday.getMonth()]} ${sunday.getDate()}–${saturday.getDate()}, ${sunday.getFullYear()}`
 			: `${monthNames[sunday.getMonth()]} ${sunday.getDate()} – ${monthNames[saturday.getMonth()]} ${saturday.getDate()}, ${saturday.getFullYear()}`;
 	};
+
 	const desktopTitle =
 		desktopView === "month" ? `${monthNames[month]} ${year}` : weekTitle();
+
 	const mobileTitle =
 		mobileView === "day"
 			? currentDate.toLocaleDateString("en-US", {
@@ -361,6 +368,7 @@ function EventCard({
 	onClick: () => void;
 }) {
 	const filledSpots = event.spotsTotal - event.spotsAvailable;
+
 	const studentNames = signups
 		.filter((signup) => signup.status === "SCHEDULED")
 		.map((signup) => signup.studentName.split(" ")[0])

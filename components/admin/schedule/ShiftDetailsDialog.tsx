@@ -82,6 +82,7 @@ export function ShiftDetailsDialog({
 function calculateDuration(startTime: string, endTime: string): string {
 	// Validate input format with HH:MM regex
 	const timeRegex = /^\d{1,2}:\d{2}$/;
+
 	if (!timeRegex.test(startTime) || !timeRegex.test(endTime)) {
 		return "Invalid time";
 	}
@@ -117,11 +118,14 @@ function calculateDuration(startTime: string, endTime: string): string {
 	if (hours === 0 && minutes === 0) {
 		return "0 minutes";
 	}
+
 	if (hours === 0) {
 		return `${minutes} minute${minutes !== 1 ? "s" : ""}`;
 	}
+
 	if (minutes === 0) {
 		return `${hours} hour${hours !== 1 ? "s" : ""}`;
 	}
+
 	return `${hours} hour${hours !== 1 ? "s" : ""} ${minutes} minute${minutes !== 1 ? "s" : ""}`;
 }

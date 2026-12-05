@@ -11,7 +11,7 @@ const oxlintReport = z.object({
 	diagnostics: z.array(z.object({ message: z.string() })),
 });
 
-const flagged: Record<string, string> = {
+const flagged = {
 	isRecord:
 		'export function isRecord(value: unknown): value is Record<string, unknown> { return typeof value === "object" && value !== null && !Array.isArray(value); }',
 	isMissing:
@@ -23,7 +23,7 @@ const flagged: Record<string, string> = {
 	isList: "export function isList(value: unknown) { return Array.isArray(value); }",
 };
 
-const allowed: Record<string, string> = {
+const allowed = {
 	"inline callback": "export const kept = [1, null].filter((value) => value !== null);",
 	"comparison with domain values":
 		'export function isRole(value: string) { return value === "STUDENT" || value === "ADMIN"; }',
@@ -56,6 +56,7 @@ afterAll(() => {
 function lint(code: string): string[] {
 	const file = join(dir, `${crypto.randomUUID()}.ts`);
 	writeFileSync(file, code);
+
 	const result = Bun.spawnSync([
 		OXLINT,
 		"-c",
@@ -64,7 +65,9 @@ function lint(code: string): string[] {
 		"json",
 		file,
 	]);
+
 	const report = oxlintReport.parse(JSON.parse(result.stdout.toString()));
+
 	return report.diagnostics.map((diagnostic) => diagnostic.message);
 }
 

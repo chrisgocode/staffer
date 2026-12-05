@@ -65,6 +65,7 @@ describe("shift column layout", () => {
 			],
 			0,
 		);
+
 		expect([...layout].map(([id, l]) => [id, l.column, l.totalColumns])).toEqual([
 			["a", 0, 2],
 			["b", 1, 2],
@@ -123,6 +124,7 @@ describe("class conflict detection in the schedule editor", () => {
 		{ days: "TuTh", startTime: "9:30 am", endTime: "10:45 am", dates: "" },
 		{ days: "MoWeFr", startTime: "12:00 pm", endTime: "12:50 pm", dates: "" },
 	];
+
 	const preferences = {
 		"Spring 2026": {
 			monday: { isFullDayOff: false, timeBlocks: [{ start: "16:00", end: "18:00" }] },
@@ -140,6 +142,7 @@ describe("class conflict detection in the schedule editor", () => {
 			"Spring 2026",
 			0,
 		);
+
 		expect(ranges).toEqual([]);
 		expect(doesShiftConflict("09:00", "10:00", ranges)).toBe(false);
 	});

@@ -74,6 +74,7 @@ function CopyButton({
   const handleCopy = React.useCallback(
     (e: React.MouseEvent<HTMLButtonElement>) => {
       if (isCopied) return;
+
       if (content) {
         navigator.clipboard
           .writeText(content)
@@ -86,6 +87,7 @@ function CopyButton({
             console.error('Error copying command', error);
           });
       }
+
       onClick?.(e);
     },
     [isCopied, content, delay, onClick, onCopy, handleIsCopied],

@@ -16,6 +16,7 @@ function clampTimeToScheduleRange(time: string): string {
 	// Clamp to 8 AM (480 minutes) - 9 PM (1260 minutes)
 	const minMinutes = 8 * 60; // 480
 	const maxMinutes = 21 * 60; // 1260
+
 	const clampedMinutes = Math.max(
 		minMinutes,
 		Math.min(totalMinutes, maxMinutes),
@@ -48,12 +49,15 @@ export function BlockedTimeOverlay({
 					const position = getShiftPosition(clampedStart, clampedEnd);
 					const isPreference = range.source === "preference";
 					const label = isPreference ? "Preference" : "Class Time";
+
 					const bgColor = isPreference
 						? "bg-amber-500/20 bg-stripe-pattern"
 						: "bg-red-500/20 bg-stripe-pattern";
+
 					const borderColor = isPreference
 						? "border-amber-400/50"
 						: "border-red-400/50";
+
 					const textColor = isPreference ? "text-amber-700" : "text-red-600";
 
 					return (

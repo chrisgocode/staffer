@@ -11,6 +11,7 @@ import { api } from "@/convex/_generated/api";
 export default function StudentSchedulePage() {
 	const router = useRouter();
 	const user = useQuery(api.users.getCurrentUser);
+
 	const canViewSchedule =
 		user?.accessStatus === "ACTIVE" && user.role === "STUDENT";
 
@@ -25,6 +26,7 @@ export default function StudentSchedulePage() {
 			</div>
 		);
 	}
+
 	if (!canViewSchedule) return null;
 
 	return (

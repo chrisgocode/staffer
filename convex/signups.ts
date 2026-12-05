@@ -15,12 +15,13 @@ import {
 function generateSecureToken(): string {
 	const array = new Uint8Array(32);
 	crypto.getRandomValues(array);
+
 	return Array.from(array, (byte) => byte.toString(16).padStart(2, "0")).join(
 		"",
 	);
 }
 
-// Sign up for an event
+/** Sign up for an event */
 export const signupForEvent = mutation({
 	args: {
 		eventId: v.id("events"),
@@ -40,6 +41,7 @@ export const signupForEvent = mutation({
 
 		// Check if event exists
 		const event = await ctx.db.get("events", args.eventId);
+
 		if (!event) {
 			throw new Error("Event not found");
 		}
@@ -48,6 +50,7 @@ export const signupForEvent = mutation({
 		if (event.date < dateInNewYork()) {
 			throw new ConvexError("This event has already happened");
 		}
+
 		assertTime(args.timeSlotStart);
 		assertTime(args.timeSlotEnd);
 
@@ -87,7 +90,7 @@ export const signupForEvent = mutation({
 	},
 });
 
-// Edit signup time slots
+/** Edit signup time slots */
 export const editSignupEvent = mutation({
 	args: {
 		signupId: v.id("signups"),
@@ -101,6 +104,7 @@ export const editSignupEvent = mutation({
 
 		// Get the signup
 		const signup = await ctx.db.get("signups", args.signupId);
+
 		if (!signup) {
 			throw new Error("Signup not found");
 		}
@@ -112,6 +116,7 @@ export const editSignupEvent = mutation({
 
 		// Get the event to validate time slots
 		const event = await ctx.db.get("events", signup.eventId);
+
 		if (!event) {
 			throw new Error("Event not found");
 		}
@@ -120,6 +125,7 @@ export const editSignupEvent = mutation({
 		if (event.date < dateInNewYork()) {
 			throw new ConvexError("This event has already happened");
 		}
+
 		assertTime(args.timeSlotStart);
 		assertTime(args.timeSlotEnd);
 
@@ -148,7 +154,7 @@ export const editSignupEvent = mutation({
 	},
 });
 
-// Cancel signup for an event
+/** Cancel signup for an event */
 export const cancelSignup = mutation({
 	args: {
 		signupId: v.id("signups"),
@@ -160,6 +166,7 @@ export const cancelSignup = mutation({
 
 		// Get the signup
 		const signup = await ctx.db.get("signups", args.signupId);
+
 		if (!signup) {
 			throw new Error("Signup not found");
 		}
@@ -171,11 +178,12 @@ export const cancelSignup = mutation({
 
 		await ctx.db.delete("signups", args.signupId);
 		await syncOpenSpots(ctx, signup.eventId);
+
 		return null;
 	},
 });
 
-// Get signups for a specific event
+/** Get signups for a specific event */
 export const getEventSignups = query({
 	args: {
 		eventId: v.id("events"),
@@ -197,16 +205,19 @@ export const getEventSignups = query({
 	),
 	handler: async (ctx, args) => {
 		const identity = await getActiveIdentity(ctx);
+
 		if (!identity) return [];
 		const userId = identity.user._id;
 
 		const event = await ctx.db.get("events", args.eventId);
+
 		if (!event) {
 			throw new Error("Event not found");
 		}
 
 		// Only admins, event managers, and event creators can see all signups
 		const hasEventManagerAccess = await isEventManager(ctx);
+
 		if (!hasEventManagerAccess && event.createdBy !== userId) {
 			throw new Error("You are not authorized to view signups for this event");
 		}
@@ -243,7 +254,7 @@ export const getEventSignups = query({
 	},
 });
 
-// Get signups for multiple events (Admin or event creator only) - batch query
+/** Get signups for multiple events (Admin or event creator only) - batch query */
 export const getEventSignupsBatch = query({
 	args: {
 		eventIds: v.array(v.id("events")),
@@ -268,6 +279,7 @@ export const getEventSignupsBatch = query({
 	),
 	handler: async (ctx, args) => {
 		const identity = await getActiveIdentity(ctx);
+
 		if (!identity) return {};
 		const userId = identity.user._id;
 
@@ -292,6 +304,7 @@ export const getEventSignupsBatch = query({
 		// Fetch signups for each event
 		for (const eventId of args.eventIds) {
 			const event = await ctx.db.get("events", eventId);
+
 			if (!event) {
 				continue;
 			}
@@ -335,7 +348,7 @@ export const getEventSignupsBatch = query({
 	},
 });
 
-// Get public signups for a specific event (visible to any authenticated user)
+/** Get public signups for a specific event (visible to any authenticated user) */
 export const getPublicEventSignups = query({
 	args: {
 		eventId: v.id("events"),
@@ -395,7 +408,7 @@ export const getPublicEventSignups = query({
 	},
 });
 
-// Get public signups for multiple events (batch query)
+/** Get public signups for multiple events (batch query) */
 export const getPublicEventSignupsBatch = query({
 	args: {
 		eventIds: v.array(v.id("events")),
@@ -476,7 +489,7 @@ export const getPublicEventSignupsBatch = query({
 	},
 });
 
-// Get user's signups
+/** Get user's signups */
 export const getUserSignups = query({
 	args: {},
 	returns: v.array(
@@ -499,6 +512,7 @@ export const getUserSignups = query({
 	),
 	handler: async (ctx) => {
 		const identity = await getActiveIdentity(ctx);
+
 		if (!identity) return [];
 		const userId = identity.user._id;
 
@@ -512,10 +526,12 @@ export const getUserSignups = query({
 		const signupsWithEvents = await Promise.all(
 			signups.map(async (signup) => {
 				const event = await ctx.db.get("events", signup.eventId);
+
 				if (!event) {
 					// Return null for signups with non-existent events
 					return null;
 				}
+
 				return {
 					...signup,
 					eventTitle: event.title,
@@ -531,7 +547,7 @@ export const getUserSignups = query({
 	},
 });
 
-// Get pending signup counts for a list of events (Admin or Event Manager)
+/** Get pending signup counts for a list of events (Admin or Event Manager) */
 export const getPendingCountsForEvents = query({
 	args: { eventIds: v.array(v.id("events")) },
 	returns: v.record(v.id("events"), v.number()),
@@ -539,15 +555,19 @@ export const getPendingCountsForEvents = query({
 		if (!(await isEventManager(ctx))) return {};
 
 		const counts: Record<Id<"events">, number> = {};
+
 		for (const eventId of args.eventIds) {
 			let count = 0;
+
 			const signupsForEvent = await ctx.db
 				.query("signups")
 				.withIndex("by_event_id", (q) => q.eq("eventId", eventId))
 				.collect();
+
 			for (const s of signupsForEvent) {
 				if (s.status === "PENDING") count++;
 			}
+
 			counts[eventId] = count;
 		}
 
@@ -555,7 +575,7 @@ export const getPendingCountsForEvents = query({
 	},
 });
 
-// Check if user is signed up for an event
+/** Check if user is signed up for an event */
 export const isSignedUpForEvent = query({
 	args: {
 		eventId: v.id("events"),
@@ -577,6 +597,7 @@ export const isSignedUpForEvent = query({
 	),
 	handler: async (ctx, args) => {
 		const identity = await getActiveIdentity(ctx);
+
 		if (!identity) return null;
 		const userId = identity.user._id;
 
@@ -592,7 +613,7 @@ export const isSignedUpForEvent = query({
 	},
 });
 
-// Confirm signup (Admin or Event Manager)
+/** Confirm signup (Admin or Event Manager) */
 export const confirmSignup = mutation({
 	args: {
 		signupId: v.id("signups"),
@@ -604,11 +625,13 @@ export const confirmSignup = mutation({
 
 		// Check if signup exists
 		const signup = await ctx.db.get("signups", args.signupId);
+
 		if (!signup) {
 			throw new Error("Signup not found");
 		}
 
 		const event = await ctx.db.get("events", signup.eventId);
+
 		if (event && signup.status !== "SCHEDULED" && args.confirmed) {
 			await assertHasOpenSpot(ctx, event);
 		}
@@ -622,7 +645,7 @@ export const confirmSignup = mutation({
 	},
 });
 
-// Delete signup (Admin or Event Manager)
+/** Delete signup (Admin or Event Manager) */
 export const deleteSignup = mutation({
 	args: {
 		signupId: v.id("signups"),
@@ -633,12 +656,14 @@ export const deleteSignup = mutation({
 
 		// Check if signup exists
 		const signup = await ctx.db.get("signups", args.signupId);
+
 		if (!signup) {
 			throw new Error("Signup not found");
 		}
 
 		await ctx.db.delete("signups", args.signupId);
 		await syncOpenSpots(ctx, signup.eventId);
+
 		return null;
 	},
 });

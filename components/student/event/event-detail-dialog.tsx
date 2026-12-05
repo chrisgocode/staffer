@@ -55,18 +55,23 @@ export function EventDetailDialog({
 	const user = useQuery(api.users.getCurrentUser);
 	const hasActiveAccess = user?.accessStatus === "ACTIVE";
 	const addSignup = useMutation(api.signups.signupForEvent);
+
 	const userSignups =
 		useQuery(api.signups.getUserSignups, hasActiveAccess ? {} : "skip") ?? [];
+
 	const updateSignup = useMutation(api.signups.editSignupEvent);
 	const deleteSignup = useMutation(api.signups.cancelSignup);
+
 	const eventSignups =
 		useQuery(
 			api.signups.getPublicEventSignups,
 			event && hasActiveAccess ? { eventId: event._id } : "skip",
 		) ?? [];
+
 	const [timeslots, setTimeslots] = useState<DraftTimeslot[]>(() => [
 		emptyTimeslot(),
 	]);
+
 	const [isEditingSignup, setIsEditingSignup] = useState(false);
 	const [isConfirmingCancel, setIsConfirmingCancel] = useState(false);
 
@@ -117,6 +122,7 @@ export function EventDetailDialog({
 	};
 
 	let signUpLabel = "Sign Up for Event";
+
 	if (isEditingSignup) signUpLabel = "Update Signup";
 	else if (event.spotsAvailable <= 0) signUpLabel = "Event Full";
 
@@ -127,6 +133,7 @@ export function EventDetailDialog({
 			toast.error("Already Signed Up", {
 				description: "You have already applied for this event",
 			});
+
 			return;
 		}
 
@@ -134,6 +141,7 @@ export function EventDetailDialog({
 			toast.error("Event Full", {
 				description: "No spots available for this event",
 			});
+
 			return;
 		}
 
@@ -152,6 +160,7 @@ export function EventDetailDialog({
 						description:
 							"Please select valid time ranges within the event hours",
 					});
+
 					return;
 				}
 			}
@@ -175,8 +184,8 @@ export function EventDetailDialog({
 					toast.success("Signup Updated", {
 						description: "Your availability has been updated",
 					}),
-				(error: unknown) =>
-					toast.error(getConvexErrorMessage(error, "Failed to update signup")),
+				(cause: unknown) =>
+					toast.error(getConvexErrorMessage(cause, "Failed to update signup")),
 			);
 
 			setIsEditingSignup(false);
@@ -199,8 +208,8 @@ export function EventDetailDialog({
 					toast.success("You are signed up for this event", {
 						description: "Your signup is pending admin approval",
 					}),
-				(error: unknown) =>
-					toast.error(getConvexErrorMessage(error, "Failed to sign up")),
+				(cause: unknown) =>
+					toast.error(getConvexErrorMessage(cause, "Failed to sign up")),
 			);
 
 			setTimeslots([emptyTimeslot()]);
@@ -212,6 +221,7 @@ export function EventDetailDialog({
 	const handleCancelSignup = () => {
 		if (!isConfirmingCancel) {
 			setIsConfirmingCancel(true);
+
 			return;
 		}
 
@@ -242,6 +252,7 @@ export function EventDetailDialog({
 					setTimeslots([emptyTimeslot()]);
 					setIsConfirmingCancel(false); // Reset confirmation when dialog closes
 				}
+
 				onOpenChange(newOpen);
 			}}
 		>
