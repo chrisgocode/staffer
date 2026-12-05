@@ -77,22 +77,19 @@ function previewGoogle(forwarderUrl: string, state: string) {
  */
 export function storeArgsForPreview(args: unknown, env: PreviewEnv): unknown {
 	const preview = previewSettings(env);
-	if (!preview || !isVerifierSignature(args)) return args;
+	if (
+		!preview ||
+		typeof args !== "object" ||
+		args === null ||
+		!("type" in args) ||
+		args.type !== "verifierSignature" ||
+		!("signature" in args) ||
+		typeof args.signature !== "string"
+	) {
+		return args;
+	}
 	return {
 		...args,
 		signature: args.signature.replace(` ${preview.state}`, ""),
 	};
-}
-
-function isVerifierSignature(
-	args: unknown,
-): args is { type: "verifierSignature"; signature: string } {
-	return (
-		typeof args === "object" &&
-		args !== null &&
-		"type" in args &&
-		args.type === "verifierSignature" &&
-		"signature" in args &&
-		typeof args.signature === "string"
-	);
 }
