@@ -5,6 +5,7 @@ import {
 } from "@oxlint/plugins";
 
 type Expression = ESTree.Expression | ESTree.SpreadElement;
+
 type FunctionNode = ESTree.Function | ESTree.ArrowFunctionExpression;
 
 const EQUALITY_OPERATORS = new Set(["===", "!==", "==", "!="]);
@@ -40,13 +41,16 @@ const noTrivialFunction: CreateOnceRule = {
 	createOnce(context) {
 		function check(fn: FunctionNode, name: string): void {
 			const returned = returnedExpression(fn);
+
 			if (returned === null) return;
+
 			const params = new Set(
 				fn.params.flatMap((param) =>
 					param.type === "Identifier" ? [param.name] : [],
 				),
 			);
-			if (params.size === 0 || !isShapeCheck(returned, params)) return;
+
+			if (params.size === 0 || !isTypeCheck(returned, params)) return;
 			context.report({ node: fn, messageId: "trivial", data: { name } });
 		}
 
@@ -56,7 +60,9 @@ const noTrivialFunction: CreateOnceRule = {
 			},
 			VariableDeclarator(node) {
 				const { id, init } = node;
+
 				if (id.type !== "Identifier" || init === null) return;
+
 				if (
 					init.type === "ArrowFunctionExpression" ||
 					init.type === "FunctionExpression"
@@ -70,38 +76,47 @@ const noTrivialFunction: CreateOnceRule = {
 
 function returnedExpression(fn: FunctionNode): Expression | null {
 	const { body } = fn;
+
 	if (body === null) return null;
+
 	if (body.type !== "BlockStatement") return body;
 	const [statement, ...rest] = body.body;
+
 	if (rest.length > 0 || statement?.type !== "ReturnStatement") return null;
+
 	return statement.argument;
 }
 
-function isShapeCheck(node: Expression, params: Set<string>): boolean {
+function isTypeCheck(node: Expression, params: Set<string>): boolean {
 	if (node.type === "ParenthesizedExpression") {
-		return isShapeCheck(node.expression, params);
+		return isTypeCheck(node.expression, params);
 	}
+
 	if (node.type === "LogicalExpression") {
 		return (
 			node.operator !== "??" &&
-			isShapeCheck(node.left, params) &&
-			isShapeCheck(node.right, params)
+			isTypeCheck(node.left, params) &&
+			isTypeCheck(node.right, params)
 		);
 	}
+
 	if (node.type === "UnaryExpression") {
 		return (
 			node.operator === "!" &&
-			(isParam(node.argument, params) || isShapeCheck(node.argument, params))
+			(isParam(node.argument, params) || isTypeCheck(node.argument, params))
 		);
 	}
-	if (node.type === "BinaryExpression") return isShapeComparison(node, params);
+
+	if (node.type === "BinaryExpression") return isTypeComparison(node, params);
+
 	if (node.type === "CallExpression") {
 		return isArrayIsArrayOfParam(node, params);
 	}
+
 	return false;
 }
 
-function isShapeComparison(
+function isTypeComparison(
 	{
 		operator,
 		left,
@@ -110,8 +125,11 @@ function isShapeComparison(
 	params: Set<string>,
 ): boolean {
 	if (operator === "instanceof") return isParam(left, params);
+
 	if (operator === "in") return isStringLiteral(left) && isParam(right, params);
+
 	if (!EQUALITY_OPERATORS.has(operator)) return false;
+
 	return (
 		(isTypeofParam(left, params) && isStringLiteral(right)) ||
 		(isTypeofParam(right, params) && isStringLiteral(left)) ||
@@ -125,6 +143,7 @@ function isArrayIsArrayOfParam(
 	params: Set<string>,
 ): boolean {
 	const [onlyArgument, ...otherArguments] = args;
+
 	return (
 		callee.type === "MemberExpression" &&
 		!callee.computed &&
@@ -154,7 +173,8 @@ function isParam(
 }
 
 function isStringLiteral(node: Expression | ESTree.PrivateIdentifier): boolean {
-	return node.type === "Literal" && typeof node.value === "string";
+	// Only a string literal's source text starts with a quote.
+	return node.type === "Literal" && /^["']/.test(node.raw ?? "");
 }
 
 function isNullish(node: Expression): boolean {

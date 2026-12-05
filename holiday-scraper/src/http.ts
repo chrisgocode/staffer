@@ -16,6 +16,6 @@ export async function fetchOrExplain(
 	}
 }
 
-export function messageOf(error: unknown): string {
-	return error instanceof Error ? error.message : String(error);
+export function messageOf(cause: unknown): string {
+	return cause instanceof Error ? cause.message : String(cause);
 }

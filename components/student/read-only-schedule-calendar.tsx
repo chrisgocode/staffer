@@ -45,14 +45,17 @@ function toISODate(date: Date) {
 
 function weekDates(date: string) {
 	const monday = startOfWeek(parseISO(date), { weekStartsOn: 1 });
+
 	return Array.from({ length: 5 }, (_, index) => addDays(monday, index));
 }
 
 function moveWeekday(date: string, direction: -1 | 1) {
 	let next = addDays(parseISO(date), direction);
+
 	while (next.getDay() === 0 || next.getDay() === 6) {
 		next = addDays(next, direction);
 	}
+
 	return toISODate(next);
 }
 
@@ -70,14 +73,17 @@ function isWithinSemester(
 export function ReadOnlyScheduleCalendar() {
 	const [chosenSemester, setChosenSemester] = useState<string>();
 	const [today] = useState(() => dateInNewYork());
+
 	// The day the student navigated to, kept only while they stay on the
 	// semester they navigated in.
 	const [focus, setFocus] = useState<{
 		semester: string | undefined;
 		date: string;
 	} | null>(null);
+
 	const [mobileView, setMobileView] = useState<"day" | "week">("day");
 	const [selectedShift, setSelectedShift] = useState<Shift | null>(null);
+
 	const data = useQuery(
 		api.schedule.schedule.getStudentSchedule,
 		chosenSemester ? { semester: chosenSemester } : {},
@@ -90,6 +96,7 @@ export function ReadOnlyScheduleCalendar() {
 	const shifts = useMemo<ReadOnlyShift[]>(() => {
 		const rawShifts = data?.schedule?.shifts ?? [];
 		const staffIds = [...new Set(rawShifts.map((shift) => shift.userId))];
+
 		return rawShifts.map((shift) => ({
 			...shift,
 			color: getStaffColor(staffIds.indexOf(shift.userId)),
@@ -111,20 +118,26 @@ export function ReadOnlyScheduleCalendar() {
 					endDate: selectedSemester.endDate,
 				}
 			: undefined;
+
 	const focusDate =
 		focus !== null && focus.semester === data.selectedSemester
 			? focus.date
 			: initialScheduleDate(today, semesterRange);
+
 	const setFocusDate = (date: string) =>
 		setFocus({ semester: data.selectedSemester, date });
+
 	const dates = weekDates(focusDate);
 	const previousWeek = toISODate(addWeeks(dates[0], -1));
 	const nextWeek = toISODate(addWeeks(dates[0], 1));
+
 	const canMoveWeekBack =
 		!semesterRange ||
 		toISODate(addDays(parseISO(previousWeek), 4)) >= semesterRange.startDate;
+
 	const canMoveWeekForward =
 		!semesterRange || nextWeek <= semesterRange.endDate;
+
 	const previousDay = moveWeekday(focusDate, -1);
 	const nextDay = moveWeekday(focusDate, 1);
 
@@ -347,6 +360,7 @@ function WeekGrid({
 				{dates.map((date, index) => {
 					const isoDate = toISODate(date);
 					const holiday = holidays.find((item) => item.date === isoDate);
+
 					return (
 						<div key={isoDate} className="border-l p-3 text-center">
 							<div className="text-sm font-semibold">{daysOfWeek[index]}</div>
@@ -384,6 +398,7 @@ function DayGrid(
 ) {
 	const isoDate = toISODate(props.date);
 	const holiday = props.holidays.find((item) => item.date === isoDate);
+
 	return (
 		<div className="overflow-hidden rounded-lg border">
 			<div className="border-b bg-muted/50 p-3 text-center">
@@ -430,12 +445,14 @@ function ScheduleDay({
 	showHeader?: boolean;
 }) {
 	const isoDate = toISODate(date);
+
 	const dayShifts = shiftsForDate({
 		date: isoDate,
 		semester,
 		shifts,
 		holidays,
 	});
+
 	const dayOfWeek = date.getDay() - 1;
 	const displayShifts = dayShifts.map((shift) => ({ ...shift, dayOfWeek }));
 	const layouts = calculateShiftLayout(displayShifts, dayOfWeek);
@@ -455,6 +472,7 @@ function ScheduleDay({
 				{displayShifts.map((shift) => {
 					const position = getShiftPosition(shift.startTime, shift.endTime);
 					const layout = layouts.get(shift._id);
+
 					return (
 						<button
 							key={shift._id}

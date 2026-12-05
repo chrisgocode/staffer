@@ -15,13 +15,17 @@ export default function StudentDashboard() {
 	const router = useRouter();
 	const searchParams = useSearchParams();
 	const user = useQuery(api.users.getCurrentUser);
+
 	const hasActiveAccess =
 		user?.accessStatus === "ACTIVE" && user.role === "STUDENT";
+
 	const rawEvents = useQuery(
 		api.events.listEvents,
 		hasActiveAccess ? {} : "skip",
 	);
+
 	const events = useMemo(() => rawEvents ?? [], [rawEvents]);
+
 	const userSignups =
 		useQuery(api.signups.getUserSignups, hasActiveAccess ? {} : "skip") ?? [];
 
@@ -32,6 +36,7 @@ export default function StudentDashboard() {
 			? { eventIds: events.map((e) => e._id) }
 			: "skip",
 	);
+
 	const eventSignups = useMemo(() => {
 		return eventSignupsData ?? {};
 	}, [eventSignupsData]);
@@ -47,10 +52,13 @@ export default function StudentDashboard() {
 
 	// Derive state from URL instead of storing in state
 	const eventId = searchParams.get("id");
+
 	const selectedEvent = useMemo(() => {
 		if (!eventId || events.length === 0) return null;
+
 		return events.find((e) => e._id === eventId) ?? null;
 	}, [eventId, events]);
+
 	const dialogOpen = !!selectedEvent;
 
 	useEffect(() => {

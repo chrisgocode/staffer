@@ -18,6 +18,7 @@ export function assertDate(date: string) {
 	const match = DATE.exec(date);
 	const [year, month, day] = (match?.slice(1) ?? []).map(Number);
 	const parsed = new Date(Date.UTC(year, month - 1, day));
+
 	if (
 		!match ||
 		parsed.getUTCFullYear() !== year ||

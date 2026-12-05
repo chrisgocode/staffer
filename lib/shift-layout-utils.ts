@@ -35,7 +35,9 @@ function parseTimeToMinutes(time: string): number {
 	if (!/^\d{1,2}:\d{2}$/.test(time)) {
 		throw new Error(`Invalid time format: ${time}. Expected HH:MM or H:MM`);
 	}
+
 	const [hours, minutes] = time.split(":").map(Number);
+
 	if (
 		isNaN(hours) ||
 		isNaN(minutes) ||
@@ -46,6 +48,7 @@ function parseTimeToMinutes(time: string): number {
 	) {
 		throw new Error(`Invalid time values: ${time}`);
 	}
+
 	return hours * 60 + minutes;
 }
 
@@ -78,7 +81,9 @@ export function calculateShiftLayout(
 	// Sort shifts by start time, then by end time (longer shifts first if same start)
 	const sortedShifts = dayShifts.toSorted((a, b) => {
 		const startCompare = a.startTime.localeCompare(b.startTime);
+
 		if (startCompare !== 0) return startCompare;
+
 		// If same start time, longer shift comes first
 		return b.endTime.localeCompare(a.endTime);
 	});
@@ -156,7 +161,9 @@ function assignColumnsToShifts(shifts: LayoutShift[]): Map<string, number> {
 	// Sort by start time, then by duration (longer first)
 	const sorted = shifts.toSorted((a, b) => {
 		const startCompare = a.startTime.localeCompare(b.startTime);
+
 		if (startCompare !== 0) return startCompare;
+
 		return b.endTime.localeCompare(a.endTime);
 	});
 

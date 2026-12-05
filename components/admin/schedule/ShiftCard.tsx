@@ -43,6 +43,7 @@ export function ShiftCard({
 	const positioningClass = layout ? "absolute" : "absolute left-1 right-1";
 	// Cap z-index at 40 to ensure dialogs (z-50) appear above shift cards
 	const safeZIndex = Math.min(shift.zIndex, 40);
+
 	const positioningStyle = layout
 		? {
 				top: position.top,

@@ -15,6 +15,7 @@ if (!fs.existsSync(".env.local")) {
 }
 
 const config = {};
+
 loadEnvFile({ path: ".env.local", processEnv: config });
 
 const runOnceWorkflow = process.argv.includes("--once");

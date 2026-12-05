@@ -10,11 +10,13 @@ const classSchedule = [
 async function setup() {
 	const t = newBackend();
 	const admin = await signIn(t, { name: "Ada Admin", role: "ADMIN" });
+
 	const student = await signIn(t, {
 		name: "Sam Student",
 		role: "STUDENT",
 		classSchedule,
 	});
+
 	return { t, admin, student };
 }
 
@@ -38,6 +40,7 @@ describe("publishing a staff schedule", () => {
 			api.schedule.schedule.getScheduleForSemester,
 			{ semester: "Spring 2026" },
 		);
+
 		expect(
 			schedule?.shifts.map(({ userName, dayOfWeek, startTime, endTime }) => ({
 				userName,
@@ -68,6 +71,7 @@ describe("publishing a staff schedule", () => {
 			api.schedule.schedule.getScheduleForSemester,
 			{ semester: "Spring 2026" },
 		);
+
 		expect(schedule?.shifts.map((s) => s.startTime)).toEqual(["10:00"]);
 	});
 
@@ -99,11 +103,13 @@ describe("publishing a staff schedule", () => {
 			api.schedule.schedule.getScheduleForSemester,
 			{ semester: "Spring 2026" },
 		);
+
 		expect(schedule?.shifts).toHaveLength(2);
 	});
 
 	test("rejects weekend days and non-student staff", async () => {
 		const { admin, student } = await setup();
+
 		const publish = (userId: typeof student.userId, dayOfWeek: number) =>
 			admin.as.mutation(api.schedule.schedule.publishSchedule, {
 				semester: "Spring 2026",
@@ -140,11 +146,14 @@ async function publishedShift() {
 			{ userId: ctx.student.userId, dayOfWeek: 1, startTime: "09:00", endTime: "11:00" },
 		],
 	});
+
 	const schedule = await ctx.admin.as.query(
 		api.schedule.schedule.getScheduleForSemester,
 		{ semester: "Spring 2026" },
 	);
+
 	if (!schedule) throw new Error("schedule was not published");
+
 	return { ...ctx, schedule, shiftId: schedule.shifts[0]._id };
 }
 
@@ -172,6 +181,7 @@ describe("editing individual shifts", () => {
 			api.schedule.schedule.getScheduleForSemester,
 			{ semester: "Spring 2026" },
 		);
+
 		expect(schedule?.shifts[0]).toMatchObject({
 			dayOfWeek: 0,
 			startTime: "09:00",
@@ -181,6 +191,7 @@ describe("editing individual shifts", () => {
 
 	test("every shift edit path rejects weekends, bad formats, and backwards times", async () => {
 		const { admin, student, schedule, shiftId } = await publishedShift();
+
 		const add = (dayOfWeek: number, startTime: string, endTime: string) =>
 			rejectionOf(
 				admin.as.mutation(api.schedule.schedule.addShift, {
@@ -233,6 +244,7 @@ describe("editing individual shifts", () => {
 			api.schedule.schedule.getScheduleForSemester,
 			{ semester: "Spring 2026" },
 		);
+
 		expect(after?.shifts.map((s) => [s.dayOfWeek, s.startTime])).toEqual([
 			[3, "15:00"],
 		]);
@@ -318,12 +330,14 @@ async function setupSemesters() {
 			createdAt: 0,
 		});
 	});
+
 	const springClass = (dates: string) =>
 		signIn(t, {
 			name: `Student ${dates}`,
 			role: "STUDENT",
 			classSchedule: [{ ...classSchedule[0], dates }],
 		});
+
 	return { t, admin, springClass };
 }
 
@@ -332,6 +346,7 @@ describe("class conflicts follow the class's dates", () => {
 
 	test("a spring class does not block shifts in the fall", async () => {
 		const { admin, springClass } = await setupSemesters();
+
 		const students = await Promise.all(
 			["1/20 - 5/6", "01/20/2026 - 05/06/2026"].map((dates) => springClass(dates)),
 		);
@@ -344,15 +359,18 @@ describe("class conflicts follow the class's dates", () => {
 		const fall = await admin.as.query(api.schedule.schedule.getScheduleForSemester, {
 			semester: "Fall 2026",
 		});
+
 		expect(fall?.shifts).toHaveLength(2);
 	});
 
 	test("the class still blocks its own semester, and unreadable dates block everywhere", async () => {
 		const { admin, springClass } = await setupSemesters();
+
 		const [student, unknownDates] = await Promise.all([
 			springClass("1/20 - 5/6"),
 			springClass("TBA"),
 		]);
+
 		const errors = await Promise.all([
 			rejectionOf(
 				admin.as.mutation(api.schedule.schedule.publishSchedule, {
@@ -367,6 +385,7 @@ describe("class conflicts follow the class's dates", () => {
 				}),
 			),
 		]);
+
 		expect(errors.map((error) => error.includes("conflicts with class time"))).toEqual([
 			true,
 			true,
@@ -378,16 +397,19 @@ describe("class times", () => {
 	test("classes without a meeting time block nothing; 24-hour times still block", async () => {
 		const t = newBackend();
 		const admin = await signIn(t, { name: "Ada Admin", role: "ADMIN" });
+
 		const online = await signIn(t, {
 			name: "Olive Online",
 			role: "STUDENT",
 			classSchedule: [{ days: "MoWe", startTime: "TBA", endTime: "TBA", dates: "" }],
 		});
+
 		const morning = await signIn(t, {
 			name: "Max Morning",
 			role: "STUDENT",
 			classSchedule: [{ days: "Mo", startTime: "9:00", endTime: "10:00", dates: "" }],
 		});
+
 		const shift = { dayOfWeek: 0, startTime: "09:30", endTime: "11:00" };
 
 		await admin.as.mutation(api.schedule.schedule.publishSchedule, {

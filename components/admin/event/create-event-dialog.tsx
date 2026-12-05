@@ -51,6 +51,7 @@ export function CreateEventDialog({
 			toast.error("Invalid Spots", {
 				description: "Total spots must be greater than 0",
 			});
+
 			return;
 		}
 
@@ -67,8 +68,8 @@ export function CreateEventDialog({
 				toast.success("Event Created", {
 					description: "The event has been successfully created",
 				}),
-			(error: unknown) =>
-				toast.error(getConvexErrorMessage(error, "Failed to create event")),
+			(cause: unknown) =>
+				toast.error(getConvexErrorMessage(cause, "Failed to create event")),
 		);
 
 		setFormData({

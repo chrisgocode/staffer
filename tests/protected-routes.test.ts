@@ -4,6 +4,7 @@ import { NextRequest } from "next/server";
 // The matcher ships in Convex Auth's Next.js server entry, which refuses to
 // load outside a React Server environment.
 void mock.module("server-only", () => ({}));
+
 const { isProtectedRoute } = await import("../lib/protected-routes");
 
 function matches(pathname: string) {

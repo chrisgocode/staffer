@@ -67,6 +67,7 @@ export function EventManagementList({
 	const upcomingEvents = events
 		.filter((event) => {
 			const eventDate = parseLocalDate(event.date);
+
 			if (eventDate < today) return false;
 
 			if (
@@ -132,12 +133,14 @@ export function EventManagementList({
 		if (isNaN(pageNum) || value.trim() === "") {
 			toast.error("Please enter a valid number");
 			setPageInput(currentPage.toString());
+
 			return;
 		}
 
 		if (pageNum < 1 || pageNum > totalPages) {
 			toast.error(`Please enter a number between 1 and ${totalPages}`);
 			setPageInput(currentPage.toString());
+
 			return;
 		}
 

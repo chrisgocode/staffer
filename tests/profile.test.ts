@@ -49,9 +49,11 @@ describe("file ownership", () => {
 		const attacker = await signIn(t, { name: "Ann Attacker", role: "STUDENT" });
 		const avatar = await upload(t);
 		await victim.as.mutation(api.users.updateUserAvatar, { storageId: avatar });
+
 		const schedule = await t.run((ctx) =>
 			ctx.storage.store(new Blob(["%PDF"], { type: "application/pdf" })),
 		);
+
 		await t.run((ctx) =>
 			ctx.db.patch("users", victim.userId, { scheduleFileId: schedule }),
 		);
@@ -62,6 +64,7 @@ describe("file ownership", () => {
 				rejectionOf(attacker.as.mutation(api.users.uploadSchedule, { storageId })),
 			]),
 		);
+
 		expect(new Set(errors)).toEqual(new Set(["This file belongs to another user"]));
 		await attacker.as.mutation(api.users.deleteUserAvatar, {});
 		await attacker.as.mutation(api.users.deleteSchedule, {});
@@ -78,6 +81,7 @@ describe("upload checks", () => {
 		const student = await signIn(t, { name: "Sam Student", role: "STUDENT" });
 		const svg = await upload(t, new Blob(["<svg/>"], { type: "image/svg+xml" }));
 		const html = await upload(t, new Blob(["<b>"], { type: "text/html" }));
+
 		const huge = await upload(
 			t,
 			new Blob([new Uint8Array(5 * 1024 * 1024 + 1)], { type: "image/png" }),
@@ -88,6 +92,7 @@ describe("upload checks", () => {
 				rejectionOf(student.as.mutation(api.users.updateUserAvatar, { storageId })),
 			),
 		);
+
 		expect(new Set(errors)).toEqual(
 			new Set(["Avatars must be PNG, JPEG, GIF, or WebP images"]),
 		);
@@ -105,6 +110,7 @@ describe("upload checks", () => {
 		const t = newBackend();
 		const student = await signIn(t, { name: "Sam Student", role: "STUDENT" });
 		const png = await upload(t);
+
 		const huge = await upload(
 			t,
 			new Blob([new Uint8Array(1024 * 1024 + 1)], { type: "application/pdf" }),
@@ -172,6 +178,7 @@ describe("class schedule upload", () => {
 		const t = newBackend();
 		const student = await signIn(t, { name: "Sam Student", role: "STUDENT" });
 		const good = await upload(t, classPdf("MoWe"));
+
 		const unreadable = await upload(
 			t,
 			new Blob([textPdf(["Unofficial transcript"])], { type: "application/pdf" }),
@@ -229,6 +236,7 @@ describe("display name", () => {
 				rejectionOf(student.as.mutation(api.users.updateUserName, { name })),
 			),
 		);
+
 		expect(errors).toEqual([
 			"Name must be 1 to 80 characters",
 			"Name must be 1 to 80 characters",

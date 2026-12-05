@@ -28,6 +28,7 @@ export async function assertNotOwnedByAnotherUser(
 			)
 			.collect(),
 	]);
+
 	if (holders.flat().some((user) => user._id !== userId)) {
 		throw new ConvexError("This file belongs to another user");
 	}
@@ -43,10 +44,13 @@ export async function assertAvatarFile(
 	storageId: Id<"_storage">,
 ) {
 	const file = await ctx.db.system.get("_storage", storageId);
+
 	if (!file) throw new ConvexError("File not found");
+
 	if (!file.contentType || !AVATAR_TYPES.has(file.contentType)) {
 		throw new ConvexError("Avatars must be PNG, JPEG, GIF, or WebP images");
 	}
+
 	if (file.size > 5 * MB) {
 		throw new ConvexError("Avatars must be 5 MB or smaller");
 	}
@@ -57,10 +61,13 @@ export async function assertScheduleFile(
 	storageId: Id<"_storage">,
 ) {
 	const file = await ctx.db.system.get("_storage", storageId);
+
 	if (!file) throw new ConvexError("File not found");
+
 	if (file.contentType !== "application/pdf") {
 		throw new ConvexError("Schedules must be PDF files");
 	}
+
 	if (file.size > MB) {
 		throw new ConvexError("Schedules must be 1 MB or smaller");
 	}

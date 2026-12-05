@@ -23,13 +23,16 @@ async function signInWithGoogle(t: Backend, signature: string) {
 			signature,
 		},
 	});
+
 	const user = await t.run((ctx) =>
 		ctx.db
 			.query("users")
 			.withIndex("email", (q) => q.eq("email", profile.email))
 			.unique(),
 	);
+
 	if (!user) throw new Error("Sign-in did not create a user");
+
 	return t.withIdentity({ subject: `${user._id}|session` });
 }
 

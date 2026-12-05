@@ -208,6 +208,7 @@ describe("rows read by meaning", () => {
 				row("23 - Jan 2", "Winter Recess") +
 				row("14", "Winter Holiday, Classes Suspended"),
 		);
+
 		expect(report.holidays.map((h) => h.date)).toEqual([
 			"2027-12-23",
 			"2027-12-24",
@@ -229,6 +230,7 @@ describe("rows read by meaning", () => {
 			"Fall 2027",
 			row("NOV", "29-2", "Thanksgiving Recess"),
 		);
+
 		expect(report.holidays.map((h) => h.date)).toEqual([
 			"2027-11-29",
 			"2027-11-30",
@@ -243,6 +245,7 @@ describe("rows read by meaning", () => {
 			row("MAY", "18", "Classes Begin") +
 				row("AUG", "6", "Last Day of Classes"),
 		);
+
 		expect(report.semesters).toEqual([
 			{
 				semester: "Summer 2027",
@@ -257,6 +260,7 @@ describe("rows read by meaning", () => {
 			"Fall 2027",
 			row("SEP", "2", "Classes Begin", ""),
 		);
+
 		expect(report.semesters[0]?.startDate).toBe("2027-09-02");
 		expect(report.drift).toEqual([
 			`Fall 2027: row "SEP | 2 | Classes Begin | " isn't a month / day / description row`,
@@ -275,6 +279,7 @@ describe("a page that fails a check", () => {
 			),
 			TODAY,
 		);
+
 		expect(failingChecks(report)).toEqual([
 			{
 				name: "semester-bounds",
@@ -308,6 +313,7 @@ describe("a page that fails a check", () => {
 			),
 			TODAY,
 		);
+
 		expect(failingChecks(report).map((c) => [c.name, c.problems[0]])).toEqual([
 			[
 				"semester-bounds",
@@ -341,6 +347,7 @@ describe("a page that fails a check", () => {
 			),
 			TODAY,
 		);
+
 		expect(failingChecks(report)).toEqual([
 			{
 				name: "holidays-inside-semesters",
@@ -359,6 +366,7 @@ describe("a page that fails a check", () => {
 			),
 			TODAY,
 		);
+
 		expect(failingChecks(report)).toEqual([
 			{
 				name: "holidays-per-year",

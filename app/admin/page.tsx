@@ -26,12 +26,16 @@ import type { Event } from "@/lib/types";
 export default function AdminDashboard() {
 	const router = useRouter();
 	const user = useQuery(api.users.getCurrentUser);
+
 	const hasActiveAccess =
 		user?.accessStatus === "ACTIVE" &&
 		(user.role === "ADMIN" || user.canManageEvents);
+
 	const events =
 		useQuery(api.events.listEvents, hasActiveAccess ? {} : "skip") ?? [];
+
 	const deleteEvent = useMutation(api.events.deleteEvent);
+
 	const pendingCounts =
 		useQuery(
 			api.signups.getPendingCountsForEvents,
@@ -45,6 +49,7 @@ export default function AdminDashboard() {
 			? { eventIds: events.map((e) => e._id) }
 			: "skip",
 	);
+
 	const eventSignups = useMemo(() => {
 		return eventSignupsData ?? {};
 	}, [eventSignupsData]);

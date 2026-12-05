@@ -6,16 +6,16 @@ const convexDir = `${import.meta.dir}/../../convex`;
 
 // Bun has no import.meta.glob, so build the lazy module map convex-test expects.
 // Modules load on first use and stay cached by Bun across every test file.
-const modules: Record<string, () => Promise<unknown>> = Object.fromEntries(
-	[...new Bun.Glob("**/*.{ts,js}").scanSync(convexDir)]
-		.filter((path) => !path.endsWith(".d.ts"))
-		.map((path) => [
-			`../../convex/${path}`,
-			() => import(`${convexDir}/${path}`),
-		]),
+const modules = Object.fromEntries(
+	[...new Bun.Glob("**/*.{ts,js}").scanSync(convexDir)].flatMap((path) =>
+		path.endsWith(".d.ts")
+			? []
+			: [[`../../convex/${path}`, () => import(`${convexDir}/${path}`)] as const],
+	),
 );
 
 export type Backend = ReturnType<typeof newBackend>;
+
 type Role = "ADMIN" | "STUDENT";
 
 /** A fresh, empty in-memory Convex deployment. Cheap enough to make per test. */
@@ -46,6 +46,7 @@ export async function signIn(
 	},
 ) {
 	const email = `${name.toLowerCase().replaceAll(" ", ".")}@bu.edu`;
+
 	const userId = await t.run(async (ctx) => {
 		const id = await ctx.db.insert("users", { name, email, classSchedule });
 		await ctx.db.insert("accessGrants", {
@@ -55,8 +56,10 @@ export async function signIn(
 			canManageEvents,
 			userId: id,
 		});
+
 		return id;
 	});
+
 	return {
 		userId,
 		email,
@@ -102,5 +105,6 @@ export async function rejectionOf(promise: Promise<unknown>): Promise<string> {
 	} catch (error) {
 		return error instanceof Error ? error.message : String(error);
 	}
+
 	throw new Error("Expected the promise to reject");
 }
