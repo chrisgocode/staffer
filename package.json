@@ -68,7 +68,7 @@
     "react-dropzone": "^20.2.1",
     "react-hook-form": "^7.92.0",
     "react-resizable-panels": "^2.1.7",
-    "recharts": "2.15.4",
+    "recharts": "3.11.1",
     "sonner": "^2.0.8",
     "tailwind-merge": "^3.7.1",
     "tailwindcss-animate": "^1.0.7",
