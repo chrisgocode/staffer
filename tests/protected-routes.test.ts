@@ -1,4 +1,5 @@
 import { describe, expect, mock, test } from "bun:test";
+import { NextRequest } from "next/server";
 
 // The matcher ships in Convex Auth's Next.js server entry, which refuses to
 // load outside a React Server environment.
@@ -6,12 +7,7 @@ void mock.module("server-only", () => ({}));
 const { isProtectedRoute } = await import("../lib/protected-routes");
 
 function matches(pathname: string) {
-	// The matcher reads only `nextUrl` from the Next.js request.
-	// oxlint-disable-next-line typescript/no-unsafe-type-assertion
-	const request = { nextUrl: new URL(pathname, "https://portal.test") } as Parameters<
-		typeof isProtectedRoute
-	>[0];
-	return isProtectedRoute(request);
+	return isProtectedRoute(new NextRequest(new URL(pathname, "https://portal.test")));
 }
 
 describe("protected routes", () => {

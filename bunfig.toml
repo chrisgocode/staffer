@@ -2,3 +2,9 @@
 root = "tests"
 # Convex functions run in UTC; pin the test clock zone so date math matches production.
 preload = ["./tests/support/setup.ts"]
+
+[install]
+# TypeScript 7 drops the JS compiler API. The isolated linker lets
+# @typescript-eslint (used by @convex-dev/eslint-plugin) resolve the TS 5 its
+# parent depends on, while the project itself type-checks with TS 7.
+linker = "isolated"
