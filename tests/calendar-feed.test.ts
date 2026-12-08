@@ -69,8 +69,7 @@ describe("calendar ICS feed", () => {
 
 		const signupId = await student.as.mutation(api.signups.signupForEvent, {
 			eventId,
-			timeSlotStart: "10:00",
-			timeSlotEnd: "11:00",
+			timeslots: [{ startTime: "10:00", endTime: "11:00" }],
 		});
 
 		await admin.as.mutation(api.signups.confirmSignup, { signupId, confirmed: true });
@@ -116,8 +115,7 @@ describe("calendar ICS feed", () => {
 
 		const signupId = await student.as.mutation(api.signups.signupForEvent, {
 			eventId,
-			timeSlotStart: "10:00",
-			timeSlotEnd: "11:30",
+			timeslots: [{ startTime: "10:00", endTime: "11:30" }],
 		});
 
 		expect(vevents((await fetchFeed()).ics)).toEqual([]);
@@ -138,6 +136,35 @@ describe("calendar ICS feed", () => {
 		]);
 	});
 
+	test("a two-slot signup publishes one calendar event per slot", async () => {
+		const { t, admin, student, fetchFeed } = await setup();
+		const eventId = await createEvent(t, admin.userId);
+
+		const signupId = await student.as.mutation(api.signups.signupForEvent, {
+			eventId,
+			timeslots: [
+				{ startTime: "10:00", endTime: "11:00" },
+				{ startTime: "12:30", endTime: "13:30" },
+			],
+		});
+
+		await admin.as.mutation(api.signups.confirmSignup, { signupId, confirmed: true });
+
+		const events = vevents((await fetchFeed()).ics);
+		expect(events.map((event) => event.filter((line) => /^(UID|DTSTART|DTEND)/.test(line)))).toEqual([
+			[
+				`UID:${signupId}-10:00@nc-events`,
+				"DTSTART;TZID=America/New_York:20260310T100000",
+				"DTEND;TZID=America/New_York:20260310T110000",
+			],
+			[
+				`UID:${signupId}-12:30@nc-events`,
+				"DTSTART;TZID=America/New_York:20260310T123000",
+				"DTEND;TZID=America/New_York:20260310T133000",
+			],
+		]);
+	});
+
 	test("line breaks in event text cannot inject calendar properties", async () => {
 		const { t, admin, student, fetchFeed } = await setup();
 
@@ -154,8 +181,7 @@ describe("calendar ICS feed", () => {
 
 		const signupId = await student.as.mutation(api.signups.signupForEvent, {
 			eventId,
-			timeSlotStart: "10:00",
-			timeSlotEnd: "11:00",
+			timeslots: [{ startTime: "10:00", endTime: "11:00" }],
 		});
 
 		await admin.as.mutation(api.signups.confirmSignup, { signupId, confirmed: true });
@@ -177,8 +203,7 @@ describe("calendar ICS feed", () => {
 
 		const signupId = await student.as.mutation(api.signups.signupForEvent, {
 			eventId,
-			timeSlotStart: "10:00",
-			timeSlotEnd: "11:00",
+			timeslots: [{ startTime: "10:00", endTime: "11:00" }],
 		});
 
 		await admin.as.mutation(api.signups.confirmSignup, { signupId, confirmed: true });

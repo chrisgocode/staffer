@@ -27,7 +27,9 @@ import {
 import { Label } from "@/components/ui/label";
 import { api } from "@/convex/_generated/api";
 import { formatDate, formatTime } from "@/lib/date-utils";
+import { eventDialogMode, type SignupAction } from "@/lib/event-dialog-mode";
 import { getInitialsFromName } from "@/lib/name-util";
+import { timeslotsOverlap } from "@/lib/timeslots";
 import type { Event } from "@/lib/types";
 
 type DraftTimeslot = { id: string; startTime: string; endTime: string };
@@ -72,14 +74,19 @@ export function EventDetailDialog({
 		emptyTimeslot(),
 	]);
 
-	const [isEditingSignup, setIsEditingSignup] = useState(false);
-	const [isConfirmingCancel, setIsConfirmingCancel] = useState(false);
+	const [signupAction, setSignupAction] = useState<SignupAction | null>(null);
 
 	if (!event) return null;
 
 	const existingSignup = userSignups.find(
 		(signup) => signup.eventId === event._id,
 	);
+
+	const mode = eventDialogMode({
+		isStudent: user?.role === "STUDENT",
+		hasSignup: existingSignup !== undefined,
+		signupAction,
+	});
 
 	const handleEditSignup = () => {
 		if (existingSignup) {
@@ -92,8 +99,7 @@ export function EventDetailDialog({
 						}))
 					: [emptyTimeslot()],
 			);
-			setIsEditingSignup(true);
-			setIsConfirmingCancel(false); // Reset confirmation when editing
+			setSignupAction("edit");
 		}
 	};
 
@@ -123,21 +129,15 @@ export function EventDetailDialog({
 
 	let signUpLabel = "Sign Up for Event";
 
-	if (isEditingSignup) signUpLabel = "Update Signup";
+	if (mode === "edit") signUpLabel = "Update Signup";
 	else if (event.spotsAvailable <= 0) signUpLabel = "Event Full";
 
 	const handleSignUp = () => {
 		if (!user) return;
 
-		if (existingSignup && !isEditingSignup) {
-			toast.error("Already Signed Up", {
-				description: "You have already applied for this event",
-			});
+		if (mode !== "signUp" && mode !== "edit") return;
 
-			return;
-		}
-
-		if (event.spotsAvailable <= 0 && !isEditingSignup) {
+		if (mode === "signUp" && event.spotsAvailable <= 0) {
 			toast.error("Event Full", {
 				description: "No spots available for this event",
 			});
@@ -163,19 +163,27 @@ export function EventDetailDialog({
 			}
 		}
 
-		if (isEditingSignup && existingSignup) {
-			const first =
-				validTimeslots.length > 0
-					? validTimeslots[0]
-					: {
-							startTime: event.startTime,
-							endTime: event.endTime,
-						};
+		if (timeslotsOverlap(validTimeslots)) {
+			toast.error("Overlapping Timeslots", {
+				description: "Your two timeslots can't overlap",
+			});
 
+			return;
+		}
+
+		// An empty form means the student can work the whole event.
+		const chosenTimeslots =
+			validTimeslots.length > 0
+				? validTimeslots.map(({ startTime, endTime }) => ({
+						startTime,
+						endTime,
+					}))
+				: [{ startTime: event.startTime, endTime: event.endTime }];
+
+		if (mode === "edit" && existingSignup) {
 			updateSignup({
 				signupId: existingSignup._id,
-				timeSlotStart: first.startTime,
-				timeSlotEnd: first.endTime,
+				timeslots: chosenTimeslots,
 			}).then(
 				() =>
 					toast.success("Signup Updated", {
@@ -184,23 +192,8 @@ export function EventDetailDialog({
 				(cause: unknown) =>
 					toast.error(getConvexErrorMessage(cause, "Failed to update signup")),
 			);
-
-			setIsEditingSignup(false);
-			setTimeslots([emptyTimeslot()]);
 		} else {
-			const first =
-				validTimeslots.length > 0
-					? validTimeslots[0]
-					: {
-							startTime: event.startTime,
-							endTime: event.endTime,
-						};
-
-			addSignup({
-				eventId: event._id,
-				timeSlotStart: first.startTime,
-				timeSlotEnd: first.endTime,
-			}).then(
+			addSignup({ eventId: event._id, timeslots: chosenTimeslots }).then(
 				() =>
 					toast.success("You are signed up for this event", {
 						description: "Your signup is pending admin approval",
@@ -208,16 +201,16 @@ export function EventDetailDialog({
 				(cause: unknown) =>
 					toast.error(getConvexErrorMessage(cause, "Failed to sign up")),
 			);
-
-			setTimeslots([emptyTimeslot()]);
 		}
 
+		setSignupAction(null);
+		setTimeslots([emptyTimeslot()]);
 		onOpenChange(false);
 	};
 
 	const handleCancelSignup = () => {
-		if (!isConfirmingCancel) {
-			setIsConfirmingCancel(true);
+		if (mode !== "confirmCancel") {
+			setSignupAction("confirmCancel");
 
 			return;
 		}
@@ -228,14 +221,14 @@ export function EventDetailDialog({
 				toast.success("Signup Cancelled", {
 					description: "You have been removed from this event",
 				});
-				setIsConfirmingCancel(false);
+				setSignupAction(null);
 				onOpenChange(false);
 			},
 			() => {
 				toast.error("Failed to cancel signup", {
 					description: "Please try again",
 				});
-				setIsConfirmingCancel(false);
+				setSignupAction(null);
 			},
 		);
 	};
@@ -245,9 +238,8 @@ export function EventDetailDialog({
 			open={open}
 			onOpenChange={(newOpen) => {
 				if (!newOpen) {
-					setIsEditingSignup(false);
+					setSignupAction(null);
 					setTimeslots([emptyTimeslot()]);
-					setIsConfirmingCancel(false); // Reset confirmation when dialog closes
 				}
 
 				onOpenChange(newOpen);
@@ -336,11 +328,11 @@ export function EventDetailDialog({
 						)}
 					</div>
 
-					{user?.role === "STUDENT" && (!existingSignup || isEditingSignup) && (
+					{(mode === "signUp" || mode === "edit") && (
 						<div className="pt-4 border-t space-y-4">
 							<div>
 								<h4 className="text-sm font-medium mb-3">
-									{isEditingSignup
+									{mode === "edit"
 										? "Update Your Availability"
 										: "Select Your Availability (Optional)"}
 								</h4>
@@ -425,7 +417,8 @@ export function EventDetailDialog({
 						</div>
 					)}
 
-					{existingSignup && !isEditingSignup && (
+					{existingSignup &&
+						(mode === "viewSignup" || mode === "confirmCancel") && (
 						<div className="pt-4 border-t space-y-3">
 							<div className="flex items-center gap-2">
 								<span className="text-sm font-medium">Your Status:</span>
@@ -461,27 +454,27 @@ export function EventDetailDialog({
 									Edit Availability
 								</Button>
 								<Button
-									variant={isConfirmingCancel ? "destructive" : "outline"}
+									variant={mode === "confirmCancel" ? "destructive" : "outline"}
 									size="sm"
 									onClick={handleCancelSignup}
 									className={
-										isConfirmingCancel ? "gap-2" : "gap-2 bg-transparent"
+										mode === "confirmCancel" ? "gap-2" : "gap-2 bg-transparent"
 									}
 								>
 									<X className="h-3.5 w-3.5" />
-									{isConfirmingCancel ? "Are you sure?" : "Cancel Signup"}
+									{mode === "confirmCancel" ? "Are you sure?" : "Cancel Signup"}
 								</Button>
 							</div>
 						</div>
 					)}
 
-					{user?.role === "STUDENT" && (!existingSignup || isEditingSignup) && (
+					{(mode === "signUp" || mode === "edit") && (
 						<div className="flex gap-2">
-							{isEditingSignup && (
+							{mode === "edit" && (
 								<Button
 									variant="outline"
 									onClick={() => {
-										setIsEditingSignup(false);
+										setSignupAction(null);
 										setTimeslots([emptyTimeslot()]);
 									}}
 									className="flex-1"
@@ -492,7 +485,7 @@ export function EventDetailDialog({
 							<Button
 								onClick={handleSignUp}
 								className="flex-1"
-								disabled={!isEditingSignup && event.spotsAvailable <= 0}
+								disabled={mode === "signUp" && event.spotsAvailable <= 0}
 							>
 								{signUpLabel}
 							</Button>
