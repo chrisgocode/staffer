@@ -14,7 +14,6 @@ import {
 	Users,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { startOfToday } from "date-fns";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -29,7 +28,9 @@ import {
 	PopoverTrigger,
 } from "@/components/ui/popover";
 import type { Id } from "@/convex/_generated/dataModel";
+import { useTodayInNewYork } from "@/hooks/use-today-in-new-york";
 import { formatTime, parseLocalDate } from "@/lib/date-utils";
+import { eventPhase } from "@/lib/event-phase";
 import type { Event } from "@/lib/types";
 
 function formatEventDate(dateStr: string) {
@@ -62,13 +63,13 @@ export function EventManagementList({
 	const [pageInput, setPageInput] = useState("1");
 	const EVENTS_PER_PAGE = 4;
 
-	const [today] = useState(startOfToday);
+	const today = useTodayInNewYork();
 
 	const upcomingEvents = events
 		.filter((event) => {
 			const eventDate = parseLocalDate(event.date);
 
-			if (eventDate < today) return false;
+			if (eventPhase(event, today) === "past") return false;
 
 			if (
 				selectedMonths.length > 0 &&
@@ -106,7 +107,7 @@ export function EventManagementList({
 	const availableMonths = Array.from(
 		new Set(
 			events
-				.filter((event) => parseLocalDate(event.date) >= today)
+				.filter((event) => eventPhase(event, today) === "upcoming")
 				.map((event) => parseLocalDate(event.date).getMonth()),
 		),
 	).toSorted((a, b) => a - b);
