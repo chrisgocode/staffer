@@ -2,6 +2,7 @@ import { type Infer, v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import { internalAction, internalMutation } from "../_generated/server";
+import { clearedLegacyScheduleFields, effectiveSchedule } from "./legacy";
 import type { scheduleValidator } from "./state";
 
 type Schedule = Infer<typeof scheduleValidator>;
@@ -9,74 +10,36 @@ type Schedule = Infer<typeof scheduleValidator>;
 type Plan =
 	| { kind: "clean" }
 	| { kind: "needs-manual-fix" }
-	| {
-			kind: "migrate";
-			schedule: Schedule | undefined;
-			parseFileId: Id<"_storage"> | undefined;
-	  };
+	| { kind: "migrate"; schedule: Schedule | undefined };
 
 /**
  * Decides how one user moves from the legacy schedule fields to `schedule`.
  *
- * A user who already has `schedule` acted after the new code deployed, so
- * their `upload` wins and only a missing `current` is filled from the legacy
- * fields. A file without classes, or classes without a file, is not a state
- * `schedule` can hold; such users are left untouched for a person to look at.
+ * The conversion is `effectiveSchedule`, the same state the app already shows
+ * the user, so migrating changes nothing they can see. Two kinds of user are
+ * left untouched for a person to look at, and nothing is ever deleted:
+ *
+ * - classes without a file: `schedule` has nowhere to keep them;
+ * - legacy fields next to a `schedule`: no release produces this, because
+ *   every write to `schedule` also clears the legacy fields.
  */
 function planMigration(user: Doc<"users">): Plan {
-	const {
-		scheduleFileId,
-		scheduleFilename,
-		pendingScheduleFileId,
-		pendingScheduleFilename,
-		scheduleUploadError,
-		classSchedule,
-		schedule,
-	} = user;
-
 	const hasLegacyFields = [
-		scheduleFileId,
-		scheduleFilename,
-		pendingScheduleFileId,
-		pendingScheduleFilename,
-		scheduleUploadError,
-		classSchedule,
+		user.scheduleFileId,
+		user.scheduleFilename,
+		user.pendingScheduleFileId,
+		user.pendingScheduleFilename,
+		user.scheduleUploadError,
+		user.classSchedule,
 	].some((field) => field !== undefined);
 
 	if (!hasLegacyFields) return { kind: "clean" };
 
-	if ((scheduleFileId === undefined) !== (classSchedule === undefined)) {
+	if (user.schedule || (user.classSchedule && !user.scheduleFileId)) {
 		return { kind: "needs-manual-fix" };
 	}
 
-	const legacyCurrent =
-		scheduleFileId !== undefined && classSchedule !== undefined
-			? { fileId: scheduleFileId, filename: scheduleFilename, classes: classSchedule }
-			: undefined;
-
-	let legacyUpload: Schedule["upload"];
-
-	if (pendingScheduleFileId !== undefined) {
-		legacyUpload = {
-			kind: "parsing",
-			fileId: pendingScheduleFileId,
-			filename: pendingScheduleFilename,
-		};
-	} else if (scheduleUploadError !== undefined) {
-		legacyUpload = { kind: "rejected", message: scheduleUploadError };
-	}
-
-	const current = schedule?.current ?? legacyCurrent;
-	const upload = schedule ? schedule.upload : legacyUpload;
-
-	return {
-		kind: "migrate",
-		schedule: current || upload ? { current, upload } : undefined,
-		// A parse job that finished before the migration reached this user was
-		// ignored, because `schedule` did not exist yet. Parse again.
-		parseFileId:
-			!schedule && legacyUpload?.kind === "parsing" ? legacyUpload.fileId : undefined,
-	};
+	return { kind: "migrate", schedule: effectiveSchedule(user) };
 }
 
 /** Migrates one page of users; see `migrateScheduleState`. */
@@ -114,20 +77,8 @@ export const migrateScheduleBatch = internalMutation({
 
 			await ctx.db.patch("users", user._id, {
 				schedule: plan.schedule,
-				scheduleFileId: undefined,
-				scheduleFilename: undefined,
-				pendingScheduleFileId: undefined,
-				pendingScheduleFilename: undefined,
-				scheduleUploadError: undefined,
-				classSchedule: undefined,
+				...clearedLegacyScheduleFields,
 			});
-
-			if (plan.parseFileId) {
-				await ctx.scheduler.runAfter(0, internal.schedule.parse.parseSchedulePDF, {
-					userId: user._id,
-					storageId: plan.parseFileId,
-				});
-			}
 		}
 
 		return {
@@ -141,13 +92,13 @@ export const migrateScheduleBatch = internalMutation({
 });
 
 /**
- * Moves every user from the six legacy schedule fields onto `schedule`, in
- * batches of one transaction each. Safe to run again at any time: a user that
- * is already migrated is skipped, so a second run reports `migrated: 0`.
- * With `dryRun`, reports what would change and writes nothing.
- *
- * Run it right after the deploy that adds `schedule`. Until it reaches a user,
- * that user appears to have no schedule. See
+ * Clean-up for release 2: moves every user still on the six legacy schedule
+ * fields onto `schedule`, in batches of one transaction each, so the fields can
+ * be dropped from the schema. Nothing depends on it running promptly: the app
+ * already reads and writes through `effectiveSchedule`, and any write by a user
+ * migrates them. Safe to run again at any time: a user that is already migrated
+ * is skipped, so a second run reports `migrated: 0`. With `dryRun`, reports
+ * what would change and writes nothing. See
  * docs/migrations/schedule-upload-state.md.
  */
 export const migrateScheduleState = internalAction({

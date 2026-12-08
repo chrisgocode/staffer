@@ -2,9 +2,17 @@ import type { Infer } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
+import { clearedLegacyScheduleFields, effectiveSchedule } from "./legacy";
 import type { classValidator } from "./state";
 
 type Classes = Infer<typeof classValidator>[];
+
+/*
+ * Each transition starts from `effectiveSchedule`, so a user the migration has
+ * not reached yet is handled from their legacy fields, and writes `schedule`
+ * together with `clearedLegacyScheduleFields`. Any write migrates the user, and
+ * the files named by the legacy fields are deleted like any others.
+ */
 
 /**
  * Starts parsing a new schedule PDF. The current schedule stays in force until
@@ -16,7 +24,7 @@ export async function startUpload(
 	user: Doc<"users">,
 	upload: { storageId: Id<"_storage">; filename?: string },
 ) {
-	const { current, upload: previous } = user.schedule ?? {};
+	const { current, upload: previous } = effectiveSchedule(user) ?? {};
 
 	if (upload.storageId === current?.fileId) return;
 
@@ -33,6 +41,7 @@ export async function startUpload(
 				filename: upload.filename,
 			},
 		},
+		...clearedLegacyScheduleFields,
 	});
 
 	await ctx.scheduler.runAfter(0, internal.schedule.parse.parseSchedulePDF, {
@@ -52,7 +61,7 @@ export async function finishUpload(
 	parsed: { storageId: Id<"_storage">; classes: Classes },
 ) {
 	const user = await ctx.db.get("users", userId);
-	const { current, upload } = user?.schedule ?? {};
+	const { current, upload } = (user && effectiveSchedule(user)) ?? {};
 
 	if (upload?.kind !== "parsing" || upload.fileId !== parsed.storageId) return;
 
@@ -66,6 +75,7 @@ export async function finishUpload(
 					message: `No classes were found in ${upload.filename ?? "that PDF"}. Your previous schedule was kept.`,
 				},
 			},
+			...clearedLegacyScheduleFields,
 		});
 
 		return;
@@ -81,16 +91,20 @@ export async function finishUpload(
 				classes: parsed.classes,
 			},
 		},
+		...clearedLegacyScheduleFields,
 	});
 }
 
 /** Removes the schedule and any upload in progress, and their files. */
 export async function clearSchedule(ctx: MutationCtx, user: Doc<"users">) {
-	const { current, upload } = user.schedule ?? {};
+	const { current, upload } = effectiveSchedule(user) ?? {};
 
 	if (current) await ctx.storage.delete(current.fileId);
 
 	if (upload?.kind === "parsing") await ctx.storage.delete(upload.fileId);
 
-	await ctx.db.patch("users", user._id, { schedule: undefined });
+	await ctx.db.patch("users", user._id, {
+		schedule: undefined,
+		...clearedLegacyScheduleFields,
+	});
 }

@@ -2,6 +2,7 @@ import { ConvexError, v } from "convex/values";
 import { dateInNewYork } from "../../lib/read-only-schedule";
 import { resolveStudentSemesters } from "../../lib/semester-schedule";
 import { internalMutation, mutation, query } from "../_generated/server";
+import { effectiveSchedule } from "./legacy";
 import { classValidator } from "./state";
 import { finishUpload } from "./upload";
 import {
@@ -421,7 +422,7 @@ export const getStaffMembers = query({
 				_id: user._id,
 				name: user.name,
 				email: user.email,
-				classSchedule: user.schedule?.current?.classes,
+				classSchedule: effectiveSchedule(user)?.current?.classes,
 				preferences: user.preferences,
 			}));
 	},
@@ -468,7 +469,7 @@ export const publishSchedule = mutation({
 
 			// Validate against class schedule only - preferences are informational only
 			const blockedRanges = getAllBlockedRanges(
-				user.schedule?.current?.classes,
+				effectiveSchedule(user)?.current?.classes,
 				undefined, // Ignore preferences - admins can schedule over them
 				args.semester,
 				dayOfWeek,

@@ -163,50 +163,41 @@ describe("schedule state migration", () => {
 		expect(users.map((user) => user?.schedule?.current?.classes.length)).toEqual([1, 1, 1, 1, 1]);
 	});
 
-	test("users the schedule cannot represent are reported and left untouched", async () => {
+	test("a file without classes migrates with no classes", async () => {
 		const t = newBackend();
+		const fileId = await file(t);
+		const id = await legacyUser(t, "no-classes", { scheduleFileId: fileId });
 
-		const fileWithoutClasses = await legacyUser(t, "no-classes", {
-			scheduleFileId: await file(t),
+		const result = await t.action(internal.schedule.migrate.migrateScheduleState, {});
+
+		expect(result).toEqual({ dryRun: false, scanned: 1, migrated: 1, needsManualFix: [] });
+		expect((await fetchUser(t, id))?.schedule?.current).toEqual({
+			fileId,
+			filename: undefined,
+			classes: [],
 		});
+	});
 
+	test("classes without a file, or legacy fields beside a schedule, are reported and left untouched", async () => {
+		const t = newBackend();
 		const classesWithoutFile = await legacyUser(t, "no-file", { classSchedule: classes });
-		const before = await fetchUser(t, classesWithoutFile);
+		const fileId = await file(t);
+		const both = await legacyUser(t, "both", { scheduleFileId: fileId, classSchedule: classes });
+
+		await t.run((ctx) =>
+			ctx.db.patch("users", both, { schedule: { current: { fileId, classes } } }),
+		);
+
+		const before = await Promise.all([fetchUser(t, classesWithoutFile), fetchUser(t, both)]);
 
 		const result = await t.action(internal.schedule.migrate.migrateScheduleState, {});
 
 		expect(result.migrated).toBe(0);
-		expect(new Set(result.needsManualFix)).toEqual(
-			new Set([fileWithoutClasses, classesWithoutFile]),
-		);
-		expect(await fetchUser(t, classesWithoutFile)).toEqual(before);
+		expect(new Set(result.needsManualFix)).toEqual(new Set([classesWithoutFile, both]));
+		expect(await Promise.all([fetchUser(t, classesWithoutFile), fetchUser(t, both)])).toEqual(before);
 	});
 
-	test("a user who uploaded after the deploy keeps their upload and gains their old schedule", async () => {
-		const t = newBackend();
-		const [old, fresh] = await Promise.all([file(t), file(t)]);
-
-		const id = await legacyUser(t, "busy", {
-			scheduleFileId: old,
-			scheduleFilename: "fall.pdf",
-			classSchedule: classes,
-		});
-
-		await t.run((ctx) =>
-			ctx.db.patch("users", id, {
-				schedule: { upload: { kind: "parsing", fileId: fresh, filename: "new.pdf" } },
-			}),
-		);
-
-		await t.action(internal.schedule.migrate.migrateScheduleState, {});
-
-		expect((await fetchUser(t, id))?.schedule).toEqual({
-			current: { fileId: old, filename: "fall.pdf", classes },
-			upload: { kind: "parsing", fileId: fresh, filename: "new.pdf" },
-		});
-	});
-
-	test("an upload that was being read is read again and completes", async () => {
+	test("an upload that was being read still completes after migrating", async () => {
 		const t = newBackend();
 
 		const pdf = await file(
@@ -230,7 +221,9 @@ describe("schedule state migration", () => {
 		});
 
 		await t.action(internal.schedule.migrate.migrateScheduleState, {});
-		await t.finishAllScheduledFunctions(() => {});
+		expect((await fetchUser(t, id))?.schedule?.upload?.kind).toBe("parsing");
+
+		await t.action(internal.schedule.parse.parseSchedulePDF, { userId: id, storageId: pdf });
 
 		expect((await fetchUser(t, id))?.schedule).toEqual({
 			current: {
