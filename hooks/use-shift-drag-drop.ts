@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { toast } from "sonner";
 import type { Id } from "@/convex/_generated/dataModel";
 import {
@@ -6,10 +6,15 @@ import {
 	getAllBlockedRanges,
 	type SemesterDates,
 } from "@/lib/schedule-conflict-utils";
-import { calculateSnappedTime } from "@/lib/schedule-utils";
-import type { DropPreview, Shift, StaffMember } from "@/lib/types";
+import type {
+	ScheduleInteraction,
+	ScheduleInteractionAction,
+} from "@/lib/schedule-interaction";
+import type { Shift, StaffMember } from "@/lib/types";
 
 interface UseShiftDragDropProps {
+	interaction: ScheduleInteraction;
+	dispatch: (action: ScheduleInteractionAction) => void;
 	shifts: Shift[];
 	onShiftsChange: (shifts: Shift[]) => void;
 	staffMembers: StaffMember[];
@@ -19,33 +24,34 @@ interface UseShiftDragDropProps {
 }
 
 export function useShiftDragDrop({
+	interaction,
+	dispatch,
 	shifts,
 	onShiftsChange,
 	staffMembers,
 	selectedSemester,
 	semesterDates,
 }: UseShiftDragDropProps) {
-	const [draggedStaff, setDraggedStaff] = useState<StaffMember | null>(null);
-	const [movingShift, setMovingShift] = useState<Shift | null>(null);
-	const [dropPreview, setDropPreview] = useState<DropPreview | null>(null);
 	const tempIdCounter = useRef(0);
 
-	const handleStaffDragStart = (staff: StaffMember) => {
-		setDraggedStaff(staff);
+	const handleStaffDragStart = (staffMember: StaffMember) => {
+		dispatch({ type: "staffDragStart", staffMember });
 	};
 
 	const handleStaffDragEnd = () => {
-		setDraggedStaff(null);
-		setDropPreview(null);
+		dispatch({ type: "dragEnd" });
 	};
 
 	const handleShiftDragStart = (shift: Shift) => {
-		setMovingShift(shift);
+		dispatch({
+			type: "shiftDragStart",
+			shift,
+			staffMember: staffMembers.find((s) => s._id === shift.userId) ?? null,
+		});
 	};
 
 	const handleShiftDragEnd = () => {
-		setMovingShift(null);
-		setDropPreview(null);
+		dispatch({ type: "dragEnd" });
 	};
 
 	const handleDayDragOver = (
@@ -53,36 +59,16 @@ export function useShiftDragDrop({
 		dayIndex: number,
 		rect: DOMRect,
 	) => {
-		if (!draggedStaff && !movingShift) return;
-
 		const relativeY = e.clientY - rect.top;
-		const percentY = (relativeY / rect.height) * 100;
-
-		if (movingShift) {
-			const [startH, startM] = movingShift.startTime.split(":").map(Number);
-			const [endH, endM] = movingShift.endTime.split(":").map(Number);
-			const durationMinutes = endH * 60 + endM - (startH * 60 + startM);
-
-			const times = calculateSnappedTime(percentY, durationMinutes);
-			setDropPreview({
-				day: dayIndex,
-				startTime: times.startTime,
-				endTime: times.endTime,
-				color: movingShift.color,
-			});
-		} else if (draggedStaff) {
-			const times = calculateSnappedTime(percentY, 60);
-			setDropPreview({
-				day: dayIndex,
-				startTime: times.startTime,
-				endTime: times.endTime,
-				color: draggedStaff.color,
-			});
-		}
+		dispatch({
+			type: "previewAt",
+			day: dayIndex,
+			percentY: (relativeY / rect.height) * 100,
+		});
 	};
 
 	const handleDayDragLeave = () => {
-		setDropPreview(null);
+		dispatch({ type: "previewClear" });
 	};
 
 	const checkScheduleConflict = (
@@ -135,86 +121,76 @@ export function useShiftDragDrop({
 	};
 
 	const handleDayDrop = (dayIndex: number) => {
-		if (movingShift && dropPreview) {
-			// Get the staff member for the moving shift to check their schedule
-			const staffMember = staffMembers.find(
-				(s) => s._id === movingShift.userId,
+		dispatch({ type: "dragEnd" });
+
+		if (interaction.kind === "movingShift" && interaction.preview) {
+			const { shift, staffMember, preview } = interaction;
+
+			// Preferences are informational only, so only class time blocks a drop.
+			if (
+				checkScheduleConflict(
+					staffMember,
+					dayIndex,
+					preview.startTime,
+					preview.endTime,
+				)
+			) {
+				toast.error("Cannot schedule shift during class time");
+
+				return;
+			}
+
+			if (
+				checkShiftOverlap(
+					shift.userId,
+					dayIndex,
+					preview.startTime,
+					preview.endTime,
+					shift._id,
+				)
+			) {
+				toast.error("This conflicts with an existing shift");
+
+				return;
+			}
+
+			onShiftsChange(
+				shifts.map((s) =>
+					s._id === shift._id
+						? {
+								...s,
+								dayOfWeek: dayIndex,
+								startTime: preview.startTime,
+								endTime: preview.endTime,
+							}
+						: s,
+				),
 			);
+		} else if (interaction.kind === "draggingNewStaff" && interaction.preview) {
+			const { staffMember, preview } = interaction;
 
 			if (
 				checkScheduleConflict(
 					staffMember,
 					dayIndex,
-					dropPreview.startTime,
-					dropPreview.endTime,
+					preview.startTime,
+					preview.endTime,
 				)
 			) {
 				toast.error("Cannot schedule shift during class time");
-				setMovingShift(null);
-				setDropPreview(null);
 
 				return;
 			}
 
-			// Check for conflicts with existing shifts for the same user
 			if (
 				checkShiftOverlap(
-					movingShift.userId,
+					staffMember._id,
 					dayIndex,
-					dropPreview.startTime,
-					dropPreview.endTime,
-					movingShift._id,
-				)
-			) {
-				toast.error("This conflicts with an existing shift");
-				setMovingShift(null);
-				setDropPreview(null);
-
-				return;
-			}
-
-			// Update existing shift position
-			onShiftsChange(
-				shifts.map((s) =>
-					s._id === movingShift._id
-						? {
-								...s,
-								dayOfWeek: dayIndex,
-								startTime: dropPreview.startTime,
-								endTime: dropPreview.endTime,
-							}
-						: s,
-				),
-			);
-		} else if (draggedStaff && dropPreview) {
-			// Check for conflicts with student's class schedule (preferences are informational only)
-			if (
-				checkScheduleConflict(
-					draggedStaff,
-					dayIndex,
-					dropPreview.startTime,
-					dropPreview.endTime,
-				)
-			) {
-				toast.error("Cannot schedule shift during class time");
-				setDraggedStaff(null);
-				setDropPreview(null);
-
-				return;
-			}
-
-			// Check for conflicts with existing shifts for the same user
-			if (
-				checkShiftOverlap(
-					draggedStaff._id,
-					dayIndex,
-					dropPreview.startTime,
-					dropPreview.endTime,
+					preview.startTime,
+					preview.endTime,
 				)
 			) {
 				toast.error("This shift conflicts with an existing shift");
-				setDraggedStaff(null);
-				setDropPreview(null);
 
 				return;
 			}
@@ -227,27 +203,20 @@ export function useShiftDragDrop({
 				// SAFETY: a temporary ID until the shift is created in the database.
 				// oxlint-disable-next-line typescript/no-unsafe-type-assertion
 				_id: `temp-${tempIdCounter.current}` as Id<"staffShifts">,
-				userId: draggedStaff._id,
-				userName: draggedStaff.name,
+				userId: staffMember._id,
+				userName: staffMember.name,
 				dayOfWeek: dayIndex,
-				startTime: dropPreview.startTime,
-				endTime: dropPreview.endTime,
-				color: draggedStaff.color,
+				startTime: preview.startTime,
+				endTime: preview.endTime,
+				color: staffMember.color,
 				zIndex: maxZ + 1,
 			};
 
 			onShiftsChange([...shifts, newShift]);
 		}
-
-		setDraggedStaff(null);
-		setMovingShift(null);
-		setDropPreview(null);
 	};
 
 	return {
-		draggedStaff,
-		movingShift,
-		dropPreview,
 		handleStaffDragStart,
 		handleStaffDragEnd,
 		handleShiftDragStart,
