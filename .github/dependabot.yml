@@ -22,6 +22,12 @@ updates:
         update-types:
           - "minor"
           - "patch"
+    ignore:
+      # TypeScript 7 drops the JS compiler API that @typescript-eslint (loaded
+      # by @convex-dev/eslint-plugin) needs, so lint can't run on it. Remove
+      # this once typescript-estree's peer range covers 7.
+      - dependency-name: "typescript"
+        versions: [">=6.1.0"]
     open-pull-requests-limit: 10
 
   # The holiday scraper. Without its own entry, its security updates came in
