@@ -1,5 +1,43 @@
 # Changelog
 
+## [0.2.0](https://github.com/chrisgocode/staffer/compare/v0.1.2...v0.2.0) (2026-12-08)
+
+
+### Features
+
+* build and run the frontend as a Cloudflare Worker ([#77](https://github.com/chrisgocode/staffer/issues/77)) ([6eb73ba](https://github.com/chrisgocode/staffer/commit/6eb73ba6dc1789307a4e7869a09d517728f60694)), closes [#73](https://github.com/chrisgocode/staffer/issues/73)
+* forward Google sign-in on PR previews through production Convex ([#103](https://github.com/chrisgocode/staffer/issues/103)) ([b70d13f](https://github.com/chrisgocode/staffer/commit/b70d13f5683e9eac2bb59e5a80c9afe50dbbdf26))
+* **holiday-scraper:** persist Workers logs to the Cloudflare dashboard ([#110](https://github.com/chrisgocode/staffer/issues/110)) ([393ef7f](https://github.com/chrisgocode/staffer/commit/393ef7f50b1cf67d3b8a62a740b366a1e2432f71))
+* **holiday-scraper:** run weekly, upload to Convex, and open issues on failure ([#102](https://github.com/chrisgocode/staffer/issues/102)) ([c58e1b1](https://github.com/chrisgocode/staffer/commit/c58e1b195a89811e2de1543c424f287f6db2651d))
+* **holiday-scraper:** Worker package that parses and validates BU's calendar ([#78](https://github.com/chrisgocode/staffer/issues/78)) ([ca26e73](https://github.com/chrisgocode/staffer/commit/ca26e73dca069b24cbdf258ca0b69c6c7f0ff28f)), closes [#71](https://github.com/chrisgocode/staffer/issues/71)
+
+
+### Bug Fixes
+
+* close event capacity, shift validation, and calendar feed bugs ([#83](https://github.com/chrisgocode/staffer/issues/83)) ([f45b42a](https://github.com/chrisgocode/staffer/commit/f45b42aec7f4bcef7785e708436d45e54e2d4971))
+* derive event capacity from signups and validate event input ([#95](https://github.com/chrisgocode/staffer/issues/95)) ([d2ab67e](https://github.com/chrisgocode/staffer/commit/d2ab67ec42255cc68ea846fa2d758409bcf53795))
+* guard uploaded files and keep schedules until a new PDF parses ([#96](https://github.com/chrisgocode/staffer/issues/96)) ([c5213aa](https://github.com/chrisgocode/staffer/commit/c5213aad1d4728fefcb6de4a219cc2d06f66c7de))
+* harden the calendar feed against injected lines and spec violations ([#98](https://github.com/chrisgocode/staffer/issues/98)) ([0f74017](https://github.com/chrisgocode/staffer/commit/0f7401764f60dd09f66839f1768ca553395a9020))
+* make class conflicts semester-aware and share one conflict module ([#99](https://github.com/chrisgocode/staffer/issues/99)) ([b967c4c](https://github.com/chrisgocode/staffer/commit/b967c4c2d5e50b280715fe7ea0fdd68ba9f73736))
+* protect nested pages in middleware and keep chosen names on sign-in ([#97](https://github.com/chrisgocode/staffer/issues/97)) ([1b3348f](https://github.com/chrisgocode/staffer/commit/1b3348f66e31080a4fb73014a10277b1b2eaacb0))
+* run lint under TypeScript 7 and adopt oxlint 1.97 rules ([#107](https://github.com/chrisgocode/staffer/issues/107)) ([5755804](https://github.com/chrisgocode/staffer/commit/57558049fbeed3673aad0243799e4f8992e9fba5))
+
+
+### Dependencies
+
+* bump @convex-dev/auth to 0.0.96 ([#76](https://github.com/chrisgocode/staffer/issues/76)) ([d9b8997](https://github.com/chrisgocode/staffer/commit/d9b8997c0aa57b70aae8257c37e2aae2447c1c12)), closes [#69](https://github.com/chrisgocode/staffer/issues/69)
+* bump @convex-dev/eslint-plugin from 5.0.1 to 6.0.0 ([#86](https://github.com/chrisgocode/staffer/issues/86)) ([76be95b](https://github.com/chrisgocode/staffer/commit/76be95b0e8140e263ae65ba382750beecfc02f90))
+* bump @vercel/analytics from 1.3.1 to 2.0.1 ([#89](https://github.com/chrisgocode/staffer/issues/89)) ([66448af](https://github.com/chrisgocode/staffer/commit/66448afce49b2f8f8db2c837e481cbad0c4dc5e2))
+* bump @vercel/speed-insights from 1.2.0 to 2.1.1 ([#88](https://github.com/chrisgocode/staffer/issues/88)) ([a7a70f4](https://github.com/chrisgocode/staffer/commit/a7a70f4834ad883520a0816ec0ed34b1b3185bcb))
+* bump react-day-picker from 9.8.0 to 10.0.2 ([#91](https://github.com/chrisgocode/staffer/issues/91)) ([7500e4a](https://github.com/chrisgocode/staffer/commit/7500e4a39044ac1411d4ae62b645b70f8675db5b))
+* bump react-resizable-panels from 2.1.9 to 4.27.0 ([#92](https://github.com/chrisgocode/staffer/issues/92)) ([8aef869](https://github.com/chrisgocode/staffer/commit/8aef86966f092e297f1d713870ac71ac374731e3))
+* bump recharts from 2.15.4 to 3.11.1 ([#87](https://github.com/chrisgocode/staffer/issues/87)) ([411799d](https://github.com/chrisgocode/staffer/commit/411799da94b7ab3cfa3f51cf96c68f3803983ea8))
+* bump the holiday-scraper-minor-and-patch group ([#100](https://github.com/chrisgocode/staffer/issues/100)) ([822b028](https://github.com/chrisgocode/staffer/commit/822b028bdd59afbc589f619ccaeca5125dd4cbc8))
+* bump the minor-and-patch group across 1 directory with 5 updates ([#108](https://github.com/chrisgocode/staffer/issues/108)) ([a4a2f8a](https://github.com/chrisgocode/staffer/commit/a4a2f8a36ef50b6663366ca37d0b05aa3dcf156c))
+* bump typescript from 5.9.3 to 7.0.2 ([#93](https://github.com/chrisgocode/staffer/issues/93)) ([9058cd7](https://github.com/chrisgocode/staffer/commit/9058cd74ce0f27a0a7bf59a3cace44e9a98d9950))
+* bump typescript from 5.9.3 to 7.0.2 in /holiday-scraper ([#101](https://github.com/chrisgocode/staffer/issues/101)) ([197ed59](https://github.com/chrisgocode/staffer/commit/197ed59da34ea07b566f5c40419ea66dbf3d4e9b))
+* bump vaul from 0.9.9 to 1.1.2 ([#90](https://github.com/chrisgocode/staffer/issues/90)) ([48cc3bf](https://github.com/chrisgocode/staffer/commit/48cc3bf761c94104f280c38cff91cd704f73748a))
+
 ## [0.1.2](https://github.com/chrisgocode/staffer/compare/v0.1.1...v0.1.2) (2026-12-03)
 
 
