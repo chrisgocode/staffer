@@ -84,6 +84,7 @@ describe("preview OAuth state", () => {
 			"HTTPS://HAPPY-ANIMAL-123.CONVEX.SITE",
 			"not a url",
 		];
+
 		const verified = await Promise.all(
 			origins.map(async (origin) =>
 				previewOriginFromState(SECRET, await signPreviewState(SECRET, origin)),
@@ -95,6 +96,7 @@ describe("preview OAuth state", () => {
 
 	test("a malformed state is rejected", async () => {
 		const state = await signPreviewState(SECRET, ORIGIN);
+
 		const malformed = [
 			null,
 			undefined,
@@ -106,6 +108,7 @@ describe("preview OAuth state", () => {
 			"!!!.???",
 			`${base64Url(ORIGIN)}.`,
 		];
+
 		const verified = await Promise.all(
 			malformed.map((candidate) => previewOriginFromState(SECRET, candidate)),
 		);

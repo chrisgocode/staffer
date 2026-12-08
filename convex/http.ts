@@ -18,11 +18,14 @@ http.route({
 	method: "GET",
 	handler: httpAction(async (_ctx, request) => {
 		const url = new URL(request.url);
+
 		const origin = await previewOriginFromState(
 			process.env.PREVIEW_OAUTH_STATE_SECRET,
 			url.searchParams.get("state"),
 		);
+
 		if (origin === null) return new Response("Invalid state", { status: 400 });
+
 		// Query unchanged, so the preview sees exactly what Google sent.
 		return new Response(null, {
 			status: 302,

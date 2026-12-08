@@ -5,7 +5,8 @@ import { grantsFromEnvironment, normalizeEmail } from "./accessControl";
 import {
 	googleProvider,
 	type PreviewEnv,
-	storeArgsForPreview,
+	previewVerifierSignature,
+	verifierSignature,
 } from "./previewGoogle";
 
 function generateSecureToken(): string {
@@ -110,14 +111,22 @@ export { auth, signIn, signOut, isAuthenticated };
 
 // Convex Auth's own store handler. `_handler` is private Convex API, so keep
 // `@convex-dev/auth` and `convex` on versions where it still exists.
+type ConvexAuthStoreHandler = (
+	ctx: MutationCtx,
+	args: { args: unknown },
+	// oxlint-disable-next-line anti-slop/no-unknown-returns -- passed back to Convex Auth untouched
+) => Promise<unknown>;
+
 const convexAuthHandler = (
+	// SAFETY: the check below fails the deploy if `_handler` is ever missing.
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion
-	convexAuthStore as unknown as {
-		_handler?: (ctx: MutationCtx, args: { args: unknown }) => Promise<unknown>;
+	convexAuthStore as typeof convexAuthStore & {
+		_handler?: ConvexAuthStoreHandler;
 	}
 )._handler;
+
 // Fail the deploy, not the first sign-in, if an upgrade drops it.
-if (typeof convexAuthHandler !== "function") {
+if (!convexAuthHandler) {
 	throw new Error("Convex Auth's store no longer exposes `_handler`");
 }
 
@@ -133,8 +142,13 @@ export const store = internalMutation({
 	args: { args: v.any() },
 	// Whatever Convex Auth's handler returns for each call type.
 	returns: v.any(),
-	handler: async (ctx, fnArgs) =>
-		await convexAuthHandler(ctx, {
-			args: storeArgsForPreview(fnArgs.args, previewEnv()),
-		}),
+	handler: async (ctx, { args }) => {
+		const signature = verifierSignature.safeParse(args);
+
+		return await convexAuthHandler(ctx, {
+			args: signature.success
+				? previewVerifierSignature(signature.data, previewEnv())
+				: args,
+		});
+	},
 });
