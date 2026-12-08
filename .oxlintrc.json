@@ -11,7 +11,8 @@
     "promise"
   ],
   "jsPlugins": [
-    "eslint-plugin-react-you-might-not-need-an-effect"
+    "eslint-plugin-react-you-might-not-need-an-effect",
+    "./lint/staffer-plugin.mts"
   ],
   "categories": {
     "correctness": "error",
@@ -34,8 +35,7 @@
     "out/**",
     "build/**",
     "next-env.d.ts",
-    "convex/_generated/**",
-    "parser/.venv/**"
+    "convex/_generated/**"
   ],
   "rules": {
     "eqeqeq": [
@@ -182,7 +182,8 @@
         "ignoreLastCallback": true
       }
     ],
-    "oxc/no-map-spread": "off"
+    "oxc/no-map-spread": "off",
+    "staffer/no-trivial-function": "error"
   },
   "overrides": [
     {

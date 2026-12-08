@@ -42,12 +42,6 @@ next-env.d.ts
 
 TODO.md
 
-# python
-__pycache__/
-*.pyc
-.venv/
-.python-version
-
 # opennext / wrangler
 /.open-next/
 /.wrangler/

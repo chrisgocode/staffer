@@ -2,12 +2,17 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "nc-staffer-holiday-scraper",
   "main": "src/index.ts",
-  "compatibility_date": "2026-12-03",
+  // No later than the newest date the pinned Wrangler's local runtime supports,
+  // or `wrangler dev` refuses to start.
+  "compatibility_date": "2026-11-25",
   "workers_dev": false,
   "triggers": {
     "crons": ["0 6 * * 1"]
   },
+  // Secrets (CONVEX_API_KEY, GITHUB_TOKEN) are uploaded by the deploy job with
+  // --secrets-file. For a local run, put them in .dev.vars.
   "vars": {
-    "CONVEX_URL": "https://REPLACE-ME.convex.site"
+    "CONVEX_URL": "https://gallant-ibis-240.convex.site",
+    "GITHUB_REPOSITORY": "chrisgocode/staffer"
   }
 }
