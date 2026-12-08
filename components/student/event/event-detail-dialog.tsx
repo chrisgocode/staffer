@@ -141,19 +141,16 @@ export function EventDetailDialog({
 			(slot) => slot.startTime && slot.endTime,
 		);
 
-		if (validTimeslots.length > 0) {
-			for (const slot of validTimeslots) {
-				if (
-					slot.startTime < event.startTime ||
-					slot.endTime > event.endTime ||
-					slot.startTime >= slot.endTime
-				) {
-					toast.error("Invalid Time Range", {
-						description:
-							"Please select valid time ranges within the event hours",
-					});
-					return;
-				}
+		for (const slot of validTimeslots) {
+			if (
+				slot.startTime < event.startTime ||
+				slot.endTime > event.endTime ||
+				slot.startTime >= slot.endTime
+			) {
+				toast.error("Invalid Time Range", {
+					description: "Please select valid time ranges within the event hours",
+				});
+				return;
 			}
 		}
 
