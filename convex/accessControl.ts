@@ -16,12 +16,15 @@ export function grantsFromEnvironment(
 	] as const) {
 		for (const rawEmail of value?.split(",") ?? []) {
 			const email = normalizeEmail(rawEmail);
+
 			if (!email) continue;
 
 			const existingRole = grants.get(email);
+
 			if (existingRole && existingRole !== role) {
 				throw new Error(`${email} is listed as both ADMIN and STUDENT`);
 			}
+
 			grants.set(email, role);
 		}
 	}

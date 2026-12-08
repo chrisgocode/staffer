@@ -16,12 +16,13 @@ import {
 function generateSecureToken(): string {
 	const array = new Uint8Array(32);
 	crypto.getRandomValues(array);
+
 	return Array.from(array, (byte) => byte.toString(16).padStart(2, "0")).join(
 		"",
 	);
 }
 
-// Generate or regenerate calendar token for the current user
+/** Generate or regenerate calendar token for the current user */
 export const generateCalendarToken = mutation({
 	args: {},
 	returns: v.union(
@@ -46,7 +47,7 @@ export const generateCalendarToken = mutation({
 	},
 });
 
-// Get the calendar URL for the current user
+/** Get the calendar URL for the current user */
 export const getMyCalendarUrl = query({
 	args: {},
 	returns: v.union(
@@ -58,6 +59,7 @@ export const getMyCalendarUrl = query({
 	),
 	handler: async (ctx) => {
 		const identity = await getActiveIdentity(ctx);
+
 		if (!identity || identity.access.role !== "STUDENT") return null;
 		const { user } = identity;
 
@@ -75,7 +77,7 @@ export const getMyCalendarUrl = query({
 	},
 });
 
-// Internal query to fetch scheduled events and shifts for a given token
+/** Internal query to fetch scheduled events and shifts for a given token */
 export const getScheduledEventsForToken = internalQuery({
 	args: {
 		token: v.string(),
@@ -124,7 +126,9 @@ export const getScheduledEventsForToken = internalQuery({
 		if (!user) {
 			return [];
 		}
+
 		const access = await getUserAccess(ctx, user);
+
 		if (access?.status !== "ACTIVE" || access.role !== "STUDENT") {
 			return [];
 		}
@@ -168,6 +172,7 @@ export const getScheduledEventsForToken = internalQuery({
 				.filter((signup) => signup.status === "SCHEDULED")
 				.map(async (signup) => {
 					const event = await ctx.db.get("events", signup.eventId);
+
 					if (!event) return null;
 
 					return {
@@ -186,18 +191,7 @@ export const getScheduledEventsForToken = internalQuery({
 		);
 
 		results.push(
-			...(scheduledEvents.filter((e) => e !== null) as Array<{
-				type: "event";
-				signupId: Id<"signups">;
-				eventTitle: string;
-				eventDescription: string | undefined;
-				eventLocation: string;
-				eventDate: string;
-				eventStartTime: string;
-				eventEndTime: string;
-				timeslots: Array<{ startTime: string; endTime: string }>;
-				eventUpdatedAt: number;
-			}>),
+			...scheduledEvents.filter((e) => e !== null),
 		);
 
 		// Get all active schedules and find shifts for this user
@@ -239,7 +233,7 @@ export const getScheduledEventsForToken = internalQuery({
 	},
 });
 
-// Store scraped holidays
+/** Store scraped holidays */
 export const storeHolidays = internalMutation({
 	args: {
 		holidays: v.array(
@@ -302,7 +296,7 @@ export const storeHolidays = internalMutation({
 	},
 });
 
-// Get Monday holidays for date range
+/** Get Monday holidays for date range */
 export const getMondayHolidays = internalQuery({
 	args: {
 		startDate: v.string(),
@@ -329,6 +323,7 @@ export const getMondayHolidays = internalQuery({
 				`Invalid startDate: "${args.startDate}" is not a valid date`,
 			);
 		}
+
 		if (isNaN(end.getTime())) {
 			throw new Error(`Invalid endDate: "${args.endDate}" is not a valid date`);
 		}
@@ -336,13 +331,16 @@ export const getMondayHolidays = internalQuery({
 		return holidays
 			.filter((holiday) => {
 				const holidayDate = new Date(holiday.date);
+
 				// Skip holidays with invalid dates
 				if (isNaN(holidayDate.getTime())) {
 					console.warn(
 						`Skipping holiday with invalid date: "${holiday.date}" (name: "${holiday.name}")`,
 					);
+
 					return false;
 				}
+
 				return holidayDate >= start && holidayDate <= end;
 			})
 			.map((h) => ({
@@ -352,7 +350,7 @@ export const getMondayHolidays = internalQuery({
 	},
 });
 
-// Get all holidays (including recess days and substitution days) for date range
+/** Get all holidays (including recess days and substitution days) for date range */
 export const getHolidaysInRange = internalQuery({
 	args: {
 		startDate: v.string(),
@@ -374,6 +372,7 @@ export const getHolidaysInRange = internalQuery({
 				`Invalid startDate: "${args.startDate}" is not a valid date`,
 			);
 		}
+
 		if (isNaN(end.getTime())) {
 			throw new Error(`Invalid endDate: "${args.endDate}" is not a valid date`);
 		}
@@ -395,7 +394,7 @@ export const getHolidaysInRange = internalQuery({
 	},
 });
 
-// Store scraped semesters
+/** Store scraped semesters */
 export const storeSemesters = internalMutation({
 	args: {
 		semesters: v.array(
@@ -458,7 +457,7 @@ export const storeSemesters = internalMutation({
 	},
 });
 
-// Get semester dates by semester name
+/** Get semester dates by semester name */
 export const getSemesterDates = internalQuery({
 	args: {
 		semester: v.string(),

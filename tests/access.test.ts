@@ -5,6 +5,7 @@ import { newBackend, signIn, rejectionOf } from "./support/convex";
 async function setup() {
 	const t = newBackend();
 	const admin = await signIn(t, { name: "Ada Admin", role: "ADMIN" });
+
 	return { t, admin };
 }
 
@@ -51,6 +52,7 @@ describe("access grants", () => {
 
 	test("revoked users lose access immediately", async () => {
 		const { t } = await setup();
+
 		const revoked = await signIn(t, {
 			name: "Rae Revoked",
 			role: "ADMIN",
@@ -130,6 +132,7 @@ describe("access grants", () => {
 
 	test("promoting a student to admin clears event-manager delegation", async () => {
 		const { t, admin } = await setup();
+
 		const student = await signIn(t, {
 			name: "Sam Student",
 			role: "STUDENT",

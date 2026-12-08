@@ -22,12 +22,14 @@ export function StaffScheduleCalendar() {
 	const [weekOffset, setWeekOffset] = useState(0);
 	const semesterData = useQuery(api.schedule.schedule.listSemesters);
 	const [chosenSemester, setChosenSemester] = useState<string | null>(null);
+
 	// Unpublished edits. Until the admin edits a semester, it shows the
 	// published schedule as it changes.
 	const [draft, setDraft] = useState<{
 		semester: string;
 		shifts: Shift[];
 	} | null>(null);
+
 	const [isPublishing, setIsPublishing] = useState(false);
 	const [selectedShift, setSelectedShift] = useState<Shift | null>(null);
 	const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -52,9 +54,10 @@ export function StaffScheduleCalendar() {
 		setDraft((prev) => {
 			const current =
 				prev?.semester === selectedSemester ? prev.shifts : publishedShifts;
+
 			return {
 				semester: selectedSemester,
-				shifts: typeof update === "function" ? update(current) : update,
+				shifts: Array.isArray(update) ? update : update(current),
 			};
 		});
 	};
@@ -66,6 +69,7 @@ export function StaffScheduleCalendar() {
 		selectedSemester,
 		semesterDates,
 	});
+
 	const resizeHandlers = useShiftResize({
 		shifts,
 		onShiftsChange: setShifts,
@@ -91,6 +95,7 @@ export function StaffScheduleCalendar() {
 			staffMember = staffMembers.find(
 				(s) => s._id === dragDropHandlers.movingShift?.userId,
 			);
+
 			if (staffMember) {
 				classSchedule = staffMember.classSchedule ?? null;
 				preferences = staffMember.preferences?.schedule ?? null;
@@ -101,6 +106,7 @@ export function StaffScheduleCalendar() {
 			staffMember = staffMembers.find(
 				(s) => s._id === resizeHandlers.resizingShift?.userId,
 			);
+
 			if (staffMember) {
 				classSchedule = staffMember.classSchedule ?? null;
 				preferences = staffMember.preferences?.schedule ?? null;
@@ -112,6 +118,7 @@ export function StaffScheduleCalendar() {
 
 		// Return map of dayIndex -> BlockedTimeRange[]
 		const rangesMap: Record<number, BlockedTimeRange[]> = {};
+
 		for (let day = 0; day < 5; day++) {
 			rangesMap[day] = getAllBlockedRanges(
 				classSchedule ?? undefined,
@@ -121,6 +128,7 @@ export function StaffScheduleCalendar() {
 				semesterDates,
 			);
 		}
+
 		return rangesMap;
 	}, [
 		dragDropHandlers.draggedStaff,
@@ -134,6 +142,7 @@ export function StaffScheduleCalendar() {
 	const bringToFront = (shiftId: string) => {
 		setShifts((prev) => {
 			const maxZ = Math.max(...prev.map((s) => s.zIndex));
+
 			return prev.map((s) =>
 				s._id === shiftId ? { ...s, zIndex: maxZ + 1 } : s,
 			);
@@ -143,6 +152,7 @@ export function StaffScheduleCalendar() {
 	const handleShiftClick = (shiftId: string) => {
 		bringToFront(shiftId);
 		const shift = shifts.find((s) => s._id === shiftId);
+
 		if (shift) {
 			setSelectedShift(shift);
 			setIsDialogOpen(true);
@@ -168,6 +178,7 @@ export function StaffScheduleCalendar() {
 
 	const handlePublish = async () => {
 		setIsPublishing(true);
+
 		try {
 			await publishSchedule({
 				semester: selectedSemester,
@@ -213,6 +224,7 @@ export function StaffScheduleCalendar() {
 		const sortedShifts = normalizedShifts.toSorted((a, b) =>
 			sortKey(a).localeCompare(sortKey(b)),
 		);
+
 		const sortedPublished = normalizedPublished.toSorted((a, b) =>
 			sortKey(a).localeCompare(sortKey(b)),
 		);
@@ -221,6 +233,7 @@ export function StaffScheduleCalendar() {
 		for (let i = 0; i < sortedShifts.length; i++) {
 			const a = sortedShifts[i];
 			const b = sortedPublished[i];
+
 			if (
 				a.userId !== b.userId ||
 				a.dayOfWeek !== b.dayOfWeek ||

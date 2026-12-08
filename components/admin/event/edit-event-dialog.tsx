@@ -79,6 +79,7 @@ function EditEventForm({
 			toast.error("Invalid Spots", {
 				description: "Total spots must be greater than 0",
 			});
+
 			return;
 		}
 
@@ -96,8 +97,8 @@ function EditEventForm({
 				toast.success("Event Updated", {
 					description: "The event has been successfully updated",
 				}),
-			(error: unknown) =>
-				toast.error(getConvexErrorMessage(error, "Failed to update event")),
+			(cause: unknown) =>
+				toast.error(getConvexErrorMessage(cause, "Failed to update event")),
 		);
 
 		onOpenChange(false);

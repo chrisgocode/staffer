@@ -9,11 +9,14 @@ const ORIGIN = "https://happy-animal-123.convex.site";
 function sign(origin: string | undefined, secret: string | undefined) {
 	const env = { ...process.env };
 	delete env.PREVIEW_OAUTH_STATE_SECRET;
+
 	if (secret !== undefined) env.PREVIEW_OAUTH_STATE_SECRET = secret;
+
 	const result = Bun.spawnSync(
 		["bun", SCRIPT, ...(origin === undefined ? [] : [origin])],
 		{ env },
 	);
+
 	return {
 		exitCode: result.exitCode,
 		stdout: result.stdout.toString().trim(),

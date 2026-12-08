@@ -18,17 +18,21 @@ import {
 import { newBackend } from "./support/convex";
 
 const PREVIEW_SITE = "https://happy-animal-123.convex.site";
+
 const FORWARDER =
 	"https://prod-animal-456.convex.site/api/preview-oauth/callback/google";
+
 // Shaped like a real signed state, which has a dot in it.
 const STATE = "aHR0cHM6Ly9oYXBweS1hbmltYWwtMTIzLmNvbnZleC5zaXRl.c2lnbmF0dXJl";
 const ISSUER = "https://accounts.google.com";
 const TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token";
 const CLIENT_ID = "preview-client-id";
+
 const PREVIEW_ENV = {
 	PREVIEW_OAUTH_CALLBACK_URL: FORWARDER,
 	PREVIEW_OAUTH_STATE: STATE,
 };
+
 const TEST_ENV = {
 	CONVEX_SITE_URL: PREVIEW_SITE,
 	AUTH_GOOGLE_ID: CLIENT_ID,
@@ -41,11 +45,12 @@ function stubFetch(respond: (url: string, init?: RequestInit) => Response) {
 		Promise.resolve(
 			respond(input instanceof Request ? input.url : String(input), init),
 		);
+
 	// Bun's fetch type has a `preconnect` member the code under test never uses.
 	globalThis.fetch = Object.assign(fakeFetch, { preconnect: () => {} });
 }
 
-function base64UrlJson(value: object) {
+function base64UrlJson(value: Record<string, string | number>) {
 	return Buffer.from(JSON.stringify(value)).toString("base64url");
 }
 
@@ -62,6 +67,7 @@ function stubGoogle() {
 				code_challenge_methods_supported: ["S256"],
 			});
 		}
+
 		if (url === TOKEN_ENDPOINT) {
 			tokenRequests.push(
 				new URLSearchParams(
@@ -69,6 +75,7 @@ function stubGoogle() {
 				),
 			);
 			const now = Math.floor(Date.now() / 1000);
+
 			const idToken = [
 				base64UrlJson({ alg: "RS256" }),
 				base64UrlJson({
@@ -82,14 +89,17 @@ function stubGoogle() {
 				}),
 				"signature",
 			].join(".");
+
 			return Response.json({
 				access_token: "access-token",
 				token_type: "Bearer",
 				id_token: idToken,
 			});
 		}
+
 		throw new Error(`Unexpected request to ${url}`);
 	});
+
 	return tokenRequests;
 }
 
@@ -105,11 +115,12 @@ function cookieJar(cookies: Array<{ name: string; value: string }>) {
 function rejection(promise: Promise<unknown>) {
 	return promise.then(
 		() => null,
-		(error: unknown) => error,
+		(cause: unknown) => cause,
 	);
 }
 
 const realFetch = globalThis.fetch;
+
 const savedEnv = Object.fromEntries(
 	Object.keys(TEST_ENV).map((key) => [key, process.env[key]]),
 );
@@ -123,6 +134,7 @@ afterEach(() => {
 		if (value === undefined) delete process.env[key];
 		else process.env[key] = value;
 	}
+
 	globalThis.fetch = realFetch;
 	// Undoes the console spies.
 	mock.restore();
@@ -165,6 +177,7 @@ describe("Google sign-in on a preview", () => {
 			cookieJar(signIn.cookies),
 			await previewOptions(),
 		);
+
 		expect(tokenRequests).toHaveLength(1);
 		expect(tokenRequests[0].get("redirect_uri")).toBe(FORWARDER);
 		expect(tokenRequests[0].get("code")).toBe("google-code");
@@ -185,6 +198,7 @@ describe("Google sign-in on a preview", () => {
 				signature: callback.signature,
 			},
 		});
+
 		const account = await t.run((ctx) =>
 			ctx.db
 				.query("authAccounts")
@@ -193,6 +207,7 @@ describe("Google sign-in on a preview", () => {
 				)
 				.unique(),
 		);
+
 		expect(account).not.toBeNull();
 	});
 

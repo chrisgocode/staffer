@@ -11,13 +11,16 @@ import { api } from "@/convex/_generated/api";
 export default function SchedulePage() {
 	const router = useRouter();
 	const user = useQuery(api.users.getCurrentUser);
+
 	const hasActiveAccess =
 		user?.accessStatus === "ACTIVE" && user.role === "ADMIN";
+
 	const isLoading = user === undefined;
 
 	useEffect(() => {
 		if (isLoading || hasActiveAccess) return;
 		let destination: "/" | "/admin" | "/unauthorized" = "/";
+
 		if (user?.accessStatus === "REVOKED") destination = "/unauthorized";
 		else if (user) destination = "/admin";
 		router.replace(destination);
