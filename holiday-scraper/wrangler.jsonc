@@ -6,6 +6,13 @@
   // or `wrangler dev` refuses to start.
   "compatibility_date": "2026-11-25",
   "workers_dev": false,
+  // Persist console output and invocation logs to the Workers dashboard.
+  "observability": {
+    "logs": {
+      "enabled": true,
+      "invocation_logs": true
+    }
+  },
   "triggers": {
     "crons": ["0 6 * * 1"]
   },
