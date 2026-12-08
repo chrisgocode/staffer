@@ -3,7 +3,7 @@
 import { useQuery } from "convex/react";
 import { ArrowLeft } from "lucide-react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { AdminHeader } from "@/components/admin/admin-header";
 import { CreateEventDialog } from "@/components/admin/event/create-event-dialog";
 import { EditEventDialog } from "@/components/admin/event/edit-event-dialog";
@@ -24,14 +24,15 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { api } from "@/convex/_generated/api";
 import { useEventManagement } from "@/hooks/use-event-management";
+import { useRequireAccess } from "@/hooks/use-require-access";
+import { PAGE_ACCESS } from "@/lib/access";
 
 export default function EventDetailPage() {
 	const routeParams = useParams<{ id: string }>();
-	const user = useQuery(api.users.getCurrentUser);
 
-	const hasActiveAccess =
-		user?.accessStatus === "ACTIVE" &&
-		(user.role === "ADMIN" || user.canManageEvents);
+	const { user, isAllowed: hasActiveAccess } = useRequireAccess(
+		PAGE_ACCESS.adminEvents,
+	);
 
 	const events = useQuery(
 		api.events.listEvents,
@@ -64,11 +65,6 @@ export default function EventDetailPage() {
 		confirmRemoveStudent,
 		handleDeleteEvent,
 	} = useEventManagement(event?._id);
-
-	useEffect(() => {
-		if (user === undefined || hasActiveAccess) return;
-		router.replace(user?.accessStatus === "REVOKED" ? "/unauthorized" : "/");
-	}, [user, hasActiveAccess, router]);
 
 	if (isLoading || !hasActiveAccess) {
 		return (

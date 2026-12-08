@@ -2,7 +2,7 @@
 
 import { useQuery } from "convex/react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import { EventCalendar } from "@/components/event-calendar";
 import { EventDetailDialog } from "@/components/student/event/event-detail-dialog";
 import { UpcomingEventsList } from "@/components/student/event/upcoming-events-list";
@@ -10,14 +10,16 @@ import { StudentHeader } from "@/components/student/student-header";
 import { api } from "@/convex/_generated/api";
 import { useCalendarPreferences } from "@/hooks/use-calendar-preferences";
 import type { Event } from "@/lib/types";
+import { useRequireAccess } from "@/hooks/use-require-access";
+import { PAGE_ACCESS } from "@/lib/access";
 
 export default function StudentDashboard() {
 	const router = useRouter();
 	const searchParams = useSearchParams();
-	const user = useQuery(api.users.getCurrentUser);
 
-	const hasActiveAccess =
-		user?.accessStatus === "ACTIVE" && user.role === "STUDENT";
+	const { user, isAllowed: hasActiveAccess } = useRequireAccess(
+		PAGE_ACCESS.student,
+	);
 
 	const rawEvents = useQuery(
 		api.events.listEvents,
@@ -60,11 +62,6 @@ export default function StudentDashboard() {
 	}, [eventId, events]);
 
 	const dialogOpen = !!selectedEvent;
-
-	useEffect(() => {
-		if (isLoading || hasActiveAccess) return;
-		router.replace(user?.accessStatus === "REVOKED" ? "/unauthorized" : "/");
-	}, [user, isLoading, hasActiveAccess, router]);
 
 	if (isLoading || !hasActiveAccess) {
 		return (

@@ -1,34 +1,13 @@
 "use client";
 
-import { useQuery } from "convex/react";
-import { useRouter } from "next/navigation";
-import { useEffect } from "react";
 import { DemoSignIn } from "@/components/auth/demo-sign-in";
 import { GoogleSignIn } from "@/components/auth/google-sign-in";
 import { Spinner } from "@/components/ui/spinner";
-import { api } from "@/convex/_generated/api";
+import { useRequireAccess } from "@/hooks/use-require-access";
+import { PAGE_ACCESS } from "@/lib/access";
 
 export default function HomePage() {
-	const router = useRouter();
-	const user = useQuery(api.users.getCurrentUser);
-
-	useEffect(() => {
-		if (user === undefined) return; // loading state
-
-		if (!user) return; // unauthenticated, show sign-in
-
-		if (user.accessStatus !== "ACTIVE") {
-			router.replace("/unauthorized");
-
-			return;
-		}
-
-		// Send admins and event managers to admin dashboard, students to student dashboard
-		const isEventManager =
-			user.role === "ADMIN" || user.canManageEvents;
-
-		router.replace(isEventManager ? "/admin" : "/student");
-	}, [user, router]);
+	const { user } = useRequireAccess(PAGE_ACCESS.landing);
 
 	if (user === undefined) {
 		return (

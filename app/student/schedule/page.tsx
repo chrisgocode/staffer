@@ -1,23 +1,15 @@
 "use client";
 
-import { useQuery } from "convex/react";
-import { useRouter } from "next/navigation";
-import { useEffect } from "react";
 import { ReadOnlyScheduleCalendar } from "@/components/student/read-only-schedule-calendar";
 import { StudentHeader } from "@/components/student/student-header";
 import { Spinner } from "@/components/ui/spinner";
-import { api } from "@/convex/_generated/api";
+import { useRequireAccess } from "@/hooks/use-require-access";
+import { PAGE_ACCESS } from "@/lib/access";
 
 export default function StudentSchedulePage() {
-	const router = useRouter();
-	const user = useQuery(api.users.getCurrentUser);
-
-	const canViewSchedule =
-		user?.accessStatus === "ACTIVE" && user.role === "STUDENT";
-
-	useEffect(() => {
-		if (user !== undefined && !canViewSchedule) router.replace("/unauthorized");
-	}, [canViewSchedule, router, user]);
+	const { user, isAllowed: canViewSchedule } = useRequireAccess(
+		PAGE_ACCESS.student,
+	);
 
 	if (user === undefined) {
 		return (

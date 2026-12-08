@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery } from "convex/react";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { AdminHeader } from "@/components/admin/admin-header";
 import { CreateEventDialog } from "@/components/admin/event/create-event-dialog";
@@ -22,14 +22,15 @@ import { api } from "@/convex/_generated/api";
 import { useCalendarPreferences } from "@/hooks/use-calendar-preferences";
 import type { Id } from "@/convex/_generated/dataModel";
 import type { Event } from "@/lib/types";
+import { useRequireAccess } from "@/hooks/use-require-access";
+import { PAGE_ACCESS } from "@/lib/access";
 
 export default function AdminDashboard() {
 	const router = useRouter();
-	const user = useQuery(api.users.getCurrentUser);
 
-	const hasActiveAccess =
-		user?.accessStatus === "ACTIVE" &&
-		(user.role === "ADMIN" || user.canManageEvents);
+	const { user, isAllowed: hasActiveAccess } = useRequireAccess(
+		PAGE_ACCESS.adminEvents,
+	);
 
 	const events =
 		useQuery(api.events.listEvents, hasActiveAccess ? {} : "skip") ?? [];
@@ -64,11 +65,6 @@ export default function AdminDashboard() {
 		handleEnlargeToggle,
 		handleViewChange,
 	} = useCalendarPreferences(user?.preferences?.ui?.calendar);
-
-	useEffect(() => {
-		if (isLoading || hasActiveAccess) return;
-		router.replace(user?.accessStatus === "REVOKED" ? "/unauthorized" : "/");
-	}, [user, isLoading, hasActiveAccess, router]);
 
 	if (isLoading || !hasActiveAccess) {
 		return (

@@ -12,7 +12,7 @@ import {
 	Trash2,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { StudentHeader } from "@/components/student/student-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -50,6 +50,8 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
+import { useRequireAccess } from "@/hooks/use-require-access";
+import { PAGE_ACCESS } from "@/lib/access";
 
 type DayOfWeek = "monday" | "tuesday" | "wednesday" | "thursday" | "friday";
 
@@ -84,10 +86,9 @@ function dayButtonClass(isSelected: boolean, hasPreferences: boolean) {
 }
 
 export default function Settings() {
-	const user = useQuery(api.users.getCurrentUser);
-
-	const hasActiveAccess =
-		user?.accessStatus === "ACTIVE" && user.role === "STUDENT";
+	const { user, isAllowed: hasActiveAccess } = useRequireAccess(
+		PAGE_ACCESS.student,
+	);
 
 	const semesterData = useQuery(
 		api.schedule.schedule.listSemesters,
@@ -158,11 +159,6 @@ export default function Settings() {
 	];
 
 	const calendarURL = getCalendarURL;
-
-	useEffect(() => {
-		if (user === undefined || hasActiveAccess) return;
-		router.replace(user?.accessStatus === "REVOKED" ? "/unauthorized" : "/");
-	}, [user, hasActiveAccess, router]);
 
 	const handleEditClick = (e: React.MouseEvent) => {
 		e.preventDefault();
@@ -331,7 +327,7 @@ export default function Settings() {
 		}
 	};
 
-	if (!hasActiveAccess || !calendarURL) {
+	if (!user || !hasActiveAccess || !calendarURL) {
 		return (
 			<div>
 				<Spinner />
