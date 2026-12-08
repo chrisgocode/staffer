@@ -91,7 +91,7 @@ describe("calendar ICS feed", () => {
 				.query("accessGrants")
 				.withIndex("by_user", (q) => q.eq("userId", student.userId))
 				.unique()
-				.then((grant) => ctx.db.patch("accessGrants", grant!._id, { status: "REVOKED" })),
+				.then((grant) => ctx.db.patch("accessGrants", grant!._id, { status: "REVOKED", canManageEvents: undefined })),
 		);
 		expect(vevents((await fetchFeed(fresh)).ics)).toEqual([]);
 	});

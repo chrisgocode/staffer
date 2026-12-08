@@ -12,16 +12,6 @@ import {
 	requireStudent,
 } from "./permissions";
 
-// Generate a cryptographically secure random token
-function generateSecureToken(): string {
-	const array = new Uint8Array(32);
-	crypto.getRandomValues(array);
-
-	return Array.from(array, (byte) => byte.toString(16).padStart(2, "0")).join(
-		"",
-	);
-}
-
 /** Sign up for an event */
 export const signupForEvent = mutation({
 	args: {
@@ -33,12 +23,6 @@ export const signupForEvent = mutation({
 	handler: async (ctx, args) => {
 		const { user } = await requireStudent(ctx);
 		const userId = user._id;
-
-		// Auto-generate calendar token if user doesn't have one
-		if (!user.calendarToken) {
-			const token = generateSecureToken();
-			await ctx.db.patch("users", userId, { calendarToken: token });
-		}
 
 		// Check if event exists
 		const event = await ctx.db.get("events", args.eventId);

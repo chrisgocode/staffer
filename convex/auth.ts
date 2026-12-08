@@ -1,22 +1,14 @@
 import { convexAuth } from "@convex-dev/auth/server";
 import { v } from "convex/values";
 import { internalMutation, type MutationCtx } from "./_generated/server";
-import { grantsFromEnvironment, normalizeEmail } from "./accessControl";
+import { normalizeEmail } from "./accessControl";
+import { saveGrant, stateOf } from "./grantLifecycle";
 import {
 	googleProvider,
 	type PreviewEnv,
 	previewVerifierSignature,
 	verifierSignature,
 } from "./previewGoogle";
-
-function generateSecureToken(): string {
-	const array = new Uint8Array(32);
-	crypto.getRandomValues(array);
-
-	return Array.from(array, (byte) => byte.toString(16).padStart(2, "0")).join(
-		"",
-	);
-}
 
 function previewEnv(): PreviewEnv {
 	return {
@@ -48,7 +40,7 @@ const {
 				.withIndex("by_user", (q) => q.eq("userId", args.userId))
 				.unique();
 
-			let grant = await db
+			const grant = await db
 				.query("accessGrants")
 				.withIndex("by_email", (q) => q.eq("email", email))
 				.unique();
@@ -57,51 +49,28 @@ const {
 				throw new Error("This account is linked to another access grant");
 			}
 
-			if (!grant) {
-				// remove after grants are migrated.
-				const role = grantsFromEnvironment(
-					process.env.ADMIN_EMAILS,
-					process.env.STUDENT_EMAILS,
-				).get(email);
-
-				// Finish authentication so the app can route denied users to /unauthorized.
-				if (!role) return;
-				const user = await db.get(args.userId);
-
-				const grantId = await db.insert("accessGrants", {
-					email,
-					role,
-					status: "ACTIVE",
-					canManageEvents:
-						role === "STUDENT" && (user?.canManageEvents ?? false),
-					userId: args.userId,
-				});
-
-				grant = await db.get(grantId);
-			}
+			// No grant: finish authentication so the app can route denied users to /unauthorized.
+			if (!grant) return;
 
 			const signedInUser = await db.get(args.userId);
 
-			if (signedInUser?.customName && signedInUser.customName !== signedInUser.name) {
+			if (!signedInUser) throw new Error("User profile was not created");
+
+			if (signedInUser.customName && signedInUser.customName !== signedInUser.name) {
 				await db.patch(args.userId, { name: signedInUser.customName });
 			}
 
-			if (!grant || grant.status !== "ACTIVE") return;
+			if (grant.status !== "ACTIVE") return;
 
 			if (grant.userId && grant.userId !== args.userId) {
 				throw new Error("This access grant is linked to another account");
 			}
 
-			const user = await db.get(args.userId);
-
-			if (!user) throw new Error("User profile was not created");
-
-			await db.patch(grant._id, { userId: args.userId });
-			await db.patch(args.userId, {
-				calendarToken:
-					grant.role === "STUDENT"
-						? (user.calendarToken ?? generateSecureToken())
-						: undefined,
+			await saveGrant(db, {
+				email: grant.email,
+				grant,
+				userId: args.userId,
+				state: stateOf(grant),
 			});
 		},
 	},

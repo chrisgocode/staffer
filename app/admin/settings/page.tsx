@@ -83,7 +83,6 @@ export default function Settings() {
 		);
 	});
 
-	const migrateFromEnvironment = useMutation(api.access.migrateFromEnvironment);
 	const router = useRouter();
 	const [accessQuery, setAccessQuery] = useState("");
 	const [showRevokedUsers, setShowRevokedUsers] = useState(false);
@@ -198,18 +197,6 @@ export default function Settings() {
 		}
 	};
 
-	const handleMigration = async () => {
-		try {
-			const result = await migrateFromEnvironment({});
-			toast.success(
-				`Imported ${result.linkedUsers + result.awaitingFirstSignIn} access grants`,
-			);
-		} catch (error) {
-			console.error(error);
-			toast.error(getConvexErrorMessage(error, "Could not import whitelist"));
-		}
-	};
-
 	const handleEventManagerChange = async (
 		userId: Id<"users">,
 		canManageEvents: boolean,
@@ -313,20 +300,6 @@ export default function Settings() {
 									<Spinner />
 								</div>
 							)}
-							{grants?.length === 0 && (
-								<div className="flex flex-col items-start gap-3 rounded-lg border border-dashed p-4 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-									<span>
-										Import the current whitelist before managing access.
-									</span>
-									<Button
-										variant="outline"
-										size="sm"
-										onClick={() => void handleMigration()}
-									>
-										Import whitelist
-									</Button>
-								</div>
-							)}
 							{grants !== undefined && grants.length > 0 && (
 								<div className="space-y-3">
 									<div className="flex items-center gap-3">
@@ -374,13 +347,11 @@ export default function Settings() {
 											tabIndex={0}
 										>
 											{matchingGrants.map((grant) => {
-												const isPending =
-													grant.status === "ACTIVE" && !grant.hasSignedIn;
-
-												let statusLabel = "Active";
-
-												if (grant.status === "REVOKED") statusLabel = "Revoked";
-												else if (isPending) statusLabel = "Awaiting sign-in";
+												const statusLabel = {
+													ACTIVE: "Active",
+													AWAITING_SIGN_IN: "Awaiting sign-in",
+													REVOKED: "Revoked",
+												}[grant.state];
 
 												return (
 													<div

@@ -66,6 +66,6 @@ GitHub repository secrets:
 
 GitHub repository variables: `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` (from `.vercel/project.json` after `vercel link`), and `CLOUDFLARE_ACCOUNT_ID`.
 
-In Convex, set the project's default environment variables for preview deployments (`AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `JWT_PRIVATE_KEY`, `JWKS`, `ADMIN_EMAILS`, `STUDENT_EMAILS`, `HTTP_API_KEY`) so each new preview backend starts configured.
+In Convex, set the project's default environment variables for preview deployments (`AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `JWT_PRIVATE_KEY`, `JWKS`, `HTTP_API_KEY`) so each new preview backend starts configured.
 
 In Vercel, `vercel.json` sets the build command to `bun run build`, so Vercel never runs `convex deploy` itself; the workflows pass `NEXT_PUBLIC_CONVEX_URL` to every deployment.
