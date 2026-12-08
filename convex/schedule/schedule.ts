@@ -2,6 +2,8 @@ import { ConvexError, v } from "convex/values";
 import { dateInNewYork } from "../../lib/read-only-schedule";
 import { resolveStudentSemesters } from "../../lib/semester-schedule";
 import { internalMutation, mutation, query } from "../_generated/server";
+import { classValidator } from "./state";
+import { finishUpload } from "./upload";
 import {
 	getActiveIdentity,
 	getUserAccess,
@@ -51,51 +53,18 @@ function assertValidShift(dayOfWeek: number, startTime: string, endTime: string)
 	}
 }
 
-/**
- * Applies a parsed schedule upload. Only the user's latest pending upload is
- * applied; an upload superseded or deleted while parsing is ignored. A PDF
- * with no classes is discarded and the previous schedule stays in force.
- */
+/** Applies a parsed schedule upload; see `finishUpload` in ./upload.ts. */
 export const finishScheduleUpload = internalMutation({
 	args: {
 		userId: v.id("users"),
 		storageId: v.id("_storage"),
-		classSchedule: v.array(
-			v.object({
-				days: v.string(),
-				startTime: v.string(),
-				endTime: v.string(),
-				dates: v.string(),
-			}),
-		),
+		classSchedule: v.array(classValidator),
 	},
 	returns: v.null(),
 	handler: async (ctx, args) => {
-		const user = await ctx.db.get("users", args.userId);
-
-		if (!user || user.pendingScheduleFileId !== args.storageId) return null;
-
-		const filename = user.pendingScheduleFilename;
-
-		if (args.classSchedule.length === 0) {
-			await ctx.storage.delete(args.storageId);
-			await ctx.db.patch("users", user._id, {
-				pendingScheduleFileId: undefined,
-				pendingScheduleFilename: undefined,
-				scheduleUploadError: `No classes were found in ${filename ?? "that PDF"}. Your previous schedule was kept.`,
-			});
-
-			return null;
-		}
-
-		if (user.scheduleFileId) await ctx.storage.delete(user.scheduleFileId);
-		await ctx.db.patch("users", user._id, {
-			scheduleFileId: args.storageId,
-			scheduleFilename: filename,
-			classSchedule: args.classSchedule,
-			pendingScheduleFileId: undefined,
-			pendingScheduleFilename: undefined,
-			scheduleUploadError: undefined,
+		await finishUpload(ctx, args.userId, {
+			storageId: args.storageId,
+			classes: args.classSchedule,
 		});
 
 		return null;
@@ -452,7 +421,7 @@ export const getStaffMembers = query({
 				_id: user._id,
 				name: user.name,
 				email: user.email,
-				classSchedule: user.classSchedule,
+				classSchedule: user.schedule?.current?.classes,
 				preferences: user.preferences,
 			}));
 	},
@@ -499,7 +468,7 @@ export const publishSchedule = mutation({
 
 			// Validate against class schedule only - preferences are informational only
 			const blockedRanges = getAllBlockedRanges(
-				user.classSchedule,
+				user.schedule?.current?.classes,
 				undefined, // Ignore preferences - admins can schedule over them
 				args.semester,
 				dayOfWeek,

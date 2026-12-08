@@ -49,7 +49,18 @@ export async function signIn(
 	const email = `${name.toLowerCase().replaceAll(" ", ".")}@bu.edu`;
 
 	const userId = await t.run(async (ctx) => {
-		const id = await ctx.db.insert("users", { name, email, classSchedule });
+		const id = await ctx.db.insert("users", {
+			name,
+			email,
+			schedule: classSchedule && {
+				current: {
+					fileId: await ctx.storage.store(
+						new Blob(["%PDF"], { type: "application/pdf" }),
+					),
+					classes: classSchedule,
+				},
+			},
+		});
 
 		if (status === "REVOKED") {
 			await ctx.db.insert("accessGrants", {

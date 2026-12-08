@@ -472,11 +472,11 @@ export default function Settings() {
 								Class Schedule
 							</Label>
 							<div className="flex flex-col gap-2">
-								{user.scheduleFileId ? (
+								{user.schedule?.current ? (
 									<div className="flex items-center gap-2 p-4 border rounded-md">
 										<FileText className="h-5 w-5 text-muted-foreground" />
 										<span className="flex-1 text-sm">
-											{user.scheduleFilename || "schedule.pdf"}
+											{user.schedule.current.filename || "schedule.pdf"}
 										</span>
 										{scheduleUrl && (
 											<Button
@@ -529,16 +529,16 @@ export default function Settings() {
 									</Dropzone>
 								)}
 							</div>
-							{user.pendingScheduleFileId && (
+							{user.schedule?.upload?.kind === "parsing" && (
 								<p className="text-sm text-muted-foreground">
-									Reading {user.pendingScheduleFilename ?? "your schedule"}…
+									Reading {user.schedule.upload.filename ?? "your schedule"}…
 								</p>
 							)}
-							{user.scheduleUploadError && (
+							{user.schedule?.upload?.kind === "rejected" && (
 								<Alert variant="destructive">
 									<AlertCircleIcon />
 									<AlertTitle>Schedule not updated</AlertTitle>
-									<AlertDescription>{user.scheduleUploadError}</AlertDescription>
+									<AlertDescription>{user.schedule.upload.message}</AlertDescription>
 								</Alert>
 							)}
 							<p className="text-xs text-muted-foreground">

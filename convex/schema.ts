@@ -1,6 +1,7 @@
 import { authTables } from "@convex-dev/auth/server";
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
+import { scheduleValidator } from "./schedule/state";
 
 const roleValidator = v.union(v.literal("ADMIN"), v.literal("STUDENT"));
 
@@ -31,10 +32,14 @@ export default defineSchema({
 		role: v.optional(roleValidator),
 		canManageEvents: v.optional(v.boolean()),
 		calendarToken: v.optional(v.string()),
+		schedule: v.optional(scheduleValidator),
+		// Legacy schedule fields (`classSchedule` below is one too). `schedule`
+		// replaces them, and
+		// `internal.schedule.migrate.migrateScheduleState` moves each user
+		// across. Delete them once it reports nothing left to migrate; see
+		// docs/migrations/schedule-upload-state.md.
 		scheduleFileId: v.optional(v.id("_storage")),
 		scheduleFilename: v.optional(v.string()),
-		// A new schedule PDF waiting to be parsed. It replaces scheduleFileId
-		// only once parsing finds classes in it.
 		pendingScheduleFileId: v.optional(v.id("_storage")),
 		pendingScheduleFilename: v.optional(v.string()),
 		scheduleUploadError: v.optional(v.string()),
@@ -119,6 +124,8 @@ export default defineSchema({
 		.index("by_role", ["role"])
 		.index("by_calendar_token", ["calendarToken"])
 		.index("by_image_id", ["imageId"])
+		.index("by_current_schedule_file_id", ["schedule.current.fileId"])
+		.index("by_upload_file_id", ["schedule.upload.fileId"])
 		.index("by_schedule_file_id", ["scheduleFileId"])
 		.index("by_pending_schedule_file_id", ["pendingScheduleFileId"]),
 
