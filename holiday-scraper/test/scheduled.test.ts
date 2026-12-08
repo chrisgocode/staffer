@@ -19,6 +19,8 @@ const sentBody = z
 		title: z.string().optional(),
 		labels: z.array(z.string()).optional(),
 		body: z.string().optional(),
+		state: z.string().optional(),
+		state_reason: z.string().optional(),
 	})
 	.optional();
 
@@ -98,6 +100,8 @@ function github(method: string, url: URL): Response {
 
 	if (method === "POST") return Response.json({ number: 1 }, { status: 201 });
 
+	if (method === "PATCH") return Response.json({ number: 1 });
+
 	return new Response("not found", { status: 404 });
 }
 
@@ -144,11 +148,69 @@ function issueText(request: SentRequest | undefined): string {
 
 function githubWrites() {
 	return requests.filter(
-		(r) => r.url.hostname === "api.github.com" && r.method === "POST",
+		(r) => r.url.hostname === "api.github.com" && r.method !== "GET",
 	);
 }
 
 describe("a healthy run", () => {
+	test("closes the open failure issue with a comment saying the run succeeded", async () => {
+		world.openIssues = [
+			{ number: 3, title: "Some other issue", labels: [] },
+			{ number: 12, title: "Holiday scraper run failed", labels: ["bug"] },
+		];
+
+		await run();
+
+		const [comment, close, ...others] = githubWrites();
+		expect(others).toEqual([]);
+		expect(comment?.method).toBe("POST");
+		expect(comment?.url.pathname).toBe("/repos/owner/repo/issues/12/comments");
+		expect(issueText(comment)).toBe("Run on 2026-12-07 succeeded");
+		expect(close?.method).toBe("PATCH");
+		expect(close?.url.pathname).toBe("/repos/owner/repo/issues/12");
+		expect(close?.body).toMatchObject({
+			state: "closed",
+			state_reason: "completed",
+		});
+	});
+
+	test("closes the open layout-changed issue once the layout matches again", async () => {
+		world.openIssues = [
+			{ number: 7, title: "BU calendar layout changed", labels: [] },
+		];
+
+		await run();
+
+		expect(githubWrites().map((w) => `${w.method} ${w.url.pathname}`)).toEqual([
+			"POST /repos/owner/repo/issues/7/comments",
+			"PATCH /repos/owner/repo/issues/7",
+		]);
+	});
+
+	test("closes both issues when both are open", async () => {
+		world.openIssues = [
+			{ number: 7, title: "BU calendar layout changed", labels: [] },
+			{ number: 12, title: "Holiday scraper run failed", labels: ["bug"] },
+		];
+
+		await run();
+
+		expect(githubWrites().map((w) => `${w.method} ${w.url.pathname}`)).toEqual([
+			"POST /repos/owner/repo/issues/12/comments",
+			"PATCH /repos/owner/repo/issues/12",
+			"POST /repos/owner/repo/issues/7/comments",
+			"PATCH /repos/owner/repo/issues/7",
+		]);
+	});
+
+	test("still succeeds when GitHub is down", async () => {
+		world.gitHubIsDown = true;
+
+		await run();
+
+		expect(uploadsTo("/calendar/uploadHolidays")).toHaveLength(1);
+	});
+
 	test("uploads semesters and holidays to Convex with the Bearer key", async () => {
 		await run();
 
@@ -218,6 +280,18 @@ describe("a failed check", () => {
 		world.gitHubIsDown = true;
 
 		expect(await failure()).toMatch(/semester-bounds/);
+	});
+
+	test("leaves the open layout-changed issue open", async () => {
+		world.openIssues = [
+			{ number: 7, title: "BU calendar layout changed", labels: [] },
+		];
+
+		await failure();
+
+		expect(githubWrites().map((w) => `${w.method} ${w.url.pathname}`)).toEqual([
+			"POST /repos/owner/repo/issues",
+		]);
 	});
 });
 
@@ -317,5 +391,19 @@ describe("a drifted layout that still passes every check", () => {
 
 		expect(githubWrites()).toEqual([]);
 		expect(uploadsTo("/calendar/uploadHolidays")).toHaveLength(1);
+	});
+
+	test("closes the open failure issue, since the run succeeded", async () => {
+		world.openIssues = [
+			{ number: 12, title: "Holiday scraper run failed", labels: ["bug"] },
+		];
+
+		await run();
+
+		expect(githubWrites().map((w) => `${w.method} ${w.url.pathname}`)).toEqual([
+			"POST /repos/owner/repo/issues/12/comments",
+			"PATCH /repos/owner/repo/issues/12",
+			"POST /repos/owner/repo/issues",
+		]);
 	});
 });

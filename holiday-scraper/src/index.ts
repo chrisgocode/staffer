@@ -1,6 +1,6 @@
 import { type CalendarReport, readCalendar } from "./calendar";
 import { type ConvexEnv, uploadHolidays, uploadSemesters } from "./convex";
-import { type GitHubEnv, reportIssue } from "./github";
+import { type GitHubEnv, reportIssue, resolveIssue } from "./github";
 import { fetchOrExplain, messageOf } from "./http";
 import { type CalendarPage, calendarPage } from "./page";
 
@@ -22,7 +22,13 @@ export default {
 			throw error;
 		}
 
-		if (report.drift.length > 0) await reportDrift(env, report.drift);
+		await closeIssueQuietly(env, today, FAILURE_ISSUE_TITLE);
+
+		if (report.drift.length > 0) {
+			await reportDrift(env, report.drift);
+		} else {
+			await closeIssueQuietly(env, today, DRIFT_ISSUE_TITLE);
+		}
 	},
 } satisfies ExportedHandler<Env>;
 
@@ -54,6 +60,18 @@ async function reportFailure(
 		);
 	} catch (reportError) {
 		console.error("Couldn't report the failure on GitHub", reportError);
+	}
+}
+
+async function closeIssueQuietly(
+	env: Env,
+	today: string,
+	title: string,
+): Promise<void> {
+	try {
+		await resolveIssue(env, title, `Run on ${today} succeeded`);
+	} catch (resolveError) {
+		console.error(`Couldn't close "${title}" on GitHub`, resolveError);
 	}
 }
 

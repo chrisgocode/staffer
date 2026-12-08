@@ -4,6 +4,7 @@ A Cloudflare Cron Worker (`nc-staffer-holiday-scraper`) that runs every Monday a
 
 - **On failure** (BU unreachable, a non-200 from Convex, nothing found, or a failed check), it opens a `bug` issue titled "Holiday scraper run failed", or comments on the open one. Then it rethrows, so Cron Events shows the run as failed. A failed check uploads nothing.
 - **On layout drift** that still passes every check, it uploads as usual and opens a "BU calendar layout changed" issue, unless one is already open.
+- **On a successful run**, it comments "Run on YYYY-MM-DD succeeded" on the open "Holiday scraper run failed" issue and closes it. When the layout no longer drifts, it does the same for the open "BU calendar layout changed" issue. If GitHub can't be reached, it only logs, so an open issue always means "still broken" or "GitHub was down since".
 
 It has no fetch handler.
 
