@@ -40,7 +40,7 @@ export function ScheduleHeader({
 				<Select
 					value={selectedSemester}
 					onValueChange={onSemesterChange}
-					disabled={semesters.length === 0}
+					disabled={semesters.length === 0 || isPublishing}
 				>
 					<SelectTrigger className="w-[180px]">
 						<SelectValue placeholder="Select semester" />

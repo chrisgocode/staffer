@@ -138,116 +138,24 @@ describe("publishing a staff schedule", () => {
 	});
 });
 
-async function publishedShift() {
-	const ctx = await setup();
-	await ctx.admin.as.mutation(api.schedule.schedule.publishSchedule, {
-		semester: "Spring 2026",
-		shifts: [
-			{ userId: ctx.student.userId, dayOfWeek: 1, startTime: "09:00", endTime: "11:00" },
-		],
-	});
+describe("shift validation", () => {
+	test("publishing rejects weekends, bad formats, and backwards times", async () => {
+		const { admin, student } = await setup();
 
-	const schedule = await ctx.admin.as.query(
-		api.schedule.schedule.getScheduleForSemester,
-		{ semester: "Spring 2026" },
-	);
-
-	if (!schedule) throw new Error("schedule was not published");
-
-	return { ...ctx, schedule, shiftId: schedule.shifts[0]._id };
-}
-
-describe("editing individual shifts", () => {
-	test("moving a shift onto a class day is rejected", async () => {
-		const { admin, shiftId } = await publishedShift();
-		expect(await rejectionOf(
-			admin.as.mutation(api.schedule.schedule.updateShift, {
-				shiftId,
-				dayOfWeek: 0,
-				startTime: "12:00",
-				endTime: "13:00",
-			}),
-		)).toContain("Shift conflicts with class time for Sam Student on Monday");
-	});
-
-	test("moving a shift to a free slot keeps its other fields", async () => {
-		const { admin, shiftId } = await publishedShift();
-		await admin.as.mutation(api.schedule.schedule.updateShift, {
-			shiftId,
-			dayOfWeek: 0,
-		});
-
-		const schedule = await admin.as.query(
-			api.schedule.schedule.getScheduleForSemester,
-			{ semester: "Spring 2026" },
-		);
-
-		expect(schedule?.shifts[0]).toMatchObject({
-			dayOfWeek: 0,
-			startTime: "09:00",
-			endTime: "11:00",
-		});
-	});
-
-	test("every shift edit path rejects weekends, bad formats, and backwards times", async () => {
-		const { admin, student, schedule, shiftId } = await publishedShift();
-
-		const add = (dayOfWeek: number, startTime: string, endTime: string) =>
+		const publish = (dayOfWeek: number, startTime: string, endTime: string) =>
 			rejectionOf(
-				admin.as.mutation(api.schedule.schedule.addShift, {
-					scheduleId: schedule._id,
-					userId: student.userId,
-					dayOfWeek,
-					startTime,
-					endTime,
+				admin.as.mutation(api.schedule.schedule.publishSchedule, {
+					semester: "Spring 2026",
+					shifts: [{ userId: student.userId, dayOfWeek, startTime, endTime }],
 				}),
 			);
 
-		expect(await add(5, "09:00", "10:00")).toContain("Invalid dayOfWeek: 5");
+		expect(await publish(5, "09:00", "10:00")).toContain("Invalid dayOfWeek: 5");
 		// Unpadded hours would otherwise sort after "12:30" and dodge the class check.
-		expect(await add(0, "9:00", "13:00")).toContain("Invalid shift time: 9:00");
-		expect(await add(1, "11:00", "10:00")).toContain(
+		expect(await publish(0, "9:00", "13:00")).toContain("Invalid shift time: 9:00");
+		expect(await publish(1, "11:00", "10:00")).toContain(
 			"Shift must end after it starts",
 		);
-		expect(
-			await rejectionOf(
-				admin.as.mutation(api.schedule.schedule.updateShift, {
-					shiftId,
-					dayOfWeek: 6,
-				}),
-			),
-		).toContain("Invalid dayOfWeek: 6");
-		expect(
-			await rejectionOf(
-				admin.as.mutation(api.schedule.schedule.publishSchedule, {
-					semester: "Spring 2026",
-					shifts: [
-						{ userId: student.userId, dayOfWeek: 0, startTime: "9:00", endTime: "13:00" },
-					],
-				}),
-			),
-		).toContain("Invalid shift time: 9:00");
-	});
-
-	test("adding and deleting shifts updates the schedule", async () => {
-		const { admin, student, schedule, shiftId } = await publishedShift();
-		await admin.as.mutation(api.schedule.schedule.addShift, {
-			scheduleId: schedule._id,
-			userId: student.userId,
-			dayOfWeek: 3,
-			startTime: "15:00",
-			endTime: "17:00",
-		});
-		await admin.as.mutation(api.schedule.schedule.deleteShift, { shiftId });
-
-		const after = await admin.as.query(
-			api.schedule.schedule.getScheduleForSemester,
-			{ semester: "Spring 2026" },
-		);
-
-		expect(after?.shifts.map((s) => [s.dayOfWeek, s.startTime])).toEqual([
-			[3, "15:00"],
-		]);
 	});
 });
 

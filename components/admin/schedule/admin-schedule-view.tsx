@@ -23,16 +23,17 @@ export function StaffScheduleCalendar() {
 	const semesterData = useQuery(api.schedule.schedule.listSemesters);
 	const [chosenSemester, setChosenSemester] = useState<string | null>(null);
 
-	// Unpublished edits. Until the admin edits a semester, it shows the
-	// published schedule as it changes.
-	const [draft, setDraft] = useState<{
-		semester: string;
-		shifts: Shift[];
-	} | null>(null);
+	// Until the admin edits a semester, it shows the published schedule as it
+	// changes. Edits become a draft for that semester; publishing locks the
+	// draft, and a successful publish clears it.
+	const [editor, setEditor] = useState<
+		| { kind: "published" }
+		| { kind: "editing"; semester: string; shifts: Shift[] }
+		| { kind: "publishing"; semester: string; shifts: Shift[] }
+	>({ kind: "published" });
 
-	const [isPublishing, setIsPublishing] = useState(false);
 	const [selectedShift, setSelectedShift] = useState<Shift | null>(null);
-	const [isDialogOpen, setIsDialogOpen] = useState(false);
+	const isPublishing = editor.kind === "publishing";
 
 	const selectedSemester =
 		chosenSemester ??
@@ -48,14 +49,21 @@ export function StaffScheduleCalendar() {
 		useScheduleData(selectedSemester);
 
 	const shifts =
-		draft?.semester === selectedSemester ? draft.shifts : publishedShifts;
+		editor.kind !== "published" && editor.semester === selectedSemester
+			? editor.shifts
+			: publishedShifts;
 
 	const setShifts = (update: Shift[] | ((prev: Shift[]) => Shift[])) => {
-		setDraft((prev) => {
+		setEditor((prev) => {
+			if (prev.kind === "publishing") return prev;
+
 			const current =
-				prev?.semester === selectedSemester ? prev.shifts : publishedShifts;
+				prev.kind === "editing" && prev.semester === selectedSemester
+					? prev.shifts
+					: publishedShifts;
 
 			return {
+				kind: "editing",
 				semester: selectedSemester,
 				shifts: Array.isArray(update) ? update : update(current),
 			};
@@ -153,10 +161,7 @@ export function StaffScheduleCalendar() {
 		bringToFront(shiftId);
 		const shift = shifts.find((s) => s._id === shiftId);
 
-		if (shift) {
-			setSelectedShift(shift);
-			setIsDialogOpen(true);
-		}
+		if (shift) setSelectedShift(shift);
 	};
 
 	const handleDayDragOver = (e: React.DragEvent, dayIndex: number) => {
@@ -177,24 +182,27 @@ export function StaffScheduleCalendar() {
 	};
 
 	const handlePublish = async () => {
-		setIsPublishing(true);
+		if (isPublishing) return;
+
+		const draft = { semester: selectedSemester, shifts };
+		setEditor({ kind: "publishing", ...draft });
 
 		try {
 			await publishSchedule({
-				semester: selectedSemester,
-				shifts: shifts.map((s) => ({
+				semester: draft.semester,
+				shifts: draft.shifts.map((s) => ({
 					userId: s.userId,
 					dayOfWeek: s.dayOfWeek,
 					startTime: s.startTime,
 					endTime: s.endTime,
 				})),
 			});
+			setEditor({ kind: "published" });
 			toast.success("Schedule published successfully!");
 		} catch (error) {
 			console.error("Failed to publish schedule:", error);
+			setEditor({ kind: "editing", ...draft });
 			toast.error("Failed to publish schedule");
-		} finally {
-			setIsPublishing(false);
 		}
 	};
 
@@ -310,8 +318,8 @@ export function StaffScheduleCalendar() {
 
 			<ShiftDetailsDialog
 				shift={selectedShift}
-				isOpen={isDialogOpen}
-				onClose={() => setIsDialogOpen(false)}
+				isOpen={selectedShift !== null}
+				onClose={() => setSelectedShift(null)}
 			/>
 		</div>
 	);
