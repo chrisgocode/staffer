@@ -11,7 +11,7 @@ import {
 	ShieldCheck,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { AdminHeader } from "@/components/admin/admin-header";
 import { createAccessGrantSearch } from "@/components/admin/settings/access-grant-search";
@@ -42,6 +42,8 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
+import { useInFlight } from "@/hooks/use-in-flight";
+import { useNameEditor } from "@/hooks/use-name-editor";
 import { getConvexErrorMessage } from "@/lib/convex-error";
 import { isUserRole } from "@/lib/types";
 
@@ -83,8 +85,6 @@ export default function Settings() {
 
 	const migrateFromEnvironment = useMutation(api.access.migrateFromEnvironment);
 	const router = useRouter();
-	const [isEditingName, setIsEditingName] = useState(false);
-	const [editedName, setEditedName] = useState<string | null>(null);
 	const [accessQuery, setAccessQuery] = useState("");
 	const [showRevokedUsers, setShowRevokedUsers] = useState(false);
 
@@ -92,17 +92,8 @@ export default function Settings() {
 		null,
 	);
 
-	const pendingEventManagerUpdates = useRef(new Set<Id<"users">>());
-
-	const [pendingEventManagerIds, setPendingEventManagerIds] = useState(
-		new Set<Id<"users">>(),
-	);
-
-	const pendingRestores = useRef(new Set<string>());
-
-	const [pendingRestoreEmails, setPendingRestoreEmails] = useState(
-		new Set<string>(),
-	);
+	const nameEditor = useNameEditor(user?.name ?? "");
+	const inFlight = useInFlight<"eventManager" | "restore">();
 
 	const isLoading = user === undefined;
 
@@ -135,17 +126,15 @@ export default function Settings() {
 		router.replace(user?.accessStatus === "REVOKED" ? "/unauthorized" : "/");
 	}, [user, isLoading, hasActiveAccess, router]);
 
-	const handleNameEdit = () => {
-		if (!isEditingName && user) setEditedName(user.name);
-		setIsEditingName(!isEditingName);
-	};
-
 	const handleNameSave = async () => {
-		if (editedName === null || !user) return;
+		if (nameEditor.draft === null || !user) return;
 
 		try {
-			if (editedName !== user.name) await updateUserName({ name: editedName });
-			setIsEditingName(false);
+			if (nameEditor.draft !== user.name) {
+				await updateUserName({ name: nameEditor.draft });
+			}
+
+			nameEditor.stop();
 			toast.success("Name updated");
 		} catch (error) {
 			console.error(error);
@@ -172,9 +161,7 @@ export default function Settings() {
 		emailAddress: string,
 		role: "ADMIN" | "STUDENT",
 	) => {
-		if (pendingRestores.current.has(emailAddress)) return;
-		pendingRestores.current.add(emailAddress);
-		setPendingRestoreEmails((current) => new Set(current).add(emailAddress));
+		if (!inFlight.begin(emailAddress, "restore")) return;
 
 		try {
 			await handleRoleChange(
@@ -184,13 +171,7 @@ export default function Settings() {
 				"Could not restore access",
 			);
 		} finally {
-			pendingRestores.current.delete(emailAddress);
-			setPendingRestoreEmails((current) => {
-				const next = new Set(current);
-				next.delete(emailAddress);
-
-				return next;
-			});
+			inFlight.end(emailAddress);
 		}
 	};
 
@@ -233,9 +214,7 @@ export default function Settings() {
 		userId: Id<"users">,
 		canManageEvents: boolean,
 	) => {
-		if (pendingEventManagerUpdates.current.has(userId)) return;
-		pendingEventManagerUpdates.current.add(userId);
-		setPendingEventManagerIds((current) => new Set(current).add(userId));
+		if (!inFlight.begin(userId, "eventManager")) return;
 
 		try {
 			await setCanManageEvents({ userId, canManageEvents });
@@ -246,13 +225,7 @@ export default function Settings() {
 			console.error(error);
 			toast.error("Could not update event access");
 		} finally {
-			pendingEventManagerUpdates.current.delete(userId);
-			setPendingEventManagerIds((current) => {
-				const next = new Set(current);
-				next.delete(userId);
-
-				return next;
-			});
+			inFlight.end(userId);
 		}
 	};
 
@@ -284,21 +257,19 @@ export default function Settings() {
 									<Label>Name</Label>
 									<div className="flex gap-2">
 										<Input
-											disabled={!isEditingName}
-											value={
-												isEditingName && editedName !== null
-													? editedName
-													: user.name
-											}
-											onChange={(event) => setEditedName(event.target.value)}
+											disabled={!nameEditor.isEditing}
+											value={nameEditor.value}
+											onChange={(event) => nameEditor.change(event.target.value)}
 										/>
 										<Button
 											size="icon"
-											variant={isEditingName ? "default" : "outline"}
-											onClick={isEditingName ? handleNameSave : handleNameEdit}
-											aria-label={isEditingName ? "Save name" : "Edit name"}
+											variant={nameEditor.isEditing ? "default" : "outline"}
+											onClick={
+												nameEditor.isEditing ? handleNameSave : nameEditor.start
+											}
+											aria-label={nameEditor.isEditing ? "Save name" : "Edit name"}
 										>
-											{isEditingName ? (
+											{nameEditor.isEditing ? (
 												<Check className="h-4 w-4" />
 											) : (
 												<Pen className="h-4 w-4" />
@@ -463,7 +434,7 @@ export default function Settings() {
 																	grant.role !== "STUDENT" ||
 																	grant.status !== "ACTIVE" ||
 																	!grant.userId ||
-																	pendingEventManagerIds.has(grant.userId)
+																	inFlight.rows.get(grant.userId) === "eventManager"
 																}
 																onCheckedChange={(checked) =>
 																	grant.userId &&
@@ -481,13 +452,13 @@ export default function Settings() {
 															<Button
 																variant="outline"
 																size="sm"
-																disabled={pendingRestoreEmails.has(grant.email)}
+																disabled={inFlight.rows.get(grant.email) === "restore"}
 																onClick={() =>
 																	void handleRestore(grant.email, grant.role)
 																}
 															>
 																<RotateCcw className="mr-2 h-4 w-4" />
-																{pendingRestoreEmails.has(grant.email)
+																{inFlight.rows.get(grant.email) === "restore"
 																	? "Restoring…"
 																	: "Restore"}
 															</Button>

@@ -30,15 +30,19 @@ import { isUserRole } from "@/lib/types";
 
 export function GrantAccessDialog({ disabled = false }: { disabled?: boolean }) {
 	const grantAccess = useMutation(api.access.grantAccess);
-	const [open, setOpen] = useState(false);
+
+	const [state, setState] = useState<"closed" | "editing" | "saving">(
+		"closed",
+	);
+
 	const [email, setEmail] = useState("");
 	const [role, setRole] = useState<"ADMIN" | "STUDENT">("STUDENT");
-	const [isSaving, setIsSaving] = useState(false);
 
 	const handleOpenChange = (nextOpen: boolean) => {
-		setOpen(nextOpen);
+		if (state === "saving") return;
+		setState(nextOpen ? "editing" : "closed");
 
-		if (!nextOpen && !isSaving) {
+		if (!nextOpen) {
 			setEmail("");
 			setRole("STUDENT");
 		}
@@ -47,25 +51,24 @@ export function GrantAccessDialog({ disabled = false }: { disabled?: boolean }) 
 	const handleSubmit = async (event: React.SubmitEvent<HTMLFormElement>) => {
 		event.preventDefault();
 
-		if (isSaving) return;
-		setIsSaving(true);
+		if (state !== "editing") return;
+		setState("saving");
 
 		try {
 			await grantAccess({ email, role });
 			toast.success("Access granted");
 			setEmail("");
 			setRole("STUDENT");
-			setOpen(false);
+			setState("closed");
 		} catch (error) {
 			console.error(error);
 			toast.error(getConvexErrorMessage(error, "Could not grant access"));
-		} finally {
-			setIsSaving(false);
+			setState("editing");
 		}
 	};
 
 	return (
-		<Dialog open={open} onOpenChange={handleOpenChange}>
+		<Dialog open={state !== "closed"} onOpenChange={handleOpenChange}>
 			<DialogTrigger asChild>
 				<Button disabled={disabled}>
 					<UserPlus className="mr-2 h-4 w-4" />
@@ -113,12 +116,12 @@ export function GrantAccessDialog({ disabled = false }: { disabled?: boolean }) 
 					</div>
 					<DialogFooter>
 						<DialogClose asChild>
-							<Button type="button" variant="outline" disabled={isSaving}>
+							<Button type="button" variant="outline" disabled={state === "saving"}>
 								Cancel
 							</Button>
 						</DialogClose>
-						<Button type="submit" disabled={isSaving}>
-							{isSaving ? "Granting…" : "Grant access"}
+						<Button type="submit" disabled={state === "saving"}>
+							{state === "saving" ? "Granting…" : "Grant access"}
 						</Button>
 					</DialogFooter>
 				</form>
