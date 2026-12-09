@@ -46,22 +46,15 @@ import { useInFlight } from "@/hooks/use-in-flight";
 import { useNameEditor } from "@/hooks/use-name-editor";
 import { getConvexErrorMessage } from "@/lib/convex-error";
 import { isUserRole } from "@/lib/types";
-import { useRequireAccess } from "@/hooks/use-require-access";
-import { PAGE_ACCESS } from "@/lib/access";
 
 type PendingAction =
 	| { type: "role"; email: string; role: "ADMIN" | "STUDENT" }
 	| { type: "revoke"; email: string };
 
 export default function Settings() {
-	const { user, isAllowed: hasActiveAccess } = useRequireAccess(
-		PAGE_ACCESS.adminOnly,
-	);
+	const user = useQuery(api.users.getCurrentUser);
 
-	const grants = useQuery(
-		api.access.listAccessGrants,
-		hasActiveAccess ? {} : "skip",
-	);
+	const grants = useQuery(api.access.listAccessGrants, {});
 
 	const updateUserName = useMutation(api.users.updateUserName);
 	const grantAccess = useMutation(api.access.grantAccess);
@@ -210,7 +203,7 @@ export default function Settings() {
 		}
 	};
 
-	if (!user || !hasActiveAccess) {
+	if (!user) {
 		return (
 			<div className="flex min-h-screen items-center justify-center">
 				<Spinner />

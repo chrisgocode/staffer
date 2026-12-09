@@ -61,14 +61,46 @@ export function redirectFor(
 	return HOME[kind];
 }
 
-/** Which states each group of pages allows. */
-export const PAGE_ACCESS = {
-	/** `/`: only the sign-in screen; everyone else goes to their own home. */
-	landing: ["signedOut"],
+/**
+ * Which access kinds each page prefix allows. The most specific prefix wins, so
+ * `/admin/schedule` is admin only while the rest of `/admin` also admits event
+ * managers. `/` matches only the landing page. Routes with no matching prefix,
+ * such as `/unauthorized`, are not checked.
+ */
+export const ROUTE_ACCESS = {
+	/** Only the sign-in screen; everyone else goes to their own home. */
+	"/": ["signedOut"],
 	/** `/admin` and the event pages under it. */
-	adminEvents: ["admin", "eventManager"],
-	/** `/admin/schedule` and `/admin/settings`. */
-	adminOnly: ["admin"],
-	/** `/student` pages. Event managers are students, so they stay. */
-	student: ["student", "eventManager"],
-} as const satisfies Record<string, readonly AccessKind[]>;
+	"/admin": ["admin", "eventManager"],
+	"/admin/schedule": ["admin"],
+	"/admin/settings": ["admin"],
+	/** Event managers are students, so they stay on student pages. */
+	"/student": ["student", "eventManager"],
+} as const satisfies Partial<Record<Route, readonly AccessKind[]>>;
+
+/** The access kinds allowed on `pathname`, or `null` when it is not checked. */
+export function rulesFor(pathname: string): readonly AccessKind[] | null {
+	const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+	let best: { prefix: string; allowed: readonly AccessKind[] } | null = null;
+
+	for (const [prefix, allowed] of Object.entries(ROUTE_ACCESS)) {
+		const matches =
+			prefix === "/" ? path === "/" : path === prefix || path.startsWith(`${prefix}/`);
+
+		if (matches && (best === null || prefix.length > best.prefix.length)) {
+			best = { prefix, allowed };
+		}
+	}
+
+	return best?.allowed ?? null;
+}
+
+/**
+ * The middleware decision: where a visitor of this kind goes instead of
+ * `pathname`, or `null` to let the request through.
+ */
+export function accessRedirect(pathname: string, kind: AccessKind): Route | null {
+	const allowed = rulesFor(pathname);
+
+	return allowed === null ? null : redirectFor(kind, allowed);
+}

@@ -10,31 +10,24 @@ import { StudentHeader } from "@/components/student/student-header";
 import { api } from "@/convex/_generated/api";
 import { useCalendarPreferences } from "@/hooks/use-calendar-preferences";
 import type { Event } from "@/lib/types";
-import { useRequireAccess } from "@/hooks/use-require-access";
-import { PAGE_ACCESS } from "@/lib/access";
 
 export default function StudentDashboard() {
 	const router = useRouter();
 	const searchParams = useSearchParams();
 
-	const { user, isAllowed: hasActiveAccess } = useRequireAccess(
-		PAGE_ACCESS.student,
-	);
+	const user = useQuery(api.users.getCurrentUser);
 
-	const rawEvents = useQuery(
-		api.events.listEvents,
-		hasActiveAccess ? {} : "skip",
-	);
+	const rawEvents = useQuery(api.events.listEvents, {});
 
 	const events = useMemo(() => rawEvents ?? [], [rawEvents]);
 
 	const userSignups =
-		useQuery(api.signups.getUserSignups, hasActiveAccess ? {} : "skip") ?? [];
+		useQuery(api.signups.getUserSignups, {}) ?? [];
 
 	// Fetch signups for all events using batch query
 	const eventSignupsData = useQuery(
 		api.signups.getPublicEventSignupsBatch,
-		hasActiveAccess && events.length > 0
+		events.length > 0
 			? { eventIds: events.map((e) => e._id) }
 			: "skip",
 	);
@@ -63,7 +56,7 @@ export default function StudentDashboard() {
 
 	const dialogOpen = !!selectedEvent;
 
-	if (isLoading || !hasActiveAccess) {
+	if (isLoading) {
 		return (
 			<div className="flex min-h-screen items-center justify-center">
 				<div className="text-muted-foreground">Loading...</div>

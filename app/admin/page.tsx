@@ -22,31 +22,27 @@ import { api } from "@/convex/_generated/api";
 import { useCalendarPreferences } from "@/hooks/use-calendar-preferences";
 import type { Id } from "@/convex/_generated/dataModel";
 import type { Event } from "@/lib/types";
-import { useRequireAccess } from "@/hooks/use-require-access";
-import { PAGE_ACCESS } from "@/lib/access";
 
 export default function AdminDashboard() {
 	const router = useRouter();
 
-	const { user, isAllowed: hasActiveAccess } = useRequireAccess(
-		PAGE_ACCESS.adminEvents,
-	);
+	const user = useQuery(api.users.getCurrentUser);
 
 	const events =
-		useQuery(api.events.listEvents, hasActiveAccess ? {} : "skip") ?? [];
+		useQuery(api.events.listEvents, {}) ?? [];
 
 	const deleteEvent = useMutation(api.events.deleteEvent);
 
 	const pendingCounts =
 		useQuery(
 			api.signups.getPendingCountsForEvents,
-			hasActiveAccess ? { eventIds: events.map((e) => e._id) } : "skip",
+			{ eventIds: events.map((e) => e._id) },
 		) ?? {};
 
 	// Fetch signups for all events using batch query
 	const eventSignupsData = useQuery(
 		api.signups.getEventSignupsBatch,
-		hasActiveAccess && events.length > 0
+		events.length > 0
 			? { eventIds: events.map((e) => e._id) }
 			: "skip",
 	);
@@ -66,7 +62,7 @@ export default function AdminDashboard() {
 		handleViewChange,
 	} = useCalendarPreferences(user?.preferences?.ui?.calendar);
 
-	if (isLoading || !hasActiveAccess) {
+	if (isLoading) {
 		return (
 			<div className="flex min-h-screen items-center justify-center">
 				<div className="text-muted-foreground">Loading...</div>

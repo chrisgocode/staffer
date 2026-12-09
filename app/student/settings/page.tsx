@@ -50,8 +50,6 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
-import { useRequireAccess } from "@/hooks/use-require-access";
-import { PAGE_ACCESS } from "@/lib/access";
 
 type DayOfWeek = "monday" | "tuesday" | "wednesday" | "thursday" | "friday";
 
@@ -86,19 +84,11 @@ function dayButtonClass(isSelected: boolean, hasPreferences: boolean) {
 }
 
 export default function Settings() {
-	const { user, isAllowed: hasActiveAccess } = useRequireAccess(
-		PAGE_ACCESS.student,
-	);
+	const user = useQuery(api.users.getCurrentUser);
 
-	const semesterData = useQuery(
-		api.schedule.schedule.listSemesters,
-		hasActiveAccess ? {} : "skip",
-	);
+	const semesterData = useQuery(api.schedule.schedule.listSemesters, {});
 
-	const getCalendarURL = useQuery(
-		api.calendar.getMyCalendarUrl,
-		hasActiveAccess ? {} : "skip",
-	);
+	const getCalendarURL = useQuery(api.calendar.getMyCalendarUrl, {});
 
 	const generateCalendarToken = useMutation(api.calendar.generateCalendarToken);
 	const updateUserName = useMutation(api.users.updateUserName);
@@ -106,10 +96,7 @@ export default function Settings() {
 	const uploadSchedule = useMutation(api.users.uploadSchedule);
 	const deleteSchedule = useMutation(api.users.deleteSchedule);
 
-	const scheduleUrl = useQuery(
-		api.users.getScheduleUrl,
-		hasActiveAccess ? {} : "skip",
-	);
+	const scheduleUrl = useQuery(api.users.getScheduleUrl, {});
 
 	const updateSchedulePreferences = useMutation(
 		api.users.updateSchedulePreferences,
@@ -327,7 +314,7 @@ export default function Settings() {
 		}
 	};
 
-	if (!user || !hasActiveAccess || !calendarURL) {
+	if (!user || !calendarURL) {
 		return (
 			<div>
 				<Spinner />

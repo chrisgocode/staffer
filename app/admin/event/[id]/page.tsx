@@ -24,27 +24,20 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { api } from "@/convex/_generated/api";
 import { useEventManagement } from "@/hooks/use-event-management";
-import { useRequireAccess } from "@/hooks/use-require-access";
-import { PAGE_ACCESS } from "@/lib/access";
 
 export default function EventDetailPage() {
 	const routeParams = useParams<{ id: string }>();
 
-	const { user, isAllowed: hasActiveAccess } = useRequireAccess(
-		PAGE_ACCESS.adminEvents,
-	);
+	const user = useQuery(api.users.getCurrentUser);
 
-	const events = useQuery(
-		api.events.listEvents,
-		hasActiveAccess ? {} : "skip",
-	);
+	const events = useQuery(api.events.listEvents, {});
 
 	const event = events?.find((e) => e._id === routeParams.id);
 
 	const eventSignups =
 		useQuery(
 			api.signups.getEventSignups,
-			hasActiveAccess && event ? { eventId: event._id } : "skip",
+			event ? { eventId: event._id } : "skip",
 		) ?? [];
 
 	const searchParams = useSearchParams();
@@ -52,8 +45,7 @@ export default function EventDetailPage() {
 	const [createDialogOpen, setCreateDialogOpen] = useState(false);
 	const editDialogOpen = searchParams.get("edit") === "1";
 
-	const isLoading =
-		user === undefined || (hasActiveAccess && events === undefined);
+	const isLoading = user === undefined || events === undefined;
 
 	const {
 		signupToRemove,
@@ -66,7 +58,7 @@ export default function EventDetailPage() {
 		handleDeleteEvent,
 	} = useEventManagement(event?._id);
 
-	if (isLoading || !hasActiveAccess) {
+	if (isLoading) {
 		return (
 			<div className="min-h-screen bg-background">
 				<AdminHeader onCreateEvent={() => setCreateDialogOpen(true)} />

@@ -13,6 +13,39 @@ import {
 	requireActiveUser,
 } from "./permissions";
 
+/**
+ * The fields `resolveAccess` needs and nothing else: no image URL, no profile.
+ * Next.js middleware calls this once per checked navigation.
+ */
+export const getAccess = query({
+	args: {},
+	returns: v.union(
+		v.null(),
+		v.object({
+			accessStatus: v.union(v.literal("ACTIVE"), v.literal("REVOKED")),
+			role: v.optional(v.union(v.literal("ADMIN"), v.literal("STUDENT"))),
+			canManageEvents: v.boolean(),
+		}),
+	),
+	handler: async (ctx) => {
+		const userId = await getAuthUserId(ctx);
+
+		if (userId === null) return null;
+
+		const user = await ctx.db.get("users", userId);
+
+		if (!user) return null;
+
+		const access = await getUserAccess(ctx, user);
+
+		return {
+			accessStatus: access?.status ?? "REVOKED",
+			role: access?.role,
+			canManageEvents: access?.canManageEvents ?? false,
+		};
+	},
+});
+
 export const getCurrentUser = query({
 	args: {},
 	returns: v.union(
