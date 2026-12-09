@@ -49,6 +49,22 @@ Two rules keep this safe:
 
 A preview without both `PREVIEW_OAUTH_*` variables signs in with plain Google, which completes only if its callback is registered with the OAuth client. Pages that don't need a signed-in user work either way.
 
+### Test accounts on previews
+
+A new preview backend has no access grants, so nobody could sign in. The **Convex** job of every preview deploy runs `previewSeed:seedPreviewAccess` (`.github/workflows/preview.yml`), which gives the emails in two GitHub repository variables an active grant:
+
+| Variable | Grant |
+| --- | --- |
+| `PREVIEW_ADMIN_EMAILS` | Administrator |
+| `PREVIEW_STUDENT_EMAILS` | Student, not an event manager |
+
+Both are comma-separated lists of Google accounts, and the step is skipped with a notice when both are empty.
+
+- **One email holds one grant**, so the admin and the student must be different Google accounts. An email in both variables fails the deploy.
+- **Seeding never overwrites.** It only creates a grant for an email that has none, so a role change or revoke made in the preview survives the next push. Delete the preview (remove the label) to start over.
+- **`PREVIEW_ACCESS_SEEDING` gates it.** The step sets it to `true` on the preview with the preview deploy key, and the mutation throws without it. **Never set it on production.** (`PREVIEW_OAUTH_*` can't be the gate: the **Deploy** job sets them after the **Convex** job has run the seed.)
+- Production, and a preview without the variables, are bootstrapped the old way: insert the first administrator's grant from the Convex dashboard (README, Access control).
+
 ## Setup
 
 GitHub repository secrets:
@@ -64,7 +80,7 @@ GitHub repository secrets:
 | `CONVEX_API_KEY` | The holiday scraper's Bearer key, equal to `HTTP_API_KEY` in production Convex. |
 | `HOLIDAY_SCRAPER_GITHUB_TOKEN` | Fine-grained PAT with Issues read/write on this repo, so the holiday scraper can open issues. |
 
-GitHub repository variables: `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` (from `.vercel/project.json` after `vercel link`), and `CLOUDFLARE_ACCOUNT_ID`.
+GitHub repository variables: `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` (from `.vercel/project.json` after `vercel link`), `CLOUDFLARE_ACCOUNT_ID`, and `PREVIEW_ADMIN_EMAILS` and `PREVIEW_STUDENT_EMAILS` (the previews' test accounts, above).
 
 In Convex, set the project's default environment variables for preview deployments (`AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `JWT_PRIVATE_KEY`, `JWKS`, `HTTP_API_KEY`) so each new preview backend starts configured.
 

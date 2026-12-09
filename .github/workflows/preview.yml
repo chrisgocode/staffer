@@ -85,6 +85,32 @@ jobs:
           CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_PREVIEW_DEPLOY_KEY }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
 
+      # Gives the preview an administrator and a student to test with. Only
+      # creates grants that don't exist, so a push never overwrites a change
+      # made in the preview. `PREVIEW_ACCESS_SEEDING` is what lets the mutation
+      # run, set here with the preview deploy key so production never has it.
+      - name: Seed the preview's access grants
+        run: |
+          to_json() {
+            jq -cn --arg list "$1" \
+              '$list | split(",") | map(gsub("^\\s+|\\s+$"; "") | select(. != ""))'
+          }
+          admins=$(to_json "$PREVIEW_ADMIN_EMAILS")
+          students=$(to_json "$PREVIEW_STUDENT_EMAILS")
+          if [ "$admins" = '[]' ] && [ "$students" = '[]' ]; then
+            echo "::notice::PREVIEW_ADMIN_EMAILS and PREVIEW_STUDENT_EMAILS are empty, so no access grants were seeded."
+            exit 0
+          fi
+          bunx convex env set --preview-name "pr-$PR_NUMBER" PREVIEW_ACCESS_SEEDING true
+          bunx convex run --preview-name "pr-$PR_NUMBER" previewSeed:seedPreviewAccess \
+            "$(jq -cn --argjson admins "$admins" --argjson students "$students" \
+              '{admins: $admins, students: $students}')"
+        env:
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_PREVIEW_DEPLOY_KEY }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PREVIEW_ADMIN_EMAILS: ${{ vars.PREVIEW_ADMIN_EMAILS }}
+          PREVIEW_STUDENT_EMAILS: ${{ vars.PREVIEW_STUDENT_EMAILS }}
+
   # Builds the PR's Worker with no secrets at all. The client and middleware
   # inline the Convex URL at build time, so the Worker needs no vars.
   build:
