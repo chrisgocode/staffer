@@ -1,6 +1,11 @@
 import { ConvexError, v } from "convex/values";
 import { eventPhase } from "../lib/event-phase";
 import { dateInNewYork } from "../lib/read-only-schedule";
+import {
+	type Timeslot,
+	sortTimeslots,
+	timeslotsOverlap,
+} from "../lib/timeslots";
 import type { Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
 import { assertTime } from "./dateTimeFormat";
@@ -24,12 +29,54 @@ function assertEventNotPast(event: { date: string }) {
 	}
 }
 
+/** A signup holds one slot, or two for a student with a break between classes. */
+const MAX_TIMESLOTS = 2;
+
+const timeslotsArg = v.array(
+	v.object({ startTime: v.string(), endTime: v.string() }),
+);
+
+/**
+ * Checks the slots a student picked for an event and returns them in time
+ * order. Each slot must be a valid HH:MM range inside the event's hours, and
+ * the slots must not overlap.
+ */
+function validateTimeslots(
+	event: { startTime: string; endTime: string },
+	timeslots: Timeslot[],
+) {
+	if (timeslots.length < 1 || timeslots.length > MAX_TIMESLOTS) {
+		throw new ConvexError(
+			`A signup takes 1 or ${MAX_TIMESLOTS} time slots, got ${timeslots.length}`,
+		);
+	}
+
+	for (const slot of timeslots) {
+		assertTime(slot.startTime);
+		assertTime(slot.endTime);
+
+		// Validate time slot is within event duration
+		if (slot.startTime < event.startTime || slot.endTime > event.endTime) {
+			throw new Error("Time slot must be within event duration");
+		}
+
+		if (slot.startTime >= slot.endTime) {
+			throw new Error("Time slot start must be before end time");
+		}
+	}
+
+	if (timeslotsOverlap(timeslots)) {
+		throw new ConvexError("Time slots must not overlap");
+	}
+
+	return sortTimeslots(timeslots);
+}
+
 /** Sign up for an event */
 export const signupForEvent = mutation({
 	args: {
 		eventId: v.id("events"),
-		timeSlotStart: v.string(),
-		timeSlotEnd: v.string(),
+		timeslots: timeslotsArg,
 	},
 	returns: v.id("signups"),
 	handler: async (ctx, args) => {
@@ -45,20 +92,7 @@ export const signupForEvent = mutation({
 
 		assertEventNotPast(event);
 
-		assertTime(args.timeSlotStart);
-		assertTime(args.timeSlotEnd);
-
-		// Validate time slot is within event duration
-		if (
-			args.timeSlotStart < event.startTime ||
-			args.timeSlotEnd > event.endTime
-		) {
-			throw new Error("Time slot must be within event duration");
-		}
-
-		if (args.timeSlotStart >= args.timeSlotEnd) {
-			throw new Error("Time slot start must be before end time");
-		}
+		const timeslots = validateTimeslots(event, args.timeslots);
 
 		// Check for existing signup for this event by this user
 		const existingSignup = await ctx.db
@@ -79,17 +113,16 @@ export const signupForEvent = mutation({
 			studentName: user.name,
 			studentEmail: user.email,
 			status: "PENDING",
-			timeslots: [{ startTime: args.timeSlotStart, endTime: args.timeSlotEnd }],
+			timeslots,
 		});
 	},
 });
 
-/** Edit signup time slots */
+/** Replace a signup's time slots */
 export const editSignupEvent = mutation({
 	args: {
 		signupId: v.id("signups"),
-		timeSlotStart: v.string(),
-		timeSlotEnd: v.string(),
+		timeslots: timeslotsArg,
 	},
 	returns: v.null(),
 	handler: async (ctx, args) => {
@@ -117,24 +150,11 @@ export const editSignupEvent = mutation({
 
 		assertEventNotPast(event);
 
-		assertTime(args.timeSlotStart);
-		assertTime(args.timeSlotEnd);
-
-		// Validate time slot is within event duration
-		if (
-			args.timeSlotStart < event.startTime ||
-			args.timeSlotEnd > event.endTime
-		) {
-			throw new Error("Time slot must be within event duration");
-		}
-
-		if (args.timeSlotStart >= args.timeSlotEnd) {
-			throw new Error("Time slot start must be before end time");
-		}
+		const timeslots = validateTimeslots(event, args.timeslots);
 
 		// Update the signup with new time slots; reset status to PENDING
 		await ctx.db.patch("signups", args.signupId, {
-			timeslots: [{ startTime: args.timeSlotStart, endTime: args.timeSlotEnd }],
+			timeslots,
 			status: "PENDING",
 		});
 

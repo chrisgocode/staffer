@@ -147,8 +147,7 @@ describe("event management", () => {
 
 		const signupId = await student.as.mutation(api.signups.signupForEvent, {
 			eventId,
-			timeSlotStart: "10:00",
-			timeSlotEnd: "11:00",
+			timeslots: [{ startTime: "10:00", endTime: "11:00" }],
 		});
 
 		await admin.as.mutation(api.signups.confirmSignup, { signupId, confirmed: true });
@@ -164,8 +163,7 @@ describe("event management", () => {
 		const { admin, student, eventId } = await setup();
 		await student.as.mutation(api.signups.signupForEvent, {
 			eventId,
-			timeSlotStart: "10:00",
-			timeSlotEnd: "11:00",
+			timeslots: [{ startTime: "10:00", endTime: "11:00" }],
 		});
 
 		expect(
@@ -192,8 +190,7 @@ describe("event management", () => {
 		const { t, admin, student, eventId } = await setup();
 		await student.as.mutation(api.signups.signupForEvent, {
 			eventId,
-			timeSlotStart: "10:00",
-			timeSlotEnd: "11:00",
+			timeslots: [{ startTime: "10:00", endTime: "11:00" }],
 		});
 
 		await admin.as.mutation(api.events.deleteEvent, { eventId });
@@ -208,8 +205,7 @@ describe("event signups", () => {
 
 		const signupId = await student.as.mutation(api.signups.signupForEvent, {
 			eventId,
-			timeSlotStart: "10:00",
-			timeSlotEnd: "11:00",
+			timeslots: [{ startTime: "10:00", endTime: "11:00" }],
 		});
 
 		expect(
@@ -218,8 +214,7 @@ describe("event signups", () => {
 		expect(await rejectionOf(
 			student.as.mutation(api.signups.signupForEvent, {
 				eventId,
-				timeSlotStart: "11:00",
-				timeSlotEnd: "12:00",
+				timeslots: [{ startTime: "11:00", endTime: "12:00" }],
 			}),
 		)).toContain("You have already signed up for this event");
 	});
@@ -230,8 +225,7 @@ describe("event signups", () => {
 
 		await student.as.mutation(api.signups.signupForEvent, {
 			eventId,
-			timeSlotStart: "10:00",
-			timeSlotEnd: "11:00",
+			timeslots: [{ startTime: "10:00", endTime: "11:00" }],
 		});
 
 		const after = await student.as.query(api.calendar.getMyCalendarUrl, {});
@@ -245,17 +239,111 @@ describe("event signups", () => {
 		expect(await rejectionOf(
 			student.as.mutation(api.signups.signupForEvent, {
 				eventId,
-				timeSlotStart: "09:00",
-				timeSlotEnd: "11:00",
+				timeslots: [{ startTime: "09:00", endTime: "11:00" }],
 			}),
 		)).toContain("Time slot must be within event duration");
 		expect(await rejectionOf(
 			student.as.mutation(api.signups.signupForEvent, {
 				eventId,
-				timeSlotStart: "11:00",
-				timeSlotEnd: "10:00",
+				timeslots: [{ startTime: "11:00", endTime: "10:00" }],
 			}),
 		)).toContain("Time slot start must be before end time");
+	});
+
+	test("a signup stores one slot or two, in time order", async () => {
+		const { t, student, eventId } = await setup();
+		const other = await signIn(t, { name: "Olive Other", role: "STUDENT" });
+
+		await student.as.mutation(api.signups.signupForEvent, {
+			eventId,
+			timeslots: [{ startTime: "10:00", endTime: "11:00" }],
+		});
+		expect(
+			await student.as.query(api.signups.isSignedUpForEvent, { eventId }),
+		).toMatchObject({ timeslots: [{ startTime: "10:00", endTime: "11:00" }] });
+
+		// Slots that only touch don't overlap; they're stored earliest first.
+		await other.as.mutation(api.signups.signupForEvent, {
+			eventId,
+			timeslots: [
+				{ startTime: "13:00", endTime: "14:00" },
+				{ startTime: "10:00", endTime: "13:00" },
+			],
+		});
+		expect(
+			await other.as.query(api.signups.isSignedUpForEvent, { eventId }),
+		).toMatchObject({
+			timeslots: [
+				{ startTime: "10:00", endTime: "13:00" },
+				{ startTime: "13:00", endTime: "14:00" },
+			],
+		});
+	});
+
+	test("rejects two slots that overlap", async () => {
+		const { t, student, eventId } = await setup();
+
+		expect(
+			await rejectionOf(
+				student.as.mutation(api.signups.signupForEvent, {
+					eventId,
+					timeslots: [
+						{ startTime: "10:00", endTime: "12:00" },
+						{ startTime: "11:00", endTime: "13:00" },
+					],
+				}),
+			),
+		).toContain("Time slots must not overlap");
+		expect(
+			await rejectionOf(
+				student.as.mutation(api.signups.signupForEvent, {
+					eventId,
+					timeslots: [
+						{ startTime: "10:00", endTime: "14:00" },
+						{ startTime: "11:00", endTime: "12:00" },
+					],
+				}),
+			),
+		).toContain("Time slots must not overlap");
+		expect(await t.run((ctx) => ctx.db.query("signups").collect())).toEqual([]);
+	});
+
+	test("rejects no slots and more than two", async () => {
+		const { student, eventId } = await setup();
+
+		expect(
+			await rejectionOf(
+				student.as.mutation(api.signups.signupForEvent, { eventId, timeslots: [] }),
+			),
+		).toContain("A signup takes 1 or 2 time slots, got 0");
+		expect(
+			await rejectionOf(
+				student.as.mutation(api.signups.signupForEvent, {
+					eventId,
+					timeslots: [
+						{ startTime: "10:00", endTime: "11:00" },
+						{ startTime: "11:00", endTime: "12:00" },
+						{ startTime: "12:00", endTime: "13:00" },
+					],
+				}),
+			),
+		).toContain("A signup takes 1 or 2 time slots, got 3");
+	});
+
+	test("each of two slots must sit inside the event", async () => {
+		const { student, eventId } = await setup();
+
+		expect(
+			await rejectionOf(
+				student.as.mutation(api.signups.signupForEvent, {
+					eventId,
+					timeslots: [
+						{ startTime: "10:00", endTime: "11:00" },
+						{ startTime: "14:00", endTime: "16:00" },
+					],
+				}),
+			),
+		).toContain("Time slot must be within event duration");
 	});
 
 	test("signup slots must be zero-padded HH:MM times", async () => {
@@ -264,8 +352,7 @@ describe("event signups", () => {
 			await rejectionOf(
 				student.as.mutation(api.signups.signupForEvent, {
 					eventId,
-					timeSlotStart: "10:00",
-					timeSlotEnd: "11:00x",
+					timeslots: [{ startTime: "10:00", endTime: "11:00x" }],
 				}),
 			),
 		).toContain("Invalid time");
@@ -276,8 +363,7 @@ describe("event signups", () => {
 
 		const signupId = await student.as.mutation(api.signups.signupForEvent, {
 			eventId,
-			timeSlotStart: "10:00",
-			timeSlotEnd: "11:00",
+			timeslots: [{ startTime: "10:00", endTime: "11:00" }],
 		});
 
 		const past = await createEvent(t, admin.userId, { date: "2026-02-27" });
@@ -286,8 +372,7 @@ describe("event signups", () => {
 
 		const sameDay = await student.as.mutation(api.signups.signupForEvent, {
 			eventId: await createEvent(t, admin.userId, { date: "2026-03-10" }),
-			timeSlotStart: "10:00",
-			timeSlotEnd: "11:00",
+			timeslots: [{ startTime: "10:00", endTime: "11:00" }],
 		});
 
 		expect(sameDay).toBeDefined();
@@ -297,8 +382,7 @@ describe("event signups", () => {
 			await rejectionOf(
 				student.as.mutation(api.signups.signupForEvent, {
 					eventId: past,
-					timeSlotStart: "10:00",
-					timeSlotEnd: "11:00",
+					timeslots: [{ startTime: "10:00", endTime: "11:00" }],
 				}),
 			),
 		).toContain("This event has already happened");
@@ -306,8 +390,7 @@ describe("event signups", () => {
 			await rejectionOf(
 				student.as.mutation(api.signups.editSignupEvent, {
 					signupId,
-					timeSlotStart: "12:00",
-					timeSlotEnd: "13:00",
+					timeslots: [{ startTime: "12:00", endTime: "13:00" }],
 				}),
 			),
 		).toContain("This event has already happened");
@@ -318,8 +401,7 @@ describe("event signups", () => {
 
 		const signupId = await student.as.mutation(api.signups.signupForEvent, {
 			eventId,
-			timeSlotStart: "10:00",
-			timeSlotEnd: "11:00",
+			timeslots: [{ startTime: "10:00", endTime: "11:00" }],
 		});
 
 		await admin.as.mutation(api.signups.confirmSignup, { signupId, confirmed: true });
@@ -340,8 +422,7 @@ describe("event signups", () => {
 
 		const signupId = await student.as.mutation(api.signups.signupForEvent, {
 			eventId,
-			timeSlotStart: "10:00",
-			timeSlotEnd: "11:00",
+			timeslots: [{ startTime: "10:00", endTime: "11:00" }],
 		});
 
 		// 2026-03-11 at 02:00 UTC is still 2026-03-10 in New York.
@@ -357,8 +438,7 @@ describe("event signups", () => {
 
 		const signupId = await student.as.mutation(api.signups.signupForEvent, {
 			eventId,
-			timeSlotStart: "10:00",
-			timeSlotEnd: "11:00",
+			timeslots: [{ startTime: "10:00", endTime: "11:00" }],
 		});
 
 		setSystemTime(new Date("2026-03-11T12:00:00Z"));
@@ -384,8 +464,7 @@ describe("event signups", () => {
 			[student.as, other.as].map((as) =>
 				as.mutation(api.signups.signupForEvent, {
 					eventId,
-					timeSlotStart: "10:00",
-					timeSlotEnd: "11:00",
+					timeslots: [{ startTime: "10:00", endTime: "11:00" }],
 				}),
 			),
 		);
@@ -417,8 +496,7 @@ describe("event signups", () => {
 
 		const signupId = await student.as.mutation(api.signups.signupForEvent, {
 			eventId,
-			timeSlotStart: "10:00",
-			timeSlotEnd: "11:00",
+			timeslots: [{ startTime: "10:00", endTime: "11:00" }],
 		});
 
 		// Leave the signup orphaned, as data from before deleteEvent cleaned up.
@@ -439,8 +517,7 @@ describe("event signups", () => {
 		expect(await rejectionOf(
 			admin.as.mutation(api.signups.signupForEvent, {
 				eventId,
-				timeSlotStart: "10:00",
-				timeSlotEnd: "11:00",
+				timeslots: [{ startTime: "10:00", endTime: "11:00" }],
 			}),
 		)).toContain("Student access required");
 	});
@@ -450,8 +527,7 @@ describe("event signups", () => {
 
 		const signupId = await student.as.mutation(api.signups.signupForEvent, {
 			eventId,
-			timeSlotStart: "10:00",
-			timeSlotEnd: "11:00",
+			timeslots: [{ startTime: "10:00", endTime: "11:00" }],
 		});
 
 		await admin.as.mutation(api.signups.confirmSignup, { signupId, confirmed: true });
@@ -478,8 +554,7 @@ describe("event signups", () => {
 		const signup = (as: typeof student.as) =>
 			as.mutation(api.signups.signupForEvent, {
 				eventId,
-				timeSlotStart: "10:00",
-				timeSlotEnd: "11:00",
+				timeslots: [{ startTime: "10:00", endTime: "11:00" }],
 			});
 
 		const first = await signup(student.as);
@@ -508,8 +583,7 @@ describe("event signups", () => {
 			[student.as, other.as].map((as) =>
 				as.mutation(api.signups.signupForEvent, {
 					eventId,
-					timeSlotStart: "10:00",
-					timeSlotEnd: "11:00",
+					timeslots: [{ startTime: "10:00", endTime: "11:00" }],
 				}),
 			),
 		);
@@ -545,8 +619,7 @@ describe("event signups", () => {
 			[student.as, other.as, third.as].map((as) =>
 				as.mutation(api.signups.signupForEvent, {
 					eventId,
-					timeSlotStart: "10:00",
-					timeSlotEnd: "11:00",
+					timeslots: [{ startTime: "10:00", endTime: "11:00" }],
 				}),
 			),
 		);
@@ -577,8 +650,7 @@ describe("event signups", () => {
 
 		const signupId = await student.as.mutation(api.signups.signupForEvent, {
 			eventId,
-			timeSlotStart: "10:00",
-			timeSlotEnd: "11:00",
+			timeslots: [{ startTime: "10:00", endTime: "11:00" }],
 		});
 
 		await admin.as.mutation(api.signups.confirmSignup, { signupId, confirmed: true });
@@ -596,8 +668,7 @@ describe("event signups", () => {
 
 		const signupId = await student.as.mutation(api.signups.signupForEvent, {
 			eventId,
-			timeSlotStart: "10:00",
-			timeSlotEnd: "11:00",
+			timeslots: [{ startTime: "10:00", endTime: "11:00" }],
 		});
 
 		await admin.as.mutation(api.signups.confirmSignup, { signupId, confirmed: true });
@@ -622,15 +693,13 @@ describe("event signups", () => {
 
 		const signupId = await student.as.mutation(api.signups.signupForEvent, {
 			eventId,
-			timeSlotStart: "10:00",
-			timeSlotEnd: "11:00",
+			timeslots: [{ startTime: "10:00", endTime: "11:00" }],
 		});
 
 		expect(await rejectionOf(
 			other.as.mutation(api.signups.editSignupEvent, {
 				signupId,
-				timeSlotStart: "12:00",
-				timeSlotEnd: "13:00",
+				timeslots: [{ startTime: "12:00", endTime: "13:00" }],
 			}),
 		)).toContain("You can only edit your own signups");
 		expect(await rejectionOf(
@@ -643,16 +712,14 @@ describe("event signups", () => {
 
 		const signupId = await student.as.mutation(api.signups.signupForEvent, {
 			eventId,
-			timeSlotStart: "10:00",
-			timeSlotEnd: "11:00",
+			timeslots: [{ startTime: "10:00", endTime: "11:00" }],
 		});
 
 		await admin.as.mutation(api.signups.confirmSignup, { signupId, confirmed: true });
 
 		await student.as.mutation(api.signups.editSignupEvent, {
 			signupId,
-			timeSlotStart: "12:00",
-			timeSlotEnd: "13:00",
+			timeslots: [{ startTime: "12:00", endTime: "13:00" }],
 		});
 
 		expect(
@@ -668,13 +735,73 @@ describe("event signups", () => {
 		expect(await spotsAvailable(t, eventId)).toBe(1);
 	});
 
+	test("editing replaces every slot and validates the new ones", async () => {
+		const { student, eventId } = await setup();
+
+		const signupId = await student.as.mutation(api.signups.signupForEvent, {
+			eventId,
+			timeslots: [
+				{ startTime: "10:00", endTime: "11:00" },
+				{ startTime: "12:00", endTime: "13:00" },
+			],
+		});
+
+		await student.as.mutation(api.signups.editSignupEvent, {
+			signupId,
+			timeslots: [{ startTime: "13:00", endTime: "14:00" }],
+		});
+		expect(
+			await student.as.query(api.signups.isSignedUpForEvent, { eventId }),
+		).toMatchObject({ timeslots: [{ startTime: "13:00", endTime: "14:00" }] });
+
+		await student.as.mutation(api.signups.editSignupEvent, {
+			signupId,
+			timeslots: [
+				{ startTime: "10:00", endTime: "11:00" },
+				{ startTime: "12:00", endTime: "14:00" },
+			],
+		});
+		expect(
+			await student.as.query(api.signups.isSignedUpForEvent, { eventId }),
+		).toMatchObject({
+			timeslots: [
+				{ startTime: "10:00", endTime: "11:00" },
+				{ startTime: "12:00", endTime: "14:00" },
+			],
+		});
+
+		expect(
+			await rejectionOf(
+				student.as.mutation(api.signups.editSignupEvent, {
+					signupId,
+					timeslots: [
+						{ startTime: "10:00", endTime: "12:00" },
+						{ startTime: "11:00", endTime: "13:00" },
+					],
+				}),
+			),
+		).toContain("Time slots must not overlap");
+		expect(
+			await rejectionOf(
+				student.as.mutation(api.signups.editSignupEvent, { signupId, timeslots: [] }),
+			),
+		).toContain("A signup takes 1 or 2 time slots, got 0");
+		expect(
+			await student.as.query(api.signups.isSignedUpForEvent, { eventId }),
+		).toMatchObject({
+			timeslots: [
+				{ startTime: "10:00", endTime: "11:00" },
+				{ startTime: "12:00", endTime: "14:00" },
+			],
+		});
+	});
+
 	test("managers see pending counts and full signup lists; students do not", async () => {
 		const { t, admin, student, eventId } = await setup();
 		const other = await signIn(t, { name: "Olive Other", role: "STUDENT" });
 		await student.as.mutation(api.signups.signupForEvent, {
 			eventId,
-			timeSlotStart: "10:00",
-			timeSlotEnd: "11:00",
+			timeslots: [{ startTime: "10:00", endTime: "11:00" }],
 		});
 
 		expect(
