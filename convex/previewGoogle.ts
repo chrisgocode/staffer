@@ -9,7 +9,20 @@ export type PreviewEnv = {
 	PREVIEW_OAUTH_STATE?: string;
 };
 
-function previewSettings(env: PreviewEnv) {
+export type GoogleEnv = PreviewEnv & {
+	E2E_TEST?: string;
+	E2E_GOOGLE_ISSUER?: string;
+};
+
+function mockIssuer(env: GoogleEnv) {
+	return env.E2E_TEST === "1" && env.E2E_GOOGLE_ISSUER
+		? env.E2E_GOOGLE_ISSUER
+		: null;
+}
+
+function previewSettings(env: GoogleEnv) {
+	if (mockIssuer(env)) return null;
+
 	const {
 		PREVIEW_OAUTH_CALLBACK_URL: forwarderUrl,
 		PREVIEW_OAUTH_STATE: state,
@@ -18,7 +31,11 @@ function previewSettings(env: PreviewEnv) {
 	return forwarderUrl && state ? { forwarderUrl, state } : null;
 }
 
-export function googleProvider(env: PreviewEnv) {
+export function googleProvider(env: GoogleEnv) {
+	const issuer = mockIssuer(env);
+
+	if (issuer) return Google({ issuer });
+
 	const preview = previewSettings(env);
 
 	return preview ? previewGoogle(preview.forwarderUrl, preview.state) : Google;
@@ -76,7 +93,7 @@ export type VerifierSignature = z.infer<typeof verifierSignature>;
 
 export function previewVerifierSignature(
 	args: VerifierSignature,
-	env: PreviewEnv,
+	env: GoogleEnv,
 ): VerifierSignature {
 	const preview = previewSettings(env);
 
