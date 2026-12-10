@@ -1,20 +1,13 @@
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 import { api } from "../convex/_generated/api";
-import { newBackend, signIn, rejectionOf } from "./support/convex";
-
-const classSchedule = [
-	{ days: "MoWe", startTime: "12:30 pm", endTime: "1:45 pm", dates: "1/20 - 5/6" },
-];
+import { setNewYorkTime } from "./support/clock";
+import { createSemester, newBackend, signIn, rejectionOf, studentWithClasses } from "./support/convex";
 
 async function setup() {
 	const t = newBackend();
 	const admin = await signIn(t, { name: "Ada Admin", role: "ADMIN" });
 
-	const student = await signIn(t, {
-		name: "Sam Student",
-		role: "STUDENT",
-		classSchedule,
-	});
+	const student = await studentWithClasses(t, "Sam Student");
 
 	return { t, admin, student };
 }
@@ -159,16 +152,11 @@ describe("shift validation", () => {
 
 describe("student schedule view", () => {
 	test("students see the current semester, their own shifts flagged, and its holidays", async () => {
-		setSystemTime(new Date("2026-03-02T15:00:00Z"));
+		setNewYorkTime("2026-03-02 10:00 New York");
 		const { t, admin, student } = await setup();
 		const coworker = await signIn(t, { name: "Cara Coworker", role: "STUDENT" });
+		await createSemester(t);
 		await t.run(async (ctx) => {
-			await ctx.db.insert("semesters", {
-				semester: "Spring 2026",
-				startDate: "2026-01-20",
-				endDate: "2026-05-06",
-				createdAt: 0,
-			});
 			await ctx.db.insert("holidays", {
 				date: "2026-03-09",
 				name: "Spring Recess",
@@ -222,27 +210,15 @@ describe("student schedule view", () => {
 async function setupSemesters() {
 	const t = newBackend();
 	const admin = await signIn(t, { name: "Ada Admin", role: "ADMIN" });
-	await t.run(async (ctx) => {
-		await ctx.db.insert("semesters", {
-			semester: "Spring 2026",
-			startDate: "2026-01-20",
-			endDate: "2026-05-06",
-			createdAt: 0,
-		});
-		await ctx.db.insert("semesters", {
-			semester: "Fall 2026",
-			startDate: "2026-09-02",
-			endDate: "2026-12-10",
-			createdAt: 0,
-		});
+	await createSemester(t);
+	await createSemester(t, {
+		semester: "Fall 2026",
+		startDate: "2026-09-02",
+		endDate: "2026-12-10",
 	});
 
 	const springClass = (dates: string) =>
-		signIn(t, {
-			name: `Student ${dates}`,
-			role: "STUDENT",
-			classSchedule: [{ ...classSchedule[0], dates }],
-		});
+		studentWithClasses(t, `Student ${dates}`, [{ dates }]);
 
 	return { t, admin, springClass };
 }
@@ -304,17 +280,13 @@ describe("class times", () => {
 		const t = newBackend();
 		const admin = await signIn(t, { name: "Ada Admin", role: "ADMIN" });
 
-		const online = await signIn(t, {
-			name: "Olive Online",
-			role: "STUDENT",
-			classSchedule: [{ days: "MoWe", startTime: "TBA", endTime: "TBA", dates: "" }],
-		});
+		const online = await studentWithClasses(t, "Olive Online", [
+			{ startTime: "TBA", endTime: "TBA", dates: "" },
+		]);
 
-		const morning = await signIn(t, {
-			name: "Max Morning",
-			role: "STUDENT",
-			classSchedule: [{ days: "Mo", startTime: "9:00", endTime: "10:00", dates: "" }],
-		});
+		const morning = await studentWithClasses(t, "Max Morning", [
+			{ days: "Mo", startTime: "9:00", endTime: "10:00", dates: "" },
+		]);
 
 		const shift = { dayOfWeek: 0, startTime: "09:30", endTime: "11:00" };
 
