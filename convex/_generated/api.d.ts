@@ -14,6 +14,7 @@ import type * as auth from "../auth.js";
 import type * as calendar from "../calendar.js";
 import type * as dateTimeFormat from "../dateTimeFormat.js";
 import type * as demoAccounts from "../demoAccounts.js";
+import type * as e2e from "../e2e.js";
 import type * as eventCapacity from "../eventCapacity.js";
 import type * as events from "../events.js";
 import type * as fileOwnership from "../fileOwnership.js";
@@ -43,6 +44,7 @@ declare const fullApi: ApiFromModules<{
   calendar: typeof calendar;
   dateTimeFormat: typeof dateTimeFormat;
   demoAccounts: typeof demoAccounts;
+  e2e: typeof e2e;
   eventCapacity: typeof eventCapacity;
   events: typeof events;
   fileOwnership: typeof fileOwnership;

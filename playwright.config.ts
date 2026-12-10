@@ -1,4 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
+import { config } from "dotenv";
+import { googleIssuer } from "./e2e/config";
+
+config({ path: ".env.local", quiet: true });
 
 const baseURL = process.env.E2E_BASE_URL ?? "http://localhost:3100";
 const inCi = Boolean(process.env.CI);
@@ -28,10 +32,17 @@ export default defineConfig({
 			testMatch: /\.desktop\.spec\.ts$/,
 		},
 	],
-	webServer: {
-		command: inCi ? "bun run start:e2e" : "bun run dev:e2e",
-		url: baseURL,
-		reuseExistingServer: !inCi,
-		timeout: 180_000,
-	},
+	webServer: [
+		{
+			command: inCi ? "bun run start:e2e" : "bun run dev:e2e",
+			url: baseURL,
+			reuseExistingServer: !inCi,
+			timeout: 180_000,
+		},
+		{
+			command: "bun e2e/mock-google-issuer.ts",
+			url: `${googleIssuer}/.well-known/openid-configuration`,
+			reuseExistingServer: !inCi,
+		},
+	],
 });

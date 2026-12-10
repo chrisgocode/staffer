@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { config } from "dotenv";
+import { googleIssuer } from "../e2e/config";
 import { localConvexEnv } from "./local-convex-env";
 
 const OPTIMISTIC_CONCURRENCY_FAILURE = "OptimisticConcurrencyControlFailure";
@@ -30,6 +31,9 @@ writeFileSync(
 	envFile,
 	[
 		"E2E_TEST=1",
+		`E2E_GOOGLE_ISSUER=${googleIssuer}`,
+		"AUTH_GOOGLE_ID=e2e",
+		"AUTH_GOOGLE_SECRET=e2e",
 		`SITE_URL=${siteUrl}`,
 		`JWT_PRIVATE_KEY="${pem.trimEnd().replaceAll("\n", " ")}"`,
 		`JWKS='${jwks}'`,

@@ -32,7 +32,7 @@ Copy the shape of the closest one.
 | --- | --- |
 | A | `tests/events-signups.test.ts`, `tests/staff-schedule.test.ts`, `tests/preview-google-sign-in.test.ts` (runs Convex Auth's real sign-in steps) |
 | B | `tests/schedule-grid.test.ts`, `tests/read-only-schedule.test.ts`, and the event dialog module, `lib/event-dialog-mode.ts` with `tests/event-dialog-mode.test.ts` |
-| C | `e2e/signed-out.spec.ts` and `e2e/fixtures.ts` |
+| C | `e2e/signed-in.spec.ts`, `e2e/signed-out.spec.ts` and `e2e/fixtures.ts` |
 
 Seam A helpers live in `tests/support/` (`newBackend`, `signIn`, `createEvent`, `rejectionOf`). Reuse them rather than writing a second set.
 
@@ -105,3 +105,6 @@ Browser tests are a thin smoke layer: a few real flows, not a place for rules.
 - **Mobile basics.** Every smoke flow runs `expectMobileBasics(page)` on the phone project (375px wide, touch). It checks no horizontal scroll, no serious or critical axe violations, and every interactive element at least 44×44. A known violation goes on the allowlist, one entry per rule and element, with a reason; don't weaken the check to get green.
 - **Projects.** Every spec runs on the `phone` project. Only specs about desktop-specific layout also run on `desktop`.
 - **Independent tests.** Each test creates its own signed-in student, event manager or admin and seeds its own events and semesters, so tests run in parallel and don't depend on shared data.
+- **Signing in.** Take the `signIn` fixture: `const { page } = await signIn("student")`, `"eventManager"` or `"admin"`. It seeds an access grant for a fresh `e2e-*@example.com` account, then signs in through the real "Sign in with Google" button against the mock issuer (`e2e/mock-google-issuer.ts`), so the real grant matching runs. It purges the account and everything it owns afterwards. Don't sign in any other way, and don't add a helper that skips the grant.
+- **Running locally.** Start an anonymous backend with `CONVEX_AGENT_MODE=anonymous bunx convex dev`, run `bun scripts/setup-e2e-convex-env.ts` once, then `bun run test:e2e`. Playwright starts the app and the mock issuer. The README's "Browser tests" section has the details.
+- **Test-only code is guarded.** The `e2e:*` Convex functions (`convex/e2e.ts`) throw unless `E2E_TEST=1`. `E2E_TEST` and `E2E_GOOGLE_ISSUER` are never set on a preview or production ([ADR 0002](../adr/0002-browser-tests-sign-in-against-a-mock-google-issuer.md)). A rule about those guards is a seam A test, not a browser test.

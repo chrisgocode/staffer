@@ -49,7 +49,7 @@ Join thousands of developers building full-stack apps with Convex:
 
 # Browser tests
 
-Playwright specs live in `e2e/` and drive the app against a throwaway local Convex backend. `bun run test` never runs them.
+Playwright specs live in `e2e/` and drive the app against a throwaway local Convex backend, signing in through the real "Sign in with Google" button against a mock Google issuer (see [ADR 0002](docs/adr/0002-browser-tests-sign-in-against-a-mock-google-issuer.md)). `bun run test` never runs them.
 
 One-time setup:
 
@@ -57,20 +57,22 @@ One-time setup:
 bunx playwright install --only-shell chromium
 ```
 
-Each session, start an anonymous local backend and configure it (the setup script sets `E2E_TEST`, `SITE_URL` and a fresh Convex Auth key pair, and refuses any deployment that is not `local:` or `anonymous:`):
+Each session, start an anonymous local backend and configure it (the setup script sets `E2E_TEST`, `E2E_GOOGLE_ISSUER`, `SITE_URL` and a fresh Convex Auth key pair, and refuses any deployment that is not `local:` or `anonymous:`):
 
 ```
 CONVEX_AGENT_MODE=anonymous bunx convex dev
 bun scripts/setup-e2e-convex-env.ts
 ```
 
-Then run the browser tests with one command. Playwright starts the app on port 3100 (`next dev`) if nothing is serving it:
+Then run the browser tests with one command. Playwright starts the app on port 3100 (`next dev`) and the mock issuer on port 8765 (`bun e2e/mock-google-issuer.ts`) if nothing is serving them:
 
 ```
 bun run test:e2e
 ```
 
-Every spec runs in the `phone` project (375px wide, touch); specs named `*.desktop.spec.ts` also run in the `desktop` project. `expectMobileBasics(page)` in `e2e/fixtures.ts` checks for no horizontal scroll, no serious or critical axe violations and no interactive element under 44x44. Known violations go in its `KNOWN_VIOLATIONS` list, one entry per rule and element.
+Every spec runs in the `phone` project (375px wide, touch); specs named `*.desktop.spec.ts` also run in the `desktop` project. `expectMobileBasics(page)` in `e2e/fixtures.ts` checks for no horizontal scroll, no serious or critical axe violations and no interactive element under 44x44. Known violations go in its `KNOWN_VIOLATIONS` list, one entry per rule and element, each with a reason.
+
+A spec that needs a signed-in person takes the `signIn` fixture: `const { page } = await signIn("student")` (or `"eventManager"`, `"admin"`). It seeds an access grant for a fresh `e2e-*@example.com` account with `convex run`, signs in through the button and the mock issuer's account picker in its own browser context, and purges the account and everything it owns after the test. The helpers are internal Convex functions in `convex/e2e.ts` that refuse unless `E2E_TEST=1`. Never set `E2E_TEST` or `E2E_GOOGLE_ISSUER` on a preview or production deployment.
 
 The CI `e2e` job needs no secrets. It does the same against an anonymous backend, serves the OpenNext build under Wrangler's local runtime, and uploads the Playwright report, traces and Convex log when it fails.
 
