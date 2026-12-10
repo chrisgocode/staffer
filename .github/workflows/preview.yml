@@ -244,7 +244,7 @@ jobs:
             local status
             status=$(curl --silent --show-error --max-time 30 --output "$body" --write-out '%{http_code}' \
               --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$@")
-            if [ "$status" != 200 ]; then
+            if [[ "$status" != 2?? ]]; then
               echo "::error::Cloudflare answered HTTP $status: $(jq -c '.errors' "$body" 2>/dev/null)"
               return 1
             fi
@@ -262,7 +262,7 @@ jobs:
             "$api/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$WORKER_NAME")
           if [ "$status" = 404 ]; then
             echo "No Worker named $WORKER_NAME. Nothing to delete."
-          elif [ "$status" = 200 ]; then
+          elif [[ "$status" == 2?? ]]; then
             echo "Deleted Worker $WORKER_NAME"
           else
             echo "::error::Deleting Worker $WORKER_NAME failed (HTTP $status): $(jq -c '.errors' "$body" 2>/dev/null)"
