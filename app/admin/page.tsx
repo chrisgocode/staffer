@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery } from "convex/react";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { AdminHeader } from "@/components/admin/admin-header";
 import { CreateEventDialog } from "@/components/admin/event/create-event-dialog";
@@ -25,27 +25,24 @@ import type { Event } from "@/lib/types";
 
 export default function AdminDashboard() {
 	const router = useRouter();
+
 	const user = useQuery(api.users.getCurrentUser);
 
-	const hasActiveAccess =
-		user?.accessStatus === "ACTIVE" &&
-		(user.role === "ADMIN" || user.canManageEvents);
-
 	const events =
-		useQuery(api.events.listEvents, hasActiveAccess ? {} : "skip") ?? [];
+		useQuery(api.events.listEvents, {}) ?? [];
 
 	const deleteEvent = useMutation(api.events.deleteEvent);
 
 	const pendingCounts =
 		useQuery(
 			api.signups.getPendingCountsForEvents,
-			hasActiveAccess ? { eventIds: events.map((e) => e._id) } : "skip",
+			{ eventIds: events.map((e) => e._id) },
 		) ?? {};
 
 	// Fetch signups for all events using batch query
 	const eventSignupsData = useQuery(
 		api.signups.getEventSignupsBatch,
-		hasActiveAccess && events.length > 0
+		events.length > 0
 			? { eventIds: events.map((e) => e._id) }
 			: "skip",
 	);
@@ -65,12 +62,7 @@ export default function AdminDashboard() {
 		handleViewChange,
 	} = useCalendarPreferences(user?.preferences?.ui?.calendar);
 
-	useEffect(() => {
-		if (isLoading || hasActiveAccess) return;
-		router.replace(user?.accessStatus === "REVOKED" ? "/unauthorized" : "/");
-	}, [user, isLoading, hasActiveAccess, router]);
-
-	if (isLoading || !hasActiveAccess) {
+	if (isLoading) {
 		return (
 			<div className="flex min-h-screen items-center justify-center">
 				<div className="text-muted-foreground">Loading...</div>

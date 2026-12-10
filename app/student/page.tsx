@@ -2,7 +2,7 @@
 
 import { useQuery } from "convex/react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import { EventCalendar } from "@/components/event-calendar";
 import { EventDetailDialog } from "@/components/student/event/event-detail-dialog";
 import { UpcomingEventsList } from "@/components/student/event/upcoming-events-list";
@@ -14,25 +14,20 @@ import type { Event } from "@/lib/types";
 export default function StudentDashboard() {
 	const router = useRouter();
 	const searchParams = useSearchParams();
+
 	const user = useQuery(api.users.getCurrentUser);
 
-	const hasActiveAccess =
-		user?.accessStatus === "ACTIVE" && user.role === "STUDENT";
-
-	const rawEvents = useQuery(
-		api.events.listEvents,
-		hasActiveAccess ? {} : "skip",
-	);
+	const rawEvents = useQuery(api.events.listEvents, {});
 
 	const events = useMemo(() => rawEvents ?? [], [rawEvents]);
 
 	const userSignups =
-		useQuery(api.signups.getUserSignups, hasActiveAccess ? {} : "skip") ?? [];
+		useQuery(api.signups.getUserSignups, {}) ?? [];
 
 	// Fetch signups for all events using batch query
 	const eventSignupsData = useQuery(
 		api.signups.getPublicEventSignupsBatch,
-		hasActiveAccess && events.length > 0
+		events.length > 0
 			? { eventIds: events.map((e) => e._id) }
 			: "skip",
 	);
@@ -61,12 +56,7 @@ export default function StudentDashboard() {
 
 	const dialogOpen = !!selectedEvent;
 
-	useEffect(() => {
-		if (isLoading || hasActiveAccess) return;
-		router.replace(user?.accessStatus === "REVOKED" ? "/unauthorized" : "/");
-	}, [user, isLoading, hasActiveAccess, router]);
-
-	if (isLoading || !hasActiveAccess) {
+	if (isLoading) {
 		return (
 			<div className="flex min-h-screen items-center justify-center">
 				<div className="text-muted-foreground">Loading...</div>

@@ -11,7 +11,7 @@ import {
 	ShieldCheck,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { AdminHeader } from "@/components/admin/admin-header";
 import { createAccessGrantSearch } from "@/components/admin/settings/access-grant-search";
@@ -54,13 +54,7 @@ type PendingAction =
 export default function Settings() {
 	const user = useQuery(api.users.getCurrentUser);
 
-	const hasActiveAccess =
-		user?.accessStatus === "ACTIVE" && user.role === "ADMIN";
-
-	const grants = useQuery(
-		api.access.listAccessGrants,
-		hasActiveAccess ? {} : "skip",
-	);
+	const grants = useQuery(api.access.listAccessGrants, {});
 
 	const updateUserName = useMutation(api.users.updateUserName);
 	const grantAccess = useMutation(api.access.grantAccess);
@@ -94,8 +88,6 @@ export default function Settings() {
 	const nameEditor = useNameEditor(user?.name ?? "");
 	const inFlight = useInFlight<"eventManager" | "restore">();
 
-	const isLoading = user === undefined;
-
 	const revokedCount =
 		grants?.filter((grant) => grant.status === "REVOKED").length ?? 0;
 
@@ -119,11 +111,6 @@ export default function Settings() {
 			? accessGrantSearch.search(query).map(({ item }) => item)
 			: visibleGrants;
 	}, [accessGrantSearch, accessQuery, visibleGrants]);
-
-	useEffect(() => {
-		if (isLoading || hasActiveAccess) return;
-		router.replace(user?.accessStatus === "REVOKED" ? "/unauthorized" : "/");
-	}, [user, isLoading, hasActiveAccess, router]);
 
 	const handleNameSave = async () => {
 		if (nameEditor.draft === null || !user) return;
@@ -216,7 +203,7 @@ export default function Settings() {
 		}
 	};
 
-	if (isLoading || !hasActiveAccess) {
+	if (!user) {
 		return (
 			<div className="flex min-h-screen items-center justify-center">
 				<Spinner />

@@ -12,7 +12,7 @@ import {
 	Trash2,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { StudentHeader } from "@/components/student/student-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -86,18 +86,9 @@ function dayButtonClass(isSelected: boolean, hasPreferences: boolean) {
 export default function Settings() {
 	const user = useQuery(api.users.getCurrentUser);
 
-	const hasActiveAccess =
-		user?.accessStatus === "ACTIVE" && user.role === "STUDENT";
+	const semesterData = useQuery(api.schedule.schedule.listSemesters, {});
 
-	const semesterData = useQuery(
-		api.schedule.schedule.listSemesters,
-		hasActiveAccess ? {} : "skip",
-	);
-
-	const getCalendarURL = useQuery(
-		api.calendar.getMyCalendarUrl,
-		hasActiveAccess ? {} : "skip",
-	);
+	const getCalendarURL = useQuery(api.calendar.getMyCalendarUrl, {});
 
 	const generateCalendarToken = useMutation(api.calendar.generateCalendarToken);
 	const updateUserName = useMutation(api.users.updateUserName);
@@ -105,10 +96,7 @@ export default function Settings() {
 	const uploadSchedule = useMutation(api.users.uploadSchedule);
 	const deleteSchedule = useMutation(api.users.deleteSchedule);
 
-	const scheduleUrl = useQuery(
-		api.users.getScheduleUrl,
-		hasActiveAccess ? {} : "skip",
-	);
+	const scheduleUrl = useQuery(api.users.getScheduleUrl, {});
 
 	const updateSchedulePreferences = useMutation(
 		api.users.updateSchedulePreferences,
@@ -158,11 +146,6 @@ export default function Settings() {
 	];
 
 	const calendarURL = getCalendarURL;
-
-	useEffect(() => {
-		if (user === undefined || hasActiveAccess) return;
-		router.replace(user?.accessStatus === "REVOKED" ? "/unauthorized" : "/");
-	}, [user, hasActiveAccess, router]);
 
 	const handleEditClick = (e: React.MouseEvent) => {
 		e.preventDefault();
@@ -331,7 +314,7 @@ export default function Settings() {
 		}
 	};
 
-	if (!hasActiveAccess || !calendarURL) {
+	if (!user || !calendarURL) {
 		return (
 			<div>
 				<Spinner />
