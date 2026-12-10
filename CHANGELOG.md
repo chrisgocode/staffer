@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.4](https://github.com/chrisgocode/staffer/compare/v0.2.3...v0.2.4) (2026-12-10)
+
+
+### Dependencies
+
+* bump the holiday-scraper-minor-and-patch group across 1 directory with 2 updates ([#109](https://github.com/chrisgocode/staffer/issues/109)) ([77f60cc](https://github.com/chrisgocode/staffer/commit/77f60cc3e84bb750a2d62c8134059e32b940b402))
+
 ## [0.2.3](https://github.com/chrisgocode/staffer/compare/v0.2.2...v0.2.3) (2026-12-10)
 
 
