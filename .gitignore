@@ -46,3 +46,7 @@ TODO.md
 /.open-next/
 /.wrangler/
 .dev.vars*
+
+# playwright
+/playwright-report/
+/test-results/
