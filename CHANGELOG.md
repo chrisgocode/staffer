@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.3](https://github.com/chrisgocode/staffer/compare/v0.2.2...v0.2.3) (2026-12-10)
+
+
+### Features
+
+* store the schedule upload as one explicit state on users ([#125](https://github.com/chrisgocode/staffer/issues/125)) ([b583cf1](https://github.com/chrisgocode/staffer/commit/b583cf10f84b3ab7942b7b57198354650fffdd6d))
+
 ## [0.2.2](https://github.com/chrisgocode/staffer/compare/v0.2.1...v0.2.2) (2026-12-10)
 
 
