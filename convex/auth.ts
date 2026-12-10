@@ -2,6 +2,7 @@ import { convexAuth } from "@convex-dev/auth/server";
 import { v } from "convex/values";
 import { internalMutation, type MutationCtx } from "./_generated/server";
 import { normalizeEmail } from "./accessControl";
+import { demoProviders } from "./demoAccounts";
 import { saveGrant, stateOf } from "./grantLifecycle";
 import {
 	googleProvider,
@@ -24,7 +25,7 @@ const {
 	store: convexAuthStore,
 	isAuthenticated,
 } = convexAuth({
-	providers: [googleProvider(previewEnv())],
+	providers: [googleProvider(previewEnv()), ...demoProviders(process.env)],
 	callbacks: {
 		async afterUserCreatedOrUpdated(ctx, args) {
 			// SAFETY: Convex Auth exposes an untyped callback context even though this

@@ -3,6 +3,7 @@
 import { useQuery } from "convex/react";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
+import { DemoSignIn } from "@/components/auth/demo-sign-in";
 import { GoogleSignIn } from "@/components/auth/google-sign-in";
 import { Spinner } from "@/components/ui/spinner";
 import { api } from "@/convex/_generated/api";
@@ -52,6 +53,7 @@ export default function HomePage() {
 				</p>
 			</div>
 			<GoogleSignIn />
+			<DemoSignIn />
 		</main>
 	);
 }

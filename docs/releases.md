@@ -49,21 +49,26 @@ Two rules keep this safe:
 
 A preview without both `PREVIEW_OAUTH_*` variables signs in with plain Google, which completes only if its callback is registered with the OAuth client. Pages that don't need a signed-in user work either way.
 
-### Test accounts on previews
+### Demo accounts on previews
 
-A new preview backend has no access grants, so nobody could sign in. The **Convex** job of every preview deploy runs `previewSeed:seedPreviewAccess` (`.github/workflows/preview.yml`), which gives the emails in two GitHub repository variables an active grant:
+A new preview backend has no access grants, so a Google sign-in there has no access until someone inserts a grant. Every preview gets one-click demo accounts instead, so testing needs no Google account. The landing page shows **Sign in as demo admin / student / event manager** buttons when they are enabled:
 
-| Variable | Grant |
-| --- | --- |
-| `PREVIEW_ADMIN_EMAILS` | Administrator |
-| `PREVIEW_STUDENT_EMAILS` | Student, not an event manager |
+| Button | Account | Lands on |
+| --- | --- | --- |
+| Demo admin | Administrator | `/admin` |
+| Demo student | Student, not an event manager | `/student` |
+| Demo event manager | Student who can manage events | `/admin` |
 
-Both are comma-separated lists of Google accounts, and the step is skipped with a notice when both are empty.
+They are real accounts with real grants, so each one goes through the same middleware and access checks as anyone else. There is no password, so **anyone who gets past the preview's Cloudflare Access login can sign in as the demo admin**. That is acceptable because a preview backend only holds seed data. The Access login protects the site, not the Convex preview backend, whose URL is in the page.
 
-- **One email holds one grant**, so the admin and the student must be different Google accounts. An email in both variables fails the deploy.
-- **Seeding never overwrites.** It only creates a grant for an email that has none, so a role change or revoke made in the preview survives the next push. Delete the preview (remove the label) to start over.
-- **`PREVIEW_ACCESS_SEEDING` gates it.** The step sets it to `true` on the preview with the preview deploy key, and the mutation throws without it. **Never set it on production.** (`PREVIEW_OAUTH_*` can't be the gate: the **Deploy** job sets them after the **Convex** job has run the seed.)
-- Production, and a preview without the variables, are bootstrapped the old way: insert the first administrator's grant from the Convex dashboard (README, Access control).
+How it works:
+
+- **Seeding:** the **Convex** job runs `convex deploy --preview-run previewSeed:seedDemoAccounts` (`.github/workflows/preview.yml`). Convex only runs `--preview-run` on a preview, never on production. The seed creates the three accounts with active grants (through `saveGrant`), and on a brand-new preview a few events, signups and a published schedule.
+- **Seeding never overwrites.** It only creates what's missing, so a role change or revoke made in the preview survives the next push, and deleted sample data stays deleted. Delete the preview (remove the label) to start over.
+- **Sign-in:** a Convex Auth `ConvexCredentials` provider (`demo`) in `convex/auth.ts`, next to Google, signs in as one of the fixed accounts by name.
+- **`PREVIEW_DEMO_ACCOUNTS` gates all of it.** Set it to `true` in the Convex project's **preview default environment variables**. **Never set it on production.** Without it the `demo` provider isn't registered, the seed throws (so the preview deploy fails with a message naming the variable), and the query behind the buttons answers `false`.
+
+Production, and any deployment without the variable, is bootstrapped the old way: insert the first administrator's grant from the Convex dashboard (README, Access control).
 
 ## Setup
 
@@ -80,8 +85,8 @@ GitHub repository secrets:
 | `CONVEX_API_KEY` | The holiday scraper's Bearer key, equal to `HTTP_API_KEY` in production Convex. |
 | `HOLIDAY_SCRAPER_GITHUB_TOKEN` | Fine-grained PAT with Issues read/write on this repo, so the holiday scraper can open issues. |
 
-GitHub repository variables: `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` (from `.vercel/project.json` after `vercel link`), `CLOUDFLARE_ACCOUNT_ID`, and `PREVIEW_ADMIN_EMAILS` and `PREVIEW_STUDENT_EMAILS` (the previews' test accounts, above).
+GitHub repository variables: `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` (from `.vercel/project.json` after `vercel link`) and `CLOUDFLARE_ACCOUNT_ID`.
 
-In Convex, set the project's default environment variables for preview deployments (`AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `JWT_PRIVATE_KEY`, `JWKS`, `HTTP_API_KEY`) so each new preview backend starts configured.
+In Convex, set the project's default environment variables for preview deployments (`AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `JWT_PRIVATE_KEY`, `JWKS`, `HTTP_API_KEY`, and `PREVIEW_DEMO_ACCOUNTS=true` for the demo accounts above) so each new preview backend starts configured.
 
 In Vercel, `vercel.json` sets the build command to `bun run build`, so Vercel never runs `convex deploy` itself; the workflows pass `NEXT_PUBLIC_CONVEX_URL` to every deployment.
