@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
 import { api } from "@/convex/_generated/api";
 import { useScheduleData } from "@/hooks/use-schedule-data";
+import { useScheduleInteraction } from "@/hooks/use-schedule-interaction";
 import { useShiftDragDrop } from "@/hooks/use-shift-drag-drop";
 import { useShiftResize } from "@/hooks/use-shift-resize";
 import {
@@ -62,7 +63,11 @@ export function StaffScheduleCalendar() {
 		});
 	};
 
+	const { interaction, dispatch, getInteraction } = useScheduleInteraction();
+
 	const dragDropHandlers = useShiftDragDrop({
+		interaction,
+		dispatch,
 		shifts,
 		onShiftsChange: setShifts,
 		staffMembers,
@@ -71,6 +76,8 @@ export function StaffScheduleCalendar() {
 	});
 
 	const resizeHandlers = useShiftResize({
+		getInteraction,
+		dispatch,
 		shifts,
 		onShiftsChange: setShifts,
 		staffMembers,
@@ -78,42 +85,10 @@ export function StaffScheduleCalendar() {
 		semesterDates,
 	});
 
-	// Calculate blocked ranges for dragged student, moving shift, or resizing shift
+	const { staffMember } = interaction;
+
+	// Blocked times for whoever is being dragged, moved or resized
 	const blockedRanges = useMemo(() => {
-		let classSchedule = null;
-		let preferences = null;
-		let staffMember = null;
-
-		// Check if dragging a staff member from sidebar
-		if (dragDropHandlers.draggedStaff) {
-			staffMember = dragDropHandlers.draggedStaff;
-			classSchedule = staffMember.classSchedule ?? null;
-			preferences = staffMember.preferences?.schedule ?? null;
-		}
-		// Check if moving an existing shift card
-		else if (dragDropHandlers.movingShift) {
-			staffMember = staffMembers.find(
-				(s) => s._id === dragDropHandlers.movingShift?.userId,
-			);
-
-			if (staffMember) {
-				classSchedule = staffMember.classSchedule ?? null;
-				preferences = staffMember.preferences?.schedule ?? null;
-			}
-		}
-		// Check if resizing an existing shift
-		else if (resizeHandlers.resizingShift) {
-			staffMember = staffMembers.find(
-				(s) => s._id === resizeHandlers.resizingShift?.userId,
-			);
-
-			if (staffMember) {
-				classSchedule = staffMember.classSchedule ?? null;
-				preferences = staffMember.preferences?.schedule ?? null;
-			}
-		}
-
-		// Return null if no staff member is being interacted with
 		if (!staffMember) return null;
 
 		// Return map of dayIndex -> BlockedTimeRange[]
@@ -121,8 +96,8 @@ export function StaffScheduleCalendar() {
 
 		for (let day = 0; day < 5; day++) {
 			rangesMap[day] = getAllBlockedRanges(
-				classSchedule ?? undefined,
-				preferences ?? undefined,
+				staffMember.classSchedule ?? undefined,
+				staffMember.preferences?.schedule ?? undefined,
 				selectedSemester,
 				day,
 				semesterDates,
@@ -130,14 +105,7 @@ export function StaffScheduleCalendar() {
 		}
 
 		return rangesMap;
-	}, [
-		dragDropHandlers.draggedStaff,
-		dragDropHandlers.movingShift,
-		resizeHandlers.resizingShift,
-		staffMembers,
-		selectedSemester,
-		semesterDates,
-	]);
+	}, [staffMember, selectedSemester, semesterDates]);
 
 	const bringToFront = (shiftId: string) => {
 		setShifts((prev) => {
@@ -161,7 +129,8 @@ export function StaffScheduleCalendar() {
 
 	const handleDayDragOver = (e: React.DragEvent, dayIndex: number) => {
 		e.preventDefault();
-		e.dataTransfer.dropEffect = dragDropHandlers.movingShift ? "move" : "copy";
+		e.dataTransfer.dropEffect =
+			interaction.kind === "movingShift" ? "move" : "copy";
 
 		const rect = e.currentTarget.getBoundingClientRect();
 		dragDropHandlers.handleDayDragOver(e, dayIndex, rect);
@@ -282,10 +251,21 @@ export function StaffScheduleCalendar() {
 
 						<ScheduleGrid
 							shifts={shifts}
-							dropPreview={dragDropHandlers.dropPreview}
-							movingShift={dragDropHandlers.movingShift}
-							draggingShift={resizeHandlers.draggingShift}
-							tempShift={resizeHandlers.tempShift}
+							dropPreview={
+								interaction.kind === "draggingNewStaff" ||
+								interaction.kind === "movingShift"
+									? interaction.preview
+									: null
+							}
+							movingShift={
+								interaction.kind === "movingShift" ? interaction.shift : null
+							}
+							draggingShift={
+								interaction.kind === "resizing" ? interaction.temp._id : null
+							}
+							tempShift={
+								interaction.kind === "resizing" ? interaction.temp : null
+							}
 							blockedRanges={blockedRanges}
 							containerRef={resizeHandlers.containerRef}
 							onDeleteShift={({ shiftId }) => handleDeleteShift(shiftId)}
