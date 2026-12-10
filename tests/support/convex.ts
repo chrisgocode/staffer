@@ -1,5 +1,6 @@
 import { convexTest } from "convex-test";
 import type { Id } from "../../convex/_generated/dataModel";
+import { saveGrant } from "../../convex/grantLifecycle";
 import schema from "../../convex/schema";
 
 const convexDir = `${import.meta.dir}/../../convex`;
@@ -49,13 +50,25 @@ export async function signIn(
 
 	const userId = await t.run(async (ctx) => {
 		const id = await ctx.db.insert("users", { name, email, classSchedule });
-		await ctx.db.insert("accessGrants", {
-			email,
-			role,
-			status,
-			canManageEvents,
-			userId: id,
-		});
+
+		if (status === "REVOKED") {
+			await ctx.db.insert("accessGrants", {
+				email,
+				role,
+				status,
+				userId: id,
+			});
+		} else {
+			await saveGrant(ctx.db, {
+				email,
+				grant: null,
+				userId: id,
+				state:
+					role === "ADMIN"
+						? { status, role }
+						: { status, role, canManageEvents },
+			});
+		}
 
 		return id;
 	});

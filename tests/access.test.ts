@@ -1,6 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { api } from "../convex/_generated/api";
-import { newBackend, signIn, rejectionOf } from "./support/convex";
+import type { Id } from "../convex/_generated/dataModel";
+import { type Backend, newBackend, signIn, rejectionOf } from "./support/convex";
+
+async function getToken(t: Backend, userId: Id<"users">) {
+	return (await t.run((ctx) => ctx.db.get("users", userId)))?.calendarToken;
+}
 
 async function setup() {
 	const t = newBackend();
@@ -23,7 +28,7 @@ describe("access grants", () => {
 			role: "STUDENT",
 			status: "ACTIVE",
 			canManageEvents: false,
-			hasSignedIn: false,
+			state: "AWAITING_SIGN_IN",
 		});
 	});
 
@@ -98,7 +103,18 @@ describe("access grants", () => {
 	test("revoking a student invalidates their calendar feed token", async () => {
 		const { t, admin } = await setup();
 		const student = await signIn(t, { name: "Sam Student", role: "STUDENT" });
-		await student.as.mutation(api.calendar.generateCalendarToken, {});
+		const before = await student.as.query(api.calendar.getMyCalendarUrl, {});
+
+		await admin.as.mutation(api.access.revokeAccess, { email: student.email });
+
+		expect(await getToken(t, student.userId)).toBeUndefined();
+		expect(before).not.toBeNull();
+	});
+
+	test("restoring a student gives them a fresh calendar token", async () => {
+		const { t, admin } = await setup();
+		const student = await signIn(t, { name: "Sam Student", role: "STUDENT" });
+		const original = await getToken(t, student.userId);
 
 		await admin.as.mutation(api.access.revokeAccess, { email: student.email });
 		await admin.as.mutation(api.access.grantAccess, {
@@ -106,7 +122,64 @@ describe("access grants", () => {
 			role: "STUDENT",
 		});
 
-		expect(await student.as.query(api.calendar.getMyCalendarUrl, {})).toBeNull();
+		const restored = await getToken(t, student.userId);
+		expect(restored).toBeString();
+		expect(restored).not.toBe(original);
+	});
+
+	test("making a student an administrator removes their calendar token", async () => {
+		const { t, admin } = await setup();
+		const student = await signIn(t, { name: "Sam Student", role: "STUDENT" });
+
+		await admin.as.mutation(api.access.grantAccess, {
+			email: student.email,
+			role: "ADMIN",
+		});
+		expect(await getToken(t, student.userId)).toBeUndefined();
+
+		await admin.as.mutation(api.access.grantAccess, {
+			email: student.email,
+			role: "STUDENT",
+		});
+		expect(await getToken(t, student.userId)).toBeString();
+	});
+
+	test("granting an email that already has an account links it and issues a token", async () => {
+		const { t, admin } = await setup();
+
+		const userId = await t.run((ctx) =>
+			ctx.db.insert("users", { name: "Pat", email: "pat@bu.edu" }),
+		);
+
+		await admin.as.mutation(api.access.grantAccess, {
+			email: "pat@bu.edu",
+			role: "STUDENT",
+		});
+
+		const grants = await admin.as.query(api.access.listAccessGrants, {});
+		expect(grants.find((g) => g.email === "pat@bu.edu")).toMatchObject({
+			state: "ACTIVE",
+			userId,
+		});
+		expect(await getToken(t, userId)).toBeString();
+	});
+
+	test("a grant is awaiting sign-in until linked, and revoked once revoked", async () => {
+		const { t, admin } = await setup();
+		const student = await signIn(t, { name: "Sam Student", role: "STUDENT" });
+
+		await admin.as.mutation(api.access.grantAccess, {
+			email: "new@bu.edu",
+			role: "STUDENT",
+		});
+		await admin.as.mutation(api.access.revokeAccess, { email: student.email });
+
+		const grants = await admin.as.query(api.access.listAccessGrants, {});
+		expect(grants.find((g) => g.email === "new@bu.edu")?.state).toBe(
+			"AWAITING_SIGN_IN",
+		);
+		expect(grants.find((g) => g.email === student.email)?.state).toBe("REVOKED");
+		expect(grants.find((g) => g.email === admin.email)?.state).toBe("ACTIVE");
 	});
 
 	test("event management can be delegated only to active students", async () => {
@@ -149,5 +222,47 @@ describe("access grants", () => {
 			role: "ADMIN",
 			canManageEvents: false,
 		});
+	});
+
+	test("revoking an event manager and restoring them as a student starts without event management", async () => {
+		const { t, admin } = await setup();
+
+		const student = await signIn(t, {
+			name: "Sam Student",
+			role: "STUDENT",
+			canManageEvents: true,
+		});
+
+		await admin.as.mutation(api.access.revokeAccess, { email: student.email });
+		await admin.as.mutation(api.access.grantAccess, {
+			email: student.email,
+			role: "STUDENT",
+		});
+
+		const grants = await admin.as.query(api.access.listAccessGrants, {});
+		expect(grants.find((g) => g.email === student.email)).toMatchObject({
+			state: "ACTIVE",
+			canManageEvents: false,
+		});
+	});
+
+	test("an event manager stays one when re-granted as a student", async () => {
+		const { t, admin } = await setup();
+
+		const student = await signIn(t, {
+			name: "Sam Student",
+			role: "STUDENT",
+			canManageEvents: true,
+		});
+
+		await admin.as.mutation(api.access.grantAccess, {
+			email: student.email,
+			role: "STUDENT",
+		});
+
+		const grants = await admin.as.query(api.access.listAccessGrants, {});
+		expect(grants.find((g) => g.email === student.email)?.canManageEvents).toBe(
+			true,
+		);
 	});
 });

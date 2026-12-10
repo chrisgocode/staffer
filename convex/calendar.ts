@@ -6,21 +6,12 @@ import {
 	mutation,
 	query,
 } from "./_generated/server";
+import { generateSecureToken } from "./grantLifecycle";
 import {
 	getActiveIdentity,
 	getUserAccess,
 	requireStudent,
 } from "./permissions";
-
-// Generate a cryptographically secure random token
-function generateSecureToken(): string {
-	const array = new Uint8Array(32);
-	crypto.getRandomValues(array);
-
-	return Array.from(array, (byte) => byte.toString(16).padStart(2, "0")).join(
-		"",
-	);
-}
 
 /** Generate or regenerate calendar token for the current user */
 export const generateCalendarToken = mutation({

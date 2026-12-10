@@ -47,32 +47,16 @@ Join thousands of developers building full-stack apps with Convex:
 - Join the [Convex Discord community](https://convex.dev/community) to get help in real-time.
 - Follow [Convex on GitHub](https://github.com/get-convex/), star and contribute to the open-source implementation of Convex.
 
-# RBAC Setup Instructions
+# Access control
 
-## Environment Variables
+Access is stored in Convex as access grants. There is no email whitelist in environment variables.
 
-1. Copy `.env.example` to `.env.local`:
+## How it works
 
-   ```bash
-   cp .env.example .env.local
-   ```
-
-2. Edit `.env.local` and add your actual email lists:
-
-   ```
-   ADMIN_EMAILS=your-admin@bu.edu,another-admin@bu.edu
-   STUDENT_EMAILS=student1@bu.edu,student2@bu.edu,student3@bu.edu
-   ```
-
-3. Restart your Convex development server:
-   ```bash
-   npm run dev:backend
-   ```
-
-## How It Works
-
-- Only @bu.edu emails are allowed to sign in
-- Emails must be explicitly whitelisted in either ADMIN_EMAILS or STUDENT_EMAILS
-- Users are automatically assigned roles based on which whitelist they're in
-- Non-whitelisted users are redirected to /unauthorized page
-- Admins can manage user roles through the API
+- Only @bu.edu emails can sign in.
+- An admin approves an email in Settings → People & Access. The grant is "awaiting sign-in" until the person first signs in, which links it to their account.
+- A grant is a student, an administrator, or revoked. Only an active student can also be an event manager.
+- A student's calendar feed token is created when their grant becomes active and they have signed in, and removed when they are revoked or become an administrator. Regenerating it from Student Settings replaces it.
+- People without a grant, and revoked people, are redirected to /unauthorized.
+- Previews seed their own access. Set the GitHub repository variables `PREVIEW_ADMIN_EMAILS` and `PREVIEW_STUDENT_EMAILS` (comma-separated emails) and every preview deploy gives those emails an active grant, linked when they sign in. An email holds one grant, so the admin and the student must be different Google accounts. Seeding only creates missing grants: it never overwrites one, so changes made in a preview survive the next push.
+- To bootstrap production, or a preview without those variables, insert the first administrator's grant from the Convex dashboard (`accessGrants`: `email`, `status: "ACTIVE"`, `role: "ADMIN"`). They are linked when they sign in.

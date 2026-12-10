@@ -224,9 +224,9 @@ describe("event signups", () => {
 		)).toContain("You have already signed up for this event");
 	});
 
-	test("signing up issues a calendar feed for the student", async () => {
+	test("signing up keeps the student's existing calendar feed", async () => {
 		const { student, eventId } = await setup();
-		expect(await student.as.query(api.calendar.getMyCalendarUrl, {})).toBeNull();
+		const before = await student.as.query(api.calendar.getMyCalendarUrl, {});
 
 		await student.as.mutation(api.signups.signupForEvent, {
 			eventId,
@@ -234,8 +234,10 @@ describe("event signups", () => {
 			timeSlotEnd: "11:00",
 		});
 
-		const feed = await student.as.query(api.calendar.getMyCalendarUrl, {});
-		expect(feed?.url).toEndWith(`/calendar/${feed?.token}.ics`);
+		const after = await student.as.query(api.calendar.getMyCalendarUrl, {});
+
+		expect(after?.url).toEndWith(`/calendar/${after?.token}.ics`);
+		expect(after).toEqual(before);
 	});
 
 	test("rejects slots outside the event or ending before they start", async () => {

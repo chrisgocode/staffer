@@ -1,7 +1,7 @@
 import { getAuthUserId } from "@convex-dev/auth/server";
 import type { Doc } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
-import { grantsFromEnvironment, normalizeEmail } from "./accessControl";
+import { normalizeEmail } from "./accessControl";
 
 type Ctx = QueryCtx | MutationCtx;
 
@@ -32,27 +32,16 @@ export async function getUserAccess(
 			.withIndex("by_email", (q) => q.eq("email", normalizeEmail(user.email)))
 			.unique());
 
-	if (grant) {
-		return {
-			role: grant.role,
-			status: grant.status,
-			canManageEvents: grant.canManageEvents,
-		};
-	}
+	if (!grant) return null;
 
-	// ponytail: rollout fallback; remove after grants are migrated and env lists deleted.
-	const legacyRole = grantsFromEnvironment(
-		process.env.ADMIN_EMAILS,
-		process.env.STUDENT_EMAILS,
-	).get(normalizeEmail(user.email));
-
-	return legacyRole
-		? {
-				role: legacyRole,
-				status: "ACTIVE",
-				canManageEvents: user.canManageEvents ?? false,
-			}
-		: null;
+	return {
+		role: grant.role,
+		status: grant.status,
+		canManageEvents:
+			grant.status === "ACTIVE" &&
+			grant.role === "STUDENT" &&
+			grant.canManageEvents,
+	};
 }
 
 export async function getActiveIdentity(

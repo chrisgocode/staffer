@@ -2,6 +2,8 @@ import { authTables } from "@convex-dev/auth/server";
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
+const roleValidator = v.union(v.literal("ADMIN"), v.literal("STUDENT"));
+
 /**
  * The schema is normally optional, but Convex Auth
  * requires indexes defined on `authTables`.
@@ -23,7 +25,10 @@ export default defineSchema({
 		emailVerificationTime: v.optional(v.number()),
 		phone: v.optional(v.string()),
 		phoneVerificationTime: v.optional(v.number()),
-		role: v.optional(v.union(v.literal("ADMIN"), v.literal("STUDENT"))),
+		// Deploy-1 transition only: legacy access fields. Nothing reads them;
+		// migrations:clearLegacyAccessFields deletes them from stored users, and
+		// the follow-up deploy drops them (and the by_role index) from the schema.
+		role: v.optional(roleValidator),
 		canManageEvents: v.optional(v.boolean()),
 		calendarToken: v.optional(v.string()),
 		scheduleFileId: v.optional(v.id("_storage")),
@@ -117,13 +122,38 @@ export default defineSchema({
 		.index("by_schedule_file_id", ["scheduleFileId"])
 		.index("by_pending_schedule_file_id", ["pendingScheduleFileId"]),
 
-	accessGrants: defineTable({
-		email: v.string(),
-		role: v.union(v.literal("ADMIN"), v.literal("STUDENT")),
-		status: v.union(v.literal("ACTIVE"), v.literal("REVOKED")),
-		canManageEvents: v.boolean(),
-		userId: v.optional(v.id("users")),
-	})
+	// A person's access. Only an active student can have `canManageEvents`; a
+	// revoked grant keeps its role for Restore. An ACTIVE grant without `userId`
+	// is awaiting first sign-in. Write it only through saveGrant
+	// (grantLifecycle.ts), which also syncs the calendar token.
+	accessGrants: defineTable(
+		v.union(
+			v.object({
+				email: v.string(),
+				userId: v.optional(v.id("users")),
+				status: v.literal("REVOKED"),
+				role: roleValidator,
+				// Deploy-1 transition only: removed by migrations:clearLegacyAccessFields,
+				// then dropped from this schema in the follow-up deploy.
+				canManageEvents: v.optional(v.boolean()),
+			}),
+			v.object({
+				email: v.string(),
+				userId: v.optional(v.id("users")),
+				status: v.literal("ACTIVE"),
+				role: v.literal("ADMIN"),
+				// Deploy-1 transition only, as above.
+				canManageEvents: v.optional(v.boolean()),
+			}),
+			v.object({
+				email: v.string(),
+				userId: v.optional(v.id("users")),
+				status: v.literal("ACTIVE"),
+				role: v.literal("STUDENT"),
+				canManageEvents: v.boolean(),
+			}),
+		),
+	)
 		.index("by_email", ["email"])
 		.index("by_user", ["userId"])
 		.index("by_status_and_role", ["status", "role"]),
