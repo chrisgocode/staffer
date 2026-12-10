@@ -92,7 +92,7 @@ Code has no comments here (`staffer/no-comments`), so if a literal isn't obvious
 Each screen's logic lives in one module in `lib/`, named after the screen or domain concept, not the component. A module follows these rules.
 
 - **Purity.** It imports nothing from React or the Convex client. Plain TypeScript in, plain values out. This is what keeps seam B fast, and what lets a test import it without a DOM or a backend.
-- **Exports.** The state type, an initial-state function, a reducer or one transition function per event, and selectors for what the screen shows and which actions are enabled.
+- **Exports.** The state type, an initial state (a value or a function that builds one), a reducer or one transition function per event, and selectors for what the screen shows and which actions are enabled.
 - **Components stay thin.** A component holds state with `useReducer` (or Convex data), renders the selectors, and dispatches the module's events. It decides nothing itself.
 
 Tests for a module set up a state, apply events through the transitions, and assert on the selectors. `lib/event-dialog-mode.ts` is the smallest example, `lib/schedule-interaction.ts` (state, `idleInteraction`, `transition`) a fuller one.
