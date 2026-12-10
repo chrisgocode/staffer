@@ -1,13 +1,14 @@
 name: Preview
 
-# Deploys a pull request to its own Convex preview backend and a Vercel preview,
-# only while the PR carries the `preview` label: when the label is added, and
-# on every push after that. Removing the label, or closing or merging the PR,
-# deletes both again. Vercel's own Git deployments are off (vercel.json), so
-# this is the only way a branch gets a preview (docs/releases.md).
+# Deploys a pull request to its own Convex preview backend and its own Worker at
+# pr-<n>.nc-staffer.com (behind Cloudflare Access), only while the PR carries
+# the `preview` label: when the label is added, and on every push after that.
+# Removing the label, or closing or merging the PR, deletes both again.
 #
-# `pull_request`, never `pull_request_target`: the deploy job runs the PR's
-# code with deploy secrets, so it must only ever run for branches in this repo.
+# `pull_request`, never `pull_request_target`: the Convex and build jobs run the
+# PR's code, so they must only ever run for branches in this repo. The job that
+# holds the Cloudflare token and the preview state secret checks out `main` and
+# never runs the PR's code: it only uploads the PR's build output.
 on:
   pull_request:
     types: [labeled, synchronize, reopened, unlabeled, closed]
@@ -21,8 +22,33 @@ on:
 
 permissions: {}
 
+# One deploy or cleanup at a time per PR. A push cancels the deploy it makes
+# stale, and a cleanup cancels any deploy, but a deploy from re-adding the label
+# or reopening waits for a cleanup that is still running. A run that does
+# nothing (another label, or a PR without the `preview` label) gets a group of
+# its own, so it can't cancel or queue behind a real one.
+concurrency:
+  group: >-
+    preview-${{
+      (github.event_name == 'workflow_dispatch' ||
+      (contains(fromJSON('["labeled", "unlabeled"]'), github.event.action) && github.event.label.name == 'preview') ||
+      (!contains(fromJSON('["labeled", "unlabeled"]'), github.event.action) && contains(github.event.pull_request.labels.*.name, 'preview')))
+      && format('pr-{0}', github.event.pull_request.number || inputs.pr_number)
+      || format('run-{0}', github.run_id)
+    }}
+  cancel-in-progress: ${{ github.event.action != 'labeled' && github.event.action != 'reopened' }}
+
+env:
+  # Production's forwarder, the one redirect URI of the preview OAuth client
+  # (docs/releases.md, "Google sign-in on previews").
+  PREVIEW_OAUTH_CALLBACK_URL: https://gallant-ibis-240.convex.site/api/preview-oauth/callback/google
+  PREVIEW_DOMAIN: pr-${{ github.event.pull_request.number || inputs.pr_number }}.nc-staffer.com
+  WORKER_NAME: nc-staffer-pr-${{ github.event.pull_request.number || inputs.pr_number }}
+
 jobs:
-  preview:
+  # Runs the PR's code with the Convex preview deploy key, as the Vercel-era
+  # workflow did.
+  convex:
     # Adding or removing any other label on a labelled PR doesn't redeploy,
     # and neither does labelling a PR that is already merged or closed.
     if: >-
@@ -33,20 +59,12 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository &&
       (github.event.action != 'labeled' || github.event.label.name == 'preview')
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    # On the job, not the workflow, so an event the `if` skips (another label)
-    # can't cancel a deploy that is running. Shared with the cleanup job: a
-    # push cancels the deploy it makes stale, but a deploy from re-adding the
-    # label or reopening waits for a cleanup that is still running.
-    concurrency:
-      group: preview-${{ github.event.pull_request.number }}
-      cancel-in-progress: ${{ github.event.action == 'synchronize' }}
+    timeout-minutes: 10
     permissions:
       contents: read
-      pull-requests: write
-    env:
-      # Reused across pushes, so test accounts survive a push.
-      PREVIEW_NAME: pr-${{ github.event.pull_request.number }}
+    outputs:
+      url: ${{ steps.convex.outputs.url }}
+      site_url: ${{ steps.convex.outputs.site_url }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -55,53 +73,120 @@ jobs:
       - run: bun install --frozen-lockfile
 
       # `--cmd` runs with the deployment's URLs set, which is the only place
-      # the CLI reports them.
+      # the CLI reports them. The preview name is reused across pushes, so test
+      # accounts survive a push.
       - name: Deploy Convex preview
         id: convex
         run: |
-          bunx convex deploy --preview-name "$PREVIEW_NAME" --typecheck enable \
+          bunx convex deploy --preview-name "pr-$PR_NUMBER" --typecheck enable \
             --cmd-url-env-var-name NEXT_PUBLIC_CONVEX_URL \
             --cmd 'echo "url=$NEXT_PUBLIC_CONVEX_URL" >> "$GITHUB_OUTPUT"; echo "site_url=$NEXT_PUBLIC_CONVEX_SITE_URL" >> "$GITHUB_OUTPUT"'
         env:
           CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_PREVIEW_DEPLOY_KEY }}
-
-      # Builds on Vercel, like production. The client inlines the Convex URL at
-      # build time and middleware.ts reads it at runtime, so it is passed as both.
-      # Vercel has no Preview value for it, so a preview can't fall back to the
-      # production backend.
-      - name: Deploy Vercel preview
-        id: vercel
-        run: |
-          url=$(bunx vercel@60.1.3 deploy --yes --token "$VERCEL_TOKEN" \
-            --meta pr="$PR_NUMBER" \
-            --build-env NEXT_PUBLIC_CONVEX_URL="$CONVEX_URL" \
-            --env NEXT_PUBLIC_CONVEX_URL="$CONVEX_URL")
-          echo "url=$url" >> "$GITHUB_OUTPUT"
-        env:
-          CONVEX_URL: ${{ steps.convex.outputs.url }}
-          # Tags the deployment, which is how the cleanup job finds it.
           PR_NUMBER: ${{ github.event.pull_request.number }}
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
-          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
 
-      # Where Convex Auth sends the browser back to after sign-in.
-      - name: Point the Convex preview at the Vercel preview
-        run: bunx convex env set --preview-name "$PREVIEW_NAME" SITE_URL "$VERCEL_URL"
+  # Builds the PR's Worker with no secrets at all. The client and middleware
+  # inline the Convex URL at build time, so the Worker needs no vars.
+  build:
+    needs: convex
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - run: bun install --frozen-lockfile
+      - run: bunx opennextjs-cloudflare build
+        env:
+          NEXT_PUBLIC_CONVEX_URL: ${{ needs.convex.outputs.url }}
+      # Symlinks are uploaded as the files they point to, so the deploy job
+      # only ever unpacks regular files inside `.open-next`.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: open-next
+          path: .open-next
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  # Holds the Cloudflare token and the preview state secret, so it runs only
+  # `main`'s code: `main`'s Worker config with the name and domain swapped,
+  # `main`'s pinned Wrangler and `main`'s signing script. From the PR it takes
+  # only the build output, which Wrangler bundles and uploads but never runs.
+  deploy:
+    needs: [convex, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - run: bun install --frozen-lockfile
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: open-next
+          path: .open-next
+
+      # Only the name and the domain differ from production's config. A PR's
+      # own changes to wrangler.jsonc are ignored, so a PR can't add routes or
+      # bindings to the account. `--domain` can't do this: Wrangler adds it to
+      # the config's routes, so the preview would also claim nc-staffer.com.
+      - name: Write the preview's Worker config
+        run: |
+          bun -e '
+            const config = Bun.JSONC.parse(await Bun.file("wrangler.jsonc").text());
+            config.name = process.env.WORKER_NAME;
+            config.routes = [{ pattern: process.env.PREVIEW_DOMAIN, custom_domain: true }];
+            await Bun.write("wrangler.preview.json", JSON.stringify(config, null, 2));
+          '
+          cat wrangler.preview.json
+
+      - name: Deploy the Worker
+        run: bunx wrangler deploy --config wrangler.preview.json
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+
+      # Google sign-in goes through production's forwarder, with a state that
+      # names this preview's Convex site, signed with a secret the preview
+      # never holds. SITE_URL is where Convex Auth sends the browser back to.
+      - name: Point the Convex preview at the Worker and the forwarder
+        run: |
+          state=$(bun scripts/sign-preview-state.ts "$CONVEX_SITE_URL")
+          bunx convex env set --preview-name "pr-$PR_NUMBER" SITE_URL "https://$PREVIEW_DOMAIN"
+          bunx convex env set --preview-name "pr-$PR_NUMBER" PREVIEW_OAUTH_CALLBACK_URL "$PREVIEW_OAUTH_CALLBACK_URL"
+          bunx convex env set --preview-name "pr-$PR_NUMBER" PREVIEW_OAUTH_STATE "$state"
         env:
           CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_PREVIEW_DEPLOY_KEY }}
-          VERCEL_URL: ${{ steps.vercel.outputs.url }}
+          CONVEX_SITE_URL: ${{ needs.convex.outputs.site_url }}
+          PREVIEW_OAUTH_STATE_SECRET: ${{ secrets.PREVIEW_OAUTH_STATE_SECRET }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
 
-      # One comment per PR, edited on every run.
+  # One comment per PR, edited on every run. No checkout.
+  comment:
+    needs: [convex, build, deploy]
+    # Runs after a failure too, but not when the run was skipped or cancelled.
+    if: ${{ !cancelled() && needs.convex.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
       - name: Comment the preview URL
-        if: ${{ !cancelled() }}
         run: |
           marker='<!-- preview-deployment -->'
-          if [ "$JOB_STATUS" = success ]; then
+          if [ "$DEPLOY_RESULT" = success ]; then
             body="$marker
-          Preview of \`${HEAD_SHA:0:7}\`: $VERCEL_URL
+          Preview of \`${HEAD_SHA:0:7}\`: https://$PREVIEW_DOMAIN
 
-          It has its own Convex backend, kept across pushes. Removing the \`preview\` label, or closing the PR, deletes both."
+          It sits behind Cloudflare Access and has its own Convex backend, kept across pushes. Removing the \`preview\` label, or closing the PR, deletes both."
           else
             body="$marker
           Preview deploy of \`${HEAD_SHA:0:7}\` failed: $RUN_URL"
@@ -115,14 +200,14 @@ jobs:
           fi
         env:
           GH_TOKEN: ${{ github.token }}
-          JOB_STATUS: ${{ job.status }}
+          DEPLOY_RESULT: ${{ needs.deploy.result }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          VERCEL_URL: ${{ steps.vercel.outputs.url }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
 
-  # Deletes the PR's Convex backend and Vercel deployments. Convex allows a
-  # team 40 deployments, so previews left to expire would block new ones.
+  # Deletes the PR's Worker, its custom domain and its Convex backend. Convex
+  # allows a team 40 deployments, so previews left to expire would block new
+  # ones.
   cleanup:
     # A PR that closes without the label has nothing to remove.
     if: >-
@@ -132,10 +217,6 @@ jobs:
       (github.event.action == 'unlabeled' && github.event.label.name == 'preview')))
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # Cancels a deploy still running for this PR, and waits for it to stop.
-    concurrency:
-      group: preview-${{ github.event.pull_request.number || inputs.pr_number }}
-      cancel-in-progress: true
     permissions:
       pull-requests: write
     env:
@@ -149,11 +230,77 @@ jobs:
             exit 1
           fi
 
+      # Detach the custom domain, then delete the Worker, then check that
+      # Cloudflare took the domain's DNS record and certificate with it.
+      # Every step treats "already gone" as success, so cleanup can be re-run.
+      - name: Delete the preview Worker
+        shell: bash
+        run: |
+          api="https://api.cloudflare.com/client/v4"
+          body=$(mktemp)
+          trap 'rm -f "$body"' EXIT
+          # Prints Cloudflare's errors, which name a missing permission.
+          request() {
+            local status
+            status=$(curl --silent --show-error --max-time 30 --output "$body" --write-out '%{http_code}' \
+              --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$@")
+            if [ "$status" != 200 ]; then
+              echo "::error::Cloudflare answered HTTP $status: $(jq -c '.errors' "$body" 2>/dev/null)"
+              return 1
+            fi
+          }
+
+          request --get "$api/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/domains" --data-urlencode "hostname=$PREVIEW_DOMAIN"
+          mapfile -t domains < <(jq -r --arg host "$PREVIEW_DOMAIN" '.result[] | select(.hostname == $host) | .id' "$body")
+          for id in "${domains[@]}"; do
+            request --request DELETE "$api/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/domains/$id"
+            echo "Detached $PREVIEW_DOMAIN"
+          done
+
+          status=$(curl --silent --show-error --max-time 30 --output "$body" --write-out '%{http_code}' \
+            --request DELETE --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "$api/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$WORKER_NAME")
+          if [ "$status" = 404 ]; then
+            echo "No Worker named $WORKER_NAME. Nothing to delete."
+          elif [ "$status" = 200 ]; then
+            echo "Deleted Worker $WORKER_NAME"
+          else
+            echo "::error::Deleting Worker $WORKER_NAME failed (HTTP $status): $(jq -c '.errors' "$body" 2>/dev/null)"
+            exit 1
+          fi
+
+          request --get "$api/zones" --data-urlencode "name=${PREVIEW_DOMAIN#*.}" \
+            --data-urlencode "account.id=$CLOUDFLARE_ACCOUNT_ID"
+          zone=$(jq -r '.result[0].id // empty' "$body")
+          if [ -z "$zone" ]; then
+            echo "::error::No zone ${PREVIEW_DOMAIN#*.} in this account, so leftovers can't be checked"
+            exit 1
+          fi
+          # Cloudflare removes them in the background, so give it a minute.
+          for attempt in 1 2 3 4 5 6 7; do
+            request --get "$api/zones/$zone/dns_records" --data-urlencode "name=$PREVIEW_DOMAIN"
+            records=$(jq '.result | length' "$body")
+            request --get "$api/zones/$zone/ssl/certificate_packs" --data-urlencode status=all
+            certificates=$(jq --arg host "$PREVIEW_DOMAIN" '[.result[] | select((.hosts // []) | index($host))] | length' "$body")
+            if [ "$records" = 0 ] && [ "$certificates" = 0 ]; then
+              echo "No DNS record or certificate is left for $PREVIEW_DOMAIN"
+              exit 0
+            fi
+            echo "Waiting: $records DNS records and $certificates certificates left for $PREVIEW_DOMAIN (attempt $attempt)"
+            sleep 10
+          done
+          echo "::error::$PREVIEW_DOMAIN still has $records DNS records and $certificates certificates. Remove them in the Cloudflare dashboard."
+          exit 1
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+
       # The delete endpoint takes the backend's generated name, so look it up
       # by preview name first, with the request the Convex CLI makes for
       # `--preview-name`. A preview deploy key can only delete previews in its
       # own project.
       - name: Delete the Convex preview
+        if: ${{ !cancelled() }}
         shell: bash
         run: |
           key_id=${CONVEX_DEPLOY_KEY%%|*}
@@ -194,49 +341,6 @@ jobs:
           echo "Deleted Convex preview $name"
         env:
           CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_PREVIEW_DEPLOY_KEY }}
-
-      # Every push made a new Vercel deployment, each tagged with the PR. A list
-      # holds 100 at most, so this repeats until none are left. The REST API,
-      # not `vercel list`: the CLI first reads the team and project, which the
-      # deploy token isn't allowed to do.
-      - name: Remove the Vercel previews
-        if: ${{ !cancelled() }}
-        shell: bash
-        run: |
-          api=https://api.vercel.com
-          body=$(mktemp)
-          trap 'rm -f "$body"' EXIT
-          # Prints Vercel's error, which names the missing permission.
-          request() {
-            local status
-            status=$(curl --silent --show-error --max-time 30 --output "$body" --write-out '%{http_code}' \
-              --header "Authorization: Bearer $VERCEL_TOKEN" "$@")
-            if [ "$status" != 200 ]; then
-              echo "::error::Vercel answered HTTP $status: $(jq -c '.error | {code, message}' "$body" 2>/dev/null)"
-              return 1
-            fi
-          }
-          removed=0
-          for _ in 1 2 3 4 5 6 7 8 9 10; do
-            request --get "$api/v6/deployments" --data-urlencode "teamId=$VERCEL_ORG_ID" \
-              --data-urlencode "projectId=$VERCEL_PROJECT_ID" --data-urlencode "meta-pr=$PR_NUMBER" \
-              --data-urlencode limit=100
-            mapfile -t ids < <(jq -r '.deployments[].uid' "$body")
-            if [ "${#ids[@]}" -eq 0 ]; then
-              echo "Removed $removed Vercel deployments for PR $PR_NUMBER. None are left."
-              exit 0
-            fi
-            for id in "${ids[@]}"; do
-              request --request DELETE --get "$api/v13/deployments/$id" --data-urlencode "teamId=$VERCEL_ORG_ID"
-              removed=$((removed + 1))
-            done
-          done
-          echo "::error::PR $PR_NUMBER still has Vercel deployments after removing $removed"
-          exit 1
-        env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
-          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
 
       # Only edits the comment a deploy left. A PR never deployed gets none.
       - name: Update the preview comment
