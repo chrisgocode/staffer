@@ -14,7 +14,9 @@ test("an admin approves a signup and the student sees it scheduled", async ({
 	const student = await signIn("student");
 	await signUpForEvent(student.page, title);
 
-	await expect(admin.page.getByText("1 pending approval")).toBeVisible();
+	await expect(
+		upcomingEvent(student.page, title).getByTestId(testIds.signupStatus),
+	).toHaveText("PENDING");
 
 	if (test.info().project.name === "phone") {
 		await expectMobileBasics(admin.page);
