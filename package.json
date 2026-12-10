@@ -12,7 +12,8 @@
     "start": "next start",
     "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
     "lint": "next typegen && oxlint --deny-warnings",
-    "test": "bun test tests"
+    "test": "bun test tests",
+    "test:coverage": "bun scripts/coverage-report.ts"
   },
   "dependencies": {
     "@auth/core": "0.41.3",
