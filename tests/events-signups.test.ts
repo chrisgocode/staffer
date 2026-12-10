@@ -1,14 +1,17 @@
 import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bun:test";
 import { api } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
-import { type Backend, createEvent, newBackend, signIn, rejectionOf } from "./support/convex";
+import { setNewYorkTime } from "./support/clock";
+import { type Backend, createEvent, createSignup, newBackend, signIn, rejectionOf } from "./support/convex";
 
-const TEN_PM_MARCH_10_IN_NEW_YORK = new Date("2026-03-11T02:00:00Z");
+const TEN_PM_MARCH_10_IN_NEW_YORK = "2026-03-10 22:00 New York";
 
-const BEFORE_THE_MARCH_10_FIXTURE_EVENTS = new Date("2026-03-01T12:00:00Z");
+const THE_DAY_AFTER_THE_MARCH_10_EVENT = "2026-03-11 08:00 New York";
+
+const BEFORE_THE_MARCH_10_FIXTURE_EVENTS = "2026-03-01 12:00 New York";
 
 beforeEach(() => {
-	setSystemTime(BEFORE_THE_MARCH_10_FIXTURE_EVENTS);
+	setNewYorkTime(BEFORE_THE_MARCH_10_FIXTURE_EVENTS);
 });
 
 afterEach(() => {
@@ -134,8 +137,7 @@ describe("event management", () => {
 	});
 
 	test("upcoming events use today's date in New York, not UTC", async () => {
-		const ninePmMarch9InNewYork = new Date("2026-03-10T01:00:00Z");
-		setSystemTime(ninePmMarch9InNewYork);
+		setNewYorkTime("2026-03-09 21:00 New York");
 		const { t, admin, student } = await setup();
 		const tonight = await createEvent(t, admin.userId, { date: "2026-03-09" });
 		await createEvent(t, admin.userId, { date: "2026-03-08" });
@@ -368,7 +370,7 @@ describe("event signups", () => {
 		});
 
 		const past = await createEvent(t, admin.userId, { date: "2026-02-27" });
-		setSystemTime(TEN_PM_MARCH_10_IN_NEW_YORK);
+		setNewYorkTime(TEN_PM_MARCH_10_IN_NEW_YORK);
 
 		const sameDay = await student.as.mutation(api.signups.signupForEvent, {
 			eventId: await createEvent(t, admin.userId, { date: "2026-03-10" }),
@@ -377,7 +379,7 @@ describe("event signups", () => {
 
 		expect(sameDay).toBeDefined();
 
-		setSystemTime(new Date("2026-03-11T12:00:00Z"));
+		setNewYorkTime(THE_DAY_AFTER_THE_MARCH_10_EVENT);
 		expect(
 			await rejectionOf(
 				student.as.mutation(api.signups.signupForEvent, {
@@ -397,17 +399,10 @@ describe("event signups", () => {
 	});
 
 	test("students cannot cancel a signup once its event has passed", async () => {
-		const { t, admin, student, eventId } = await setup();
+		const { t, student, eventId } = await setup();
+		const signupId = await createSignup(t, { eventId, student, status: "SCHEDULED" });
 
-		const signupId = await student.as.mutation(api.signups.signupForEvent, {
-			eventId,
-			timeslots: [{ startTime: "10:00", endTime: "11:00" }],
-		});
-
-		await admin.as.mutation(api.signups.confirmSignup, { signupId, confirmed: true });
-
-		const dayAfterTheEventInNewYork = new Date("2026-03-11T12:00:00Z");
-		setSystemTime(dayAfterTheEventInNewYork);
+		setNewYorkTime(THE_DAY_AFTER_THE_MARCH_10_EVENT);
 		expect(
 			await rejectionOf(student.as.mutation(api.signups.cancelSignup, { signupId })),
 		).toContain("This event has already happened");
@@ -425,7 +420,7 @@ describe("event signups", () => {
 			timeslots: [{ startTime: "10:00", endTime: "11:00" }],
 		});
 
-		setSystemTime(TEN_PM_MARCH_10_IN_NEW_YORK);
+		setNewYorkTime(TEN_PM_MARCH_10_IN_NEW_YORK);
 		await student.as.mutation(api.signups.cancelSignup, { signupId });
 		expect(
 			await student.as.query(api.signups.isSignedUpForEvent, { eventId }),
@@ -434,13 +429,9 @@ describe("event signups", () => {
 
 	test("managers can still confirm and unconfirm signups after the event", async () => {
 		const { t, admin, student, eventId } = await setup();
+		const signupId = await createSignup(t, { eventId, student, status: "PENDING" });
 
-		const signupId = await student.as.mutation(api.signups.signupForEvent, {
-			eventId,
-			timeslots: [{ startTime: "10:00", endTime: "11:00" }],
-		});
-
-		setSystemTime(new Date("2026-03-11T12:00:00Z"));
+		setNewYorkTime(THE_DAY_AFTER_THE_MARCH_10_EVENT);
 
 		await admin.as.mutation(api.signups.confirmSignup, { signupId, confirmed: true });
 		expect(
@@ -477,7 +468,7 @@ describe("event signups", () => {
 			confirmed: true,
 		});
 
-		setSystemTime(new Date("2026-03-11T12:00:00Z"));
+		setNewYorkTime(THE_DAY_AFTER_THE_MARCH_10_EVENT);
 
 		await admin.as.mutation(api.events.removeStudentFromEvent, {
 			eventId,
@@ -641,14 +632,8 @@ describe("event signups", () => {
 	});
 
 	test("cancelling a scheduled signup frees its spot", async () => {
-		const { t, admin, student, eventId } = await setup();
-
-		const signupId = await student.as.mutation(api.signups.signupForEvent, {
-			eventId,
-			timeslots: [{ startTime: "10:00", endTime: "11:00" }],
-		});
-
-		await admin.as.mutation(api.signups.confirmSignup, { signupId, confirmed: true });
+		const { t, student, eventId } = await setup();
+		const signupId = await createSignup(t, { eventId, student, status: "SCHEDULED" });
 
 		await student.as.mutation(api.signups.cancelSignup, { signupId });
 

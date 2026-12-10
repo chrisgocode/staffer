@@ -17,6 +17,13 @@ export type Backend = ReturnType<typeof newBackend>;
 
 type Role = "ADMIN" | "STUDENT";
 
+type ClassMeeting = {
+	days: string;
+	startTime: string;
+	endTime: string;
+	dates: string;
+};
+
 export function newBackend() {
 	return convexTest(schema, modules);
 }
@@ -34,12 +41,7 @@ export async function signIn(
 		role: Role;
 		status?: "ACTIVE" | "REVOKED";
 		canManageEvents?: boolean;
-		classSchedule?: Array<{
-			days: string;
-			startTime: string;
-			endTime: string;
-			dates: string;
-		}>;
+		classSchedule?: ClassMeeting[];
 	},
 ) {
 	const email = `${name.toLowerCase().replaceAll(" ", ".")}@bu.edu`;
@@ -113,6 +115,112 @@ export async function createEvent(
 			...overrides,
 		}),
 	);
+}
+
+export async function createSemester(
+	t: Backend,
+	overrides: Partial<{
+		semester: string;
+		startDate: string;
+		endDate: string;
+	}> = {},
+) {
+	return await t.run((ctx) =>
+		ctx.db.insert("semesters", {
+			semester: "Spring 2026",
+			startDate: "2026-01-20",
+			endDate: "2026-05-06",
+			createdAt: 0,
+			...overrides,
+		}),
+	);
+}
+
+export async function studentWithClasses(
+	t: Backend,
+	name: string,
+	classes: Array<Partial<ClassMeeting>> = [{}],
+) {
+	return await signIn(t, {
+		name,
+		role: "STUDENT",
+		classSchedule: classes.map((meeting) => ({
+			days: "MoWe",
+			startTime: "12:30 pm",
+			endTime: "1:45 pm",
+			dates: "1/20 - 5/6",
+			...meeting,
+		})),
+	});
+}
+
+export async function publishStaffSchedule(
+	t: Backend,
+	createdBy: Id<"users">,
+	{
+		semester = "Spring 2026",
+		shifts,
+	}: {
+		semester?: string;
+		shifts: Array<{
+			userId: Id<"users">;
+			dayOfWeek: number;
+			startTime: string;
+			endTime: string;
+		}>;
+	},
+) {
+	return await t.run(async (ctx) => {
+		const scheduleId = await ctx.db.insert("staffSchedules", {
+			semester,
+			createdAt: 0,
+			createdBy,
+			isActive: true,
+		});
+
+		await Promise.all(
+			shifts.map((shift) => ctx.db.insert("staffShifts", { scheduleId, ...shift })),
+		);
+
+		return scheduleId;
+	});
+}
+
+export async function createSignup(
+	t: Backend,
+	{
+		eventId,
+		student,
+		status,
+		timeslots = [{ startTime: "10:00", endTime: "11:00" }],
+	}: {
+		eventId: Id<"events">;
+		student: { userId: Id<"users"> };
+		status: "PENDING" | "SCHEDULED";
+		timeslots?: Array<{ startTime: string; endTime: string }>;
+	},
+) {
+	return await t.run(async (ctx) => {
+		const user = await ctx.db.get("users", student.userId);
+		const event = await ctx.db.get("events", eventId);
+
+		if (!user || !event) throw new Error("Signup needs a real student and event");
+
+		if (status === "SCHEDULED") {
+			await ctx.db.patch("events", eventId, {
+				spotsAvailable: event.spotsAvailable - 1,
+			});
+		}
+
+		return await ctx.db.insert("signups", {
+			eventId,
+			studentId: user._id,
+			studentName: user.name,
+			studentEmail: user.email,
+			status,
+			timeslots,
+		});
+	});
 }
 
 export async function rejectionOf(promise: Promise<unknown>): Promise<string> {

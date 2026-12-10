@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bun:test";
 import { api } from "../convex/_generated/api";
-import { createEvent, newBackend, signIn, rejectionOf } from "./support/convex";
+import { setNewYorkTime } from "./support/clock";
+import { createEvent, createSemester, newBackend, signIn, rejectionOf } from "./support/convex";
 
-const BEFORE_THE_MARCH_10_FIXTURE_EVENTS = new Date("2026-03-01T12:00:00Z");
+const BEFORE_THE_MARCH_10_FIXTURE_EVENTS = "2026-03-01 12:00 New York";
 
 beforeEach(() => {
-	setSystemTime(BEFORE_THE_MARCH_10_FIXTURE_EVENTS);
+	setNewYorkTime(BEFORE_THE_MARCH_10_FIXTURE_EVENTS);
 });
 
 afterEach(() => {
@@ -224,13 +225,8 @@ describe("calendar ICS feed", () => {
 	])("publishes weekly shifts, skipping closures and adding Monday substitutions, $when", async ({ now, stamp }) => {
 		setSystemTime(new Date(now));
 		const { t, admin, student, fetchFeed } = await setup();
+		await createSemester(t);
 		await t.run(async (ctx) => {
-			await ctx.db.insert("semesters", {
-				semester: "Spring 2026",
-				startDate: "2026-01-20",
-				endDate: "2026-05-06",
-				createdAt: 0,
-			});
 			await Promise.all(
 				(
 					[
@@ -298,14 +294,11 @@ describe("calendar ICS feed", () => {
 
 	test("ends a winter semester's shifts at midnight New York standard time", async () => {
 		const { t, admin, student, fetchFeed } = await setup();
-		await t.run((ctx) =>
-			ctx.db.insert("semesters", {
-				semester: "Fall 2026",
-				startDate: "2026-09-02",
-				endDate: "2026-12-10",
-				createdAt: 0,
-			}),
-		);
+		await createSemester(t, {
+			semester: "Fall 2026",
+			startDate: "2026-09-02",
+			endDate: "2026-12-10",
+		});
 		await admin.as.mutation(api.schedule.schedule.publishSchedule, {
 			semester: "Fall 2026",
 			shifts: [
