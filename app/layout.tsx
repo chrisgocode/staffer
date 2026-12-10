@@ -1,5 +1,3 @@
-import { Analytics } from "@vercel/analytics/next";
-import { SpeedInsights } from "@vercel/speed-insights/next";
 import type { Metadata } from "next";
 import type React from "react";
 import { Toaster } from "@/components/ui/sonner";
@@ -58,8 +56,6 @@ export default function RootLayout({
 						</ThemeProvider>
 					</ConvexClientProvider>
 					<Toaster />
-					<Analytics />
-					<SpeedInsights />
 				</body>
 			</html>
 		</ConvexAuthNextjsServerProvider>

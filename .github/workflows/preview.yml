@@ -46,8 +46,7 @@ env:
   WORKER_NAME: nc-staffer-pr-${{ github.event.pull_request.number || inputs.pr_number }}
 
 jobs:
-  # Runs the PR's code with the Convex preview deploy key, as the Vercel-era
-  # workflow did.
+  # Runs the PR's code with the Convex preview deploy key.
   convex:
     # Adding or removing any other label on a labelled PR doesn't redeploy,
     # and neither does labelling a PR that is already merged or closed.
