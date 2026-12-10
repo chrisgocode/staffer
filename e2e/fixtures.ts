@@ -46,6 +46,9 @@ type KnownViolationWithGeneratedId = {
 const SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL =
 	"Under 44px today; the mobile overhaul (#131) resizes it";
 
+const LOW_CONTRAST_UNTIL_THE_MOBILE_OVERHAUL =
+	"Fails colour contrast today; the mobile overhaul (#131) restyles it";
+
 const KNOWN_VIOLATIONS: KnownViolation[] = [
 	{
 		rule: "target-size",
@@ -122,6 +125,46 @@ const KNOWN_VIOLATIONS: KnownViolation[] = [
 		element: 'button "Filters"',
 		reason: SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL,
 	},
+	{
+		rule: "target-size",
+		element: 'button "Edit event"',
+		reason: SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL,
+	},
+	{
+		rule: "target-size",
+		element: 'button "Delete event"',
+		reason: SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL,
+	},
+	{
+		rule: "target-size",
+		element: 'button "Back to Dashboard"',
+		reason: SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL,
+	},
+	{
+		rule: "target-size",
+		element: 'div "Pending1Scheduled"',
+		reason: SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL,
+	},
+	{
+		rule: "target-size",
+		element: 'button "Pending1"',
+		reason: SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL,
+	},
+	{
+		rule: "target-size",
+		element: 'button "Scheduled"',
+		reason: SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL,
+	},
+	{
+		rule: "target-size",
+		element: 'button "Approve"',
+		reason: SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL,
+	},
+	{
+		rule: "color-contrast",
+		element: '.py-0\\.5 "PENDING"',
+		reason: LOW_CONTRAST_UNTIL_THE_MOBILE_OVERHAUL,
+	},
 ];
 
 const KNOWN_VIOLATIONS_WITH_GENERATED_ID: KnownViolationWithGeneratedId[] = [
@@ -156,18 +199,31 @@ async function undersizedTargets(page: Page): Promise<FoundViolation[]> {
 	);
 }
 
+async function axeElement(page: Page, rule: string, target: string[]) {
+	const selector = target.join(" ");
+
+	if (rule !== "color-contrast") return selector;
+
+	const text = await page.locator(selector).textContent();
+
+	return `${selector} "${text?.trim()}"`;
+}
+
 async function blockingAxeViolations(page: Page): Promise<FoundViolation[]> {
 	const { violations } = await new AxeBuilder({ page }).analyze();
 
-	return violations
-		.filter((violation) => BLOCKING_IMPACTS.has(violation.impact ?? ""))
-		.flatMap((violation) =>
-			violation.nodes.map((node) => ({
-				rule: violation.id,
-				element: node.target.join(" "),
-			})),
-		)
-		.filter((found) => !isKnown(found));
+	const found = await Promise.all(
+		violations
+			.filter((violation) => BLOCKING_IMPACTS.has(violation.impact ?? ""))
+			.flatMap((violation) =>
+				violation.nodes.map(async (node) => ({
+					rule: violation.id,
+					element: await axeElement(page, violation.id, node.target.map(String)),
+				})),
+			),
+	);
+
+	return found.filter((violation) => !isKnown(violation));
 }
 
 function isKnown(found: FoundViolation): boolean {

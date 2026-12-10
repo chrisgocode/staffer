@@ -28,10 +28,20 @@ export function EventInfoCard({ event, onEdit, onDelete }: EventInfoCardProps) {
 						<p className="text-muted-foreground">{event.description}</p>
 					</div>
 					<div className="flex gap-2">
-						<Button variant="outline" size="icon" onClick={onEdit}>
+						<Button
+							variant="outline"
+							size="icon"
+							aria-label="Edit event"
+							onClick={onEdit}
+						>
 							<Edit className="h-4 w-4" />
 						</Button>
-						<Button variant="outline" size="icon" onClick={onDelete}>
+						<Button
+							variant="outline"
+							size="icon"
+							aria-label="Delete event"
+							onClick={onDelete}
+						>
 							<Trash2 className="h-4 w-4 text-destructive" />
 						</Button>
 					</div>

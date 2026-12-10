@@ -8,6 +8,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import type { Id } from "@/convex/_generated/dataModel";
 import { formatTime } from "@/lib/date-utils";
 import { getInitialsFromName } from "@/lib/name-util";
+import { testIds } from "@/lib/test-ids";
 import type { EventSignup } from "@/lib/types";
 
 interface SignupApprovalCardProps {
@@ -42,7 +43,7 @@ export function SignupApprovalCard({
 					</Avatar>
 					<div className="flex-1 min-w-0">
 						<div className="flex items-start justify-between gap-2 mb-2">
-							<div>
+							<div className="min-w-0">
 								<h3 className="font-semibold text-base">
 									{signup.studentName}
 								</h3>
@@ -55,6 +56,7 @@ export function SignupApprovalCard({
 								variant={
 									signup.status === "SCHEDULED" ? "default" : "secondary"
 								}
+								data-testid={testIds.signupStatus}
 							>
 								{signup.status === "SCHEDULED" ? "Scheduled" : "Pending"}
 							</Badge>

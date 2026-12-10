@@ -1,6 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx } from "./_generated/server";
+import { dateInNewYork } from "../lib/read-only-schedule";
 import { normalizeEmail } from "./accessControl";
 import { syncOpenSpots } from "./eventCapacity";
 import { saveGrant } from "./grantLifecycle";
@@ -16,6 +17,33 @@ function assertBrowserTestAccount(email: string) {
 	if (!BROWSER_TEST_EMAIL.test(email)) {
 		throw new ConvexError(`${email} is not a browser-test account`);
 	}
+}
+
+const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
+
+const DEFAULT_SEMESTER = "Spring 2026";
+
+function taggedSemester(email: string, semester: string) {
+	return `${semester} (${normalizeEmail(email)})`;
+}
+
+function daysFromTodayInNewYork(days: number) {
+	const today = Date.parse(`${dateInNewYork()}T00:00:00Z`);
+
+	return new Date(today + days * MILLISECONDS_PER_DAY).toISOString().slice(0, 10);
+}
+
+async function signedInUser(ctx: MutationCtx, email: string) {
+	assertBrowserTestAccount(email);
+
+	const user = await ctx.db
+		.query("users")
+		.withIndex("email", (q) => q.eq("email", normalizeEmail(email)))
+		.unique();
+
+	if (!user) throw new ConvexError(`${email} has not signed in`);
+
+	return user;
 }
 
 export const seedAccessGrant = internalMutation({
@@ -52,6 +80,104 @@ export const seedAccessGrant = internalMutation({
 	},
 });
 
+export const seedEvent = internalMutation({
+	args: {
+		ownerEmail: v.string(),
+		title: v.optional(v.string()),
+		location: v.optional(v.string()),
+		startTime: v.optional(v.string()),
+		endTime: v.optional(v.string()),
+		spotsTotal: v.optional(v.number()),
+		daysFromToday: v.optional(v.number()),
+	},
+	returns: v.id("events"),
+	handler: async (ctx, args) => {
+		const owner = await signedInUser(ctx, args.ownerEmail);
+		const spotsTotal = args.spotsTotal ?? 2;
+
+		return await ctx.db.insert("events", {
+			title: args.title ?? "Open House",
+			location: args.location ?? "Main Hall",
+			date: daysFromTodayInNewYork(args.daysFromToday ?? 7),
+			startTime: args.startTime ?? "10:00",
+			endTime: args.endTime ?? "14:00",
+			spotsTotal,
+			spotsAvailable: spotsTotal,
+			updatedAt: Date.now(),
+			createdBy: owner._id,
+		});
+	},
+});
+
+export const seedSemester = internalMutation({
+	args: {
+		ownerEmail: v.string(),
+		semester: v.optional(v.string()),
+		startDate: v.optional(v.string()),
+		endDate: v.optional(v.string()),
+	},
+	returns: v.string(),
+	handler: async (ctx, args) => {
+		assertBrowserTestAccount(args.ownerEmail);
+
+		const semester = taggedSemester(
+			args.ownerEmail,
+			args.semester ?? DEFAULT_SEMESTER,
+		);
+
+		await ctx.db.insert("semesters", {
+			semester,
+			startDate: args.startDate ?? "2026-01-20",
+			endDate: args.endDate ?? "2026-05-06",
+			createdAt: Date.now(),
+		});
+
+		return semester;
+	},
+});
+
+export const seedStaffSchedule = internalMutation({
+	args: {
+		ownerEmail: v.string(),
+		semester: v.optional(v.string()),
+		shifts: v.array(
+			v.object({
+				staffEmail: v.string(),
+				dayOfWeek: v.number(),
+				startTime: v.string(),
+				endTime: v.string(),
+			}),
+		),
+	},
+	returns: v.id("staffSchedules"),
+	handler: async (ctx, args) => {
+		const owner = await signedInUser(ctx, args.ownerEmail);
+
+		const shifts = await Promise.all(
+			args.shifts.map(async ({ staffEmail, ...shift }) => ({
+				...shift,
+				userId: (await signedInUser(ctx, staffEmail))._id,
+			})),
+		);
+
+		const scheduleId = await ctx.db.insert("staffSchedules", {
+			semester: taggedSemester(
+				args.ownerEmail,
+				args.semester ?? DEFAULT_SEMESTER,
+			),
+			createdAt: Date.now(),
+			createdBy: owner._id,
+			isActive: true,
+		});
+
+		await Promise.all(
+			shifts.map((shift) => ctx.db.insert("staffShifts", { scheduleId, ...shift })),
+		);
+
+		return scheduleId;
+	},
+});
+
 export const purgeAccount = internalMutation({
 	args: { email: v.string() },
 	returns: v.null(),
@@ -66,6 +192,7 @@ export const purgeAccount = internalMutation({
 			.unique();
 
 		await deleteGrants(ctx, { email, userId: user?._id });
+		await deleteSemestersSeededFor(ctx, email);
 
 		if (!user) return null;
 
@@ -102,6 +229,18 @@ async function deleteGrants(
 
 	await Promise.all(
 		[...grantIds].map((grantId) => ctx.db.delete("accessGrants", grantId)),
+	);
+}
+
+async function deleteSemestersSeededFor(ctx: MutationCtx, email: string) {
+	const tag = ` (${email})`;
+
+	const semesters = (await ctx.db.query("semesters").collect()).filter(
+		(semester) => semester.semester.endsWith(tag),
+	);
+
+	await Promise.all(
+		semesters.map((semester) => ctx.db.delete("semesters", semester._id)),
 	);
 }
 

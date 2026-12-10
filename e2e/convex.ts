@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { config } from "dotenv";
+import { z } from "zod";
 import { localConvexEnv } from "../scripts/local-convex-env";
 
 config({ path: ".env.local", quiet: true });
@@ -12,10 +13,30 @@ export type AccessGrant = {
 	canManageEvents: boolean;
 };
 
-async function convexRun(functionName: string, args: Record<string, string | boolean>) {
-	await run("bunx", ["convex", "run", functionName, JSON.stringify(args)], {
-		env: localConvexEnv(process.env),
-	});
+export type StaffShift = {
+	staffEmail: string;
+	dayOfWeek: number;
+	startTime: string;
+	endTime: string;
+};
+
+type ConvexArgs = Record<
+	string,
+	string | number | boolean | StaffShift[] | undefined
+>;
+
+async function convexRun(functionName: string, args: ConvexArgs) {
+	const { stdout } = await run(
+		"bunx",
+		["convex", "run", functionName, JSON.stringify(args)],
+		{ env: localConvexEnv(process.env) },
+	);
+
+	return stdout;
+}
+
+async function convexRunForString(functionName: string, args: ConvexArgs) {
+	return z.string().parse(JSON.parse(await convexRun(functionName, args)));
 }
 
 export async function seedAccessGrant(email: string, grant: AccessGrant) {
@@ -24,4 +45,38 @@ export async function seedAccessGrant(email: string, grant: AccessGrant) {
 
 export async function purgeAccount(email: string) {
 	await convexRun("e2e:purgeAccount", { email });
+}
+
+export async function seedEvent(
+	ownerEmail: string,
+	event: {
+		title?: string;
+		location?: string;
+		startTime?: string;
+		endTime?: string;
+		spotsTotal?: number;
+		daysFromToday?: number;
+	} = {},
+) {
+	return await convexRunForString("e2e:seedEvent", { ownerEmail, ...event });
+}
+
+export async function seedSemester(
+	ownerEmail: string,
+	semester: { semester?: string; startDate?: string; endDate?: string } = {},
+) {
+	return await convexRunForString("e2e:seedSemester", {
+		ownerEmail,
+		...semester,
+	});
+}
+
+export async function seedStaffSchedule(
+	ownerEmail: string,
+	schedule: { semester?: string; shifts: StaffShift[] },
+) {
+	return await convexRunForString("e2e:seedStaffSchedule", {
+		ownerEmail,
+		...schedule,
+	});
 }
