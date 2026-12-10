@@ -281,6 +281,7 @@ export function EventManagementList({
 											<Button
 												variant="ghost"
 												size="icon"
+												aria-label="Edit event"
 												onClick={(e) => {
 													e.stopPropagation();
 													router.push(`/admin/event/${event._id}?edit=1`);
@@ -291,6 +292,7 @@ export function EventManagementList({
 											<Button
 												variant="ghost"
 												size="icon"
+												aria-label="Delete event"
 												onClick={(e) => {
 													e.stopPropagation();
 													onDeleteEvent(event._id);
@@ -361,6 +363,7 @@ export function EventManagementList({
 										<Button
 											variant="ghost"
 											size="icon"
+											aria-label="Edit event"
 											onClick={(e) => {
 												e.stopPropagation();
 												router.push(`/admin/event/${event._id}?edit=1`);
@@ -371,6 +374,7 @@ export function EventManagementList({
 										<Button
 											variant="ghost"
 											size="icon"
+											aria-label="Delete event"
 											onClick={(e) => {
 												e.stopPropagation();
 												onDeleteEvent(event._id);

@@ -49,9 +49,6 @@ const SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL =
 const LOW_CONTRAST_UNTIL_THE_MOBILE_OVERHAUL =
 	"Fails colour contrast today; the mobile overhaul (#131) restyles it";
 
-const UNLABELLED_UNTIL_THE_MOBILE_OVERHAUL =
-	"An icon button with no accessible name today; the mobile overhaul (#131) labels it";
-
 const KNOWN_VIOLATIONS: KnownViolation[] = [
 	{
 		rule: "target-size",
@@ -129,24 +126,19 @@ const KNOWN_VIOLATIONS: KnownViolation[] = [
 		reason: SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL,
 	},
 	{
-		rule: "color-contrast",
-		element: ".py-0\\.5",
-		reason: LOW_CONTRAST_UNTIL_THE_MOBILE_OVERHAUL,
-	},
-	{
-		rule: "button-name",
-		element: '.dark\\:hover\\:bg-accent\\/50.size-9[data-slot="button"]:nth-child(1)',
-		reason: UNLABELLED_UNTIL_THE_MOBILE_OVERHAUL,
-	},
-	{
-		rule: "button-name",
-		element: '.dark\\:hover\\:bg-accent\\/50.size-9[data-slot="button"]:nth-child(2)',
-		reason: UNLABELLED_UNTIL_THE_MOBILE_OVERHAUL,
+		rule: "target-size",
+		element: 'button "Edit event"',
+		reason: SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL,
 	},
 	{
 		rule: "target-size",
-		element: 'button ""',
+		element: 'button "Delete event"',
 		reason: SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL,
+	},
+	{
+		rule: "color-contrast",
+		element: '.py-0\\.5 "PENDING"',
+		reason: LOW_CONTRAST_UNTIL_THE_MOBILE_OVERHAUL,
 	},
 ];
 
@@ -182,18 +174,31 @@ async function undersizedTargets(page: Page): Promise<FoundViolation[]> {
 	);
 }
 
+async function axeElement(page: Page, rule: string, target: string[]) {
+	const selector = target.join(" ");
+
+	if (rule !== "color-contrast") return selector;
+
+	const text = await page.locator(selector).textContent();
+
+	return `${selector} "${text?.trim()}"`;
+}
+
 async function blockingAxeViolations(page: Page): Promise<FoundViolation[]> {
 	const { violations } = await new AxeBuilder({ page }).analyze();
 
-	return violations
-		.filter((violation) => BLOCKING_IMPACTS.has(violation.impact ?? ""))
-		.flatMap((violation) =>
-			violation.nodes.map((node) => ({
-				rule: violation.id,
-				element: node.target.join(" "),
-			})),
-		)
-		.filter((found) => !isKnown(found));
+	const found = await Promise.all(
+		violations
+			.filter((violation) => BLOCKING_IMPACTS.has(violation.impact ?? ""))
+			.flatMap((violation) =>
+				violation.nodes.map(async (node) => ({
+					rule: violation.id,
+					element: await axeElement(page, violation.id, node.target.map(String)),
+				})),
+			),
+	);
+
+	return found.filter((violation) => !isKnown(violation));
 }
 
 function isKnown(found: FoundViolation): boolean {
