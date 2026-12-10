@@ -12,9 +12,17 @@ The holiday scraper Worker (`holiday-scraper/`) is the one exception: it isn't p
 
 ## PR previews
 
-Vercel's Git deployments are off for every branch (`vercel.json`), so pushing a branch deploys nothing. Add the `preview` label to a PR to deploy it to its own Convex preview backend (`pr-<number>`) and a Vercel preview; the URL is posted as a comment and every later push redeploys. Removing the label, or closing or merging the PR, deletes both.
+Vercel's Git deployments are off for every branch (`vercel.json`), so pushing a branch deploys nothing. Add the `preview` label to a PR to deploy it to its own Convex preview backend (`pr-<number>`) and its own Worker, `nc-staffer-pr-<number>`, at `https://pr-<number>.nc-staffer.com`. The URL is posted as a comment and every later push redeploys. Removing the label, or closing or merging the PR, deletes the Worker, its custom domain and the backend.
 
-The preview job runs the PR's code with `VERCEL_TOKEN`, so label a PR only after reading its diff. Fork PRs never get a preview.
+`.github/workflows/preview.yml` splits the work so the Cloudflare token never meets PR code:
+
+1. **Convex** deploys the PR's functions with `CONVEX_PREVIEW_DEPLOY_KEY`. It runs the PR's code with that key, so label a PR only after reading its diff.
+2. **Build** runs the OpenNext build of the PR with no secrets, only `NEXT_PUBLIC_CONVEX_URL`, and uploads `.open-next` as an artifact.
+3. **Deploy** checks out `main`, not the PR, and deploys the artifact with `main`'s `wrangler.jsonc`, changing only the Worker name and the custom domain. A PR's own changes to the Worker config are ignored. It then signs the preview's Convex site origin and sets `SITE_URL`, `PREVIEW_OAUTH_STATE` and `PREVIEW_OAUTH_CALLBACK_URL` on the Convex preview.
+
+Cleanup detaches the custom domain, deletes the Worker, checks that no DNS record or certificate is left for the preview's host, and deletes the Convex preview. Each step treats "already gone" as success, so the **Preview** workflow can be run by hand with a PR number to clean up again.
+
+Previews sit behind a Cloudflare Access application on `pr-*.nc-staffer.com` (email allowlist, one-time PIN), which the owner manages in the Zero Trust dashboard. Fork PRs never get a preview. The split protects against the PR's app code and build scripts, not against a PR that edits `preview.yml` itself: a `pull_request` run uses the PR's copy of the workflow. Only people who can push branches to this repo can do that, so read changes to `.github/` before labelling.
 
 ### Google sign-in on previews
 
@@ -51,7 +59,8 @@ GitHub repository secrets:
 | `CONVEX_DEPLOY_KEY` | Convex **production** deploy key. |
 | `CONVEX_PREVIEW_DEPLOY_KEY` | Convex **preview** deploy key. |
 | `VERCEL_TOKEN` | Vercel access token scoped to the team. |
-| `CLOUDFLARE_API_TOKEN` | Cloudflare API token that can deploy Workers. |
+| `CLOUDFLARE_API_TOKEN` | Cloudflare API token. Account: Workers Scripts Edit. Zone `nc-staffer.com`: Workers Routes Edit, Zone Read, DNS Read, SSL and Certificates Read. The last three only let preview cleanup check for leftovers. |
+| `PREVIEW_OAUTH_STATE_SECRET` | Signs preview OAuth states. The same value as in production Convex; see [Google sign-in on previews](#google-sign-in-on-previews). |
 | `CONVEX_API_KEY` | The holiday scraper's Bearer key, equal to `HTTP_API_KEY` in production Convex. |
 | `HOLIDAY_SCRAPER_GITHUB_TOKEN` | Fine-grained PAT with Issues read/write on this repo, so the holiday scraper can open issues. |
 
