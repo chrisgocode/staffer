@@ -8,6 +8,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import type { Id } from "@/convex/_generated/dataModel";
 import { formatTime } from "@/lib/date-utils";
 import { getInitialsFromName } from "@/lib/name-util";
+import { testIds } from "@/lib/test-ids";
 import type { EventSignup } from "@/lib/types";
 
 interface SignupApprovalCardProps {
@@ -55,6 +56,7 @@ export function SignupApprovalCard({
 								variant={
 									signup.status === "SCHEDULED" ? "default" : "secondary"
 								}
+								data-testid={testIds.signupStatus}
 							>
 								{signup.status === "SCHEDULED" ? "Scheduled" : "Pending"}
 							</Badge>

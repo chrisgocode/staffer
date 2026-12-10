@@ -19,6 +19,7 @@ import type { Id } from "@/convex/_generated/dataModel";
 import { useTodayInNewYork } from "@/hooks/use-today-in-new-york";
 import { formatTime, parseLocalDate } from "@/lib/date-utils";
 import { eventPhase } from "@/lib/event-phase";
+import { testIds } from "@/lib/test-ids";
 import type { Event, EventSignup } from "@/lib/types";
 
 const signupStatusVariant = {
@@ -114,6 +115,7 @@ export function UpcomingEventsList({
 								<button
 									key={event._id}
 									onClick={() => onEventClick(event)}
+									data-testid={testIds.upcomingEvent}
 									className="min-w-[300px] flex-shrink-0 text-left p-3 rounded-lg border border-border hover:bg-muted/50 transition-colors"
 								>
 									<div className="flex items-start justify-between gap-2 mb-2">
@@ -122,6 +124,7 @@ export function UpcomingEventsList({
 											<Badge
 												variant={signupStatusVariant[signup.status]}
 												className="text-xs"
+												data-testid={testIds.signupStatus}
 											>
 												{signup.status}
 											</Badge>
@@ -161,6 +164,7 @@ export function UpcomingEventsList({
 							<button
 								key={event._id}
 								onClick={() => onEventClick(event)}
+								data-testid={testIds.upcomingEvent}
 								className="w-full text-left p-3 rounded-lg border border-border hover:bg-muted/50 transition-colors"
 							>
 								<div className="flex items-start justify-between gap-2 mb-2">
@@ -169,6 +173,7 @@ export function UpcomingEventsList({
 										<Badge
 											variant={signupStatusVariant[signup.status]}
 											className="text-xs"
+											data-testid={testIds.signupStatus}
 										>
 											{signup.status}
 										</Badge>

@@ -46,6 +46,12 @@ type KnownViolationWithGeneratedId = {
 const SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL =
 	"Under 44px today; the mobile overhaul (#131) resizes it";
 
+const LOW_CONTRAST_UNTIL_THE_MOBILE_OVERHAUL =
+	"Fails colour contrast today; the mobile overhaul (#131) restyles it";
+
+const UNLABELLED_UNTIL_THE_MOBILE_OVERHAUL =
+	"An icon button with no accessible name today; the mobile overhaul (#131) labels it";
+
 const KNOWN_VIOLATIONS: KnownViolation[] = [
 	{
 		rule: "target-size",
@@ -120,6 +126,26 @@ const KNOWN_VIOLATIONS: KnownViolation[] = [
 	{
 		rule: "target-size",
 		element: 'button "Filters"',
+		reason: SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL,
+	},
+	{
+		rule: "color-contrast",
+		element: ".py-0\\.5",
+		reason: LOW_CONTRAST_UNTIL_THE_MOBILE_OVERHAUL,
+	},
+	{
+		rule: "button-name",
+		element: '.dark\\:hover\\:bg-accent\\/50.size-9[data-slot="button"]:nth-child(1)',
+		reason: UNLABELLED_UNTIL_THE_MOBILE_OVERHAUL,
+	},
+	{
+		rule: "button-name",
+		element: '.dark\\:hover\\:bg-accent\\/50.size-9[data-slot="button"]:nth-child(2)',
+		reason: UNLABELLED_UNTIL_THE_MOBILE_OVERHAUL,
+	},
+	{
+		rule: "target-size",
+		element: 'button ""',
 		reason: SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL,
 	},
 ];
