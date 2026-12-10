@@ -33,6 +33,12 @@ type FoundViolation = {
 
 type KnownViolation = {
 	rule: string;
+	element: string;
+	reason: string;
+};
+
+type KnownViolationWithGeneratedId = {
+	rule: string;
 	element: RegExp;
 	reason: string;
 };
@@ -43,35 +49,87 @@ const SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL =
 const KNOWN_VIOLATIONS: KnownViolation[] = [
 	{
 		rule: "target-size",
-		element: /^button "Sign in with Google"$/,
+		element: 'button "Sign in with Google"',
 		reason: SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL,
 	},
 	{
 		rule: "target-size",
-		element: /^a "(Schedule|Events|Sign Up For Events)"$/,
+		element: 'a "Schedule"',
 		reason: SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL,
 	},
 	{
 		rule: "target-size",
-		element: /^button "(ES|EEM|EA)"$/,
+		element: 'a "Events"',
 		reason: SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL,
 	},
 	{
 		rule: "target-size",
-		element:
-			/^button "(Toggle theme|Create new event|Day|Week|Previous day|Next day|Filters)"$/,
+		element: 'a "Sign Up For Events"',
 		reason: SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL,
 	},
 	{
 		rule: "target-size",
-		element: /^div "DayWeek"$/,
+		element: 'button "ES"',
 		reason: SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL,
 	},
+	{
+		rule: "target-size",
+		element: 'button "EEM"',
+		reason: SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL,
+	},
+	{
+		rule: "target-size",
+		element: 'button "EA"',
+		reason: SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL,
+	},
+	{
+		rule: "target-size",
+		element: 'button "Toggle theme"',
+		reason: SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL,
+	},
+	{
+		rule: "target-size",
+		element: 'button "Create new event"',
+		reason: SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL,
+	},
+	{
+		rule: "target-size",
+		element: 'div "DayWeek"',
+		reason: SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL,
+	},
+	{
+		rule: "target-size",
+		element: 'button "Day"',
+		reason: SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL,
+	},
+	{
+		rule: "target-size",
+		element: 'button "Week"',
+		reason: SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL,
+	},
+	{
+		rule: "target-size",
+		element: 'button "Previous day"',
+		reason: SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL,
+	},
+	{
+		rule: "target-size",
+		element: 'button "Next day"',
+		reason: SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL,
+	},
+	{
+		rule: "target-size",
+		element: 'button "Filters"',
+		reason: SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL,
+	},
+];
+
+const KNOWN_VIOLATIONS_WITH_GENERATED_ID: KnownViolationWithGeneratedId[] = [
 	{
 		rule: "aria-valid-attr-value",
 		element: /^#radix-[^ ]+-trigger-day$/,
 		reason:
-			"The calendar's Day tab points at a panel that is not rendered; #131 reworks the calendar",
+			"The calendar's Day tab points at a panel that is not rendered, and Radix generates a new id on every render; #131 reworks the calendar",
 	},
 ];
 
@@ -113,9 +171,14 @@ async function blockingAxeViolations(page: Page): Promise<FoundViolation[]> {
 }
 
 function isKnown(found: FoundViolation): boolean {
-	return KNOWN_VIOLATIONS.some(
-		(known) =>
-			known.rule === found.rule && known.element.test(found.element),
+	return (
+		KNOWN_VIOLATIONS.some(
+			(known) => known.rule === found.rule && known.element === found.element,
+		) ||
+		KNOWN_VIOLATIONS_WITH_GENERATED_ID.some(
+			(known) =>
+				known.rule === found.rule && known.element.test(found.element),
+		)
 	);
 }
 
