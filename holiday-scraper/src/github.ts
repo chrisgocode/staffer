@@ -36,6 +36,27 @@ export async function reportIssue(
 	}
 }
 
+/**
+ * Comments on the open issue with the given title, if there is one, and closes
+ * it as completed.
+ */
+export async function resolveIssue(
+	env: GitHubEnv,
+	title: string,
+	comment: string,
+): Promise<void> {
+	const open = await openIssueTitled(env, title);
+
+	if (open === null) return;
+
+	const issue = `/repos/${env.GITHUB_REPOSITORY}/issues/${open}`;
+	await gitHubRequest(env, "POST", `${issue}/comments`, { body: comment });
+	await gitHubRequest(env, "PATCH", issue, {
+		state: "closed",
+		state_reason: "completed",
+	});
+}
+
 async function openIssueTitled(
 	env: GitHubEnv,
 	title: string,
@@ -62,7 +83,10 @@ async function gitHubRequest(
 	env: GitHubEnv,
 	method: string,
 	path: string,
-	body?: IssueReport | { body: string },
+	body?:
+		| IssueReport
+		| { body: string }
+		| { state: "closed"; state_reason: "completed" },
 ): Promise<Response> {
 	const url = new URL(path, "https://api.github.com");
 
