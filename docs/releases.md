@@ -2,7 +2,7 @@
 
 ## Releases
 
-Merges to `main` don't deploy. [release-please](https://github.com/googleapis/release-please) keeps a release PR open that collects every Conventional Commit merged since the last release (`feat:`, `fix:`, …) and bumps the version and `CHANGELOG.md`. Merging that PR tags `vX.Y.Z` and runs `.github/workflows/deploy.yml`, which deploys Convex first and then Vercel production from the tag, after approval in the `Production` environment.
+Merges to `main` don't deploy. [release-please](https://github.com/googleapis/release-please) keeps a release PR open that collects every Conventional Commit merged since the last release (`feat:`, `fix:`, …) and bumps the version and `CHANGELOG.md`. Until 1.0.0, every release bumps the patch version (0.2.0 → 0.2.1), features included (`bump-patch-for-minor-pre-major` in `release-please-config.json`). The minor version (0.3.0) moves only when someone asks for it: add a `Release-As: 0.3.0` footer to a commit merged into `main`, and the release PR switches to that version. A breaking change (`feat!:` or a `BREAKING CHANGE:` footer) also bumps the minor version (`bump-minor-pre-major`). Merging that PR tags `vX.Y.Z` and runs `.github/workflows/deploy.yml`, which deploys Convex first and then Vercel production from the tag, after approval in the `Production` environment.
 
 To redeploy or roll back, run the **Deploy** workflow by hand with an earlier release tag. Only `vX.Y.Z` tags on `main` are accepted.
 
