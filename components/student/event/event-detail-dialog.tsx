@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery } from "convex/react";
 import { Calendar, Clock, MapPin, Users } from "lucide-react";
-import { useState } from "react";
+import { useReducer } from "react";
 import { getConvexErrorMessage } from "@/lib/convex-error";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -15,17 +15,34 @@ import {
 } from "@/components/ui/dialog";
 import { api } from "@/convex/_generated/api";
 import { formatDate, formatTime } from "@/lib/date-utils";
-import { eventDialogMode, type SignupAction } from "@/lib/event-dialog-mode";
-import { timeslotsOverlap } from "@/lib/timeslots";
+import {
+	eventDialogSubmission,
+	eventDialogTransition,
+	eventDialogView,
+	initialEventDialogState,
+	type SubmissionProblem,
+} from "@/lib/event-dialog-mode";
 import type { Event } from "@/lib/types";
 import {
 	AvailabilityForm,
-	type DraftTimeslot,
 	EventRoster,
-	emptyTimeslot,
-	submitLabel,
 	YourSignup,
 } from "./event-signup-sections";
+
+const submissionProblemToast = {
+	eventFull: {
+		title: "Event Full",
+		description: "No spots available for this event",
+	},
+	invalidTimeRange: {
+		title: "Invalid Time Range",
+		description: "Please select valid time ranges within the event hours",
+	},
+	overlappingTimeslots: {
+		title: "Overlapping Timeslots",
+		description: "Your two timeslots can't overlap",
+	},
+} satisfies Record<SubmissionProblem, { title: string; description: string }>;
 
 interface EventDetailDialogProps {
 	event: Event | null;
@@ -64,11 +81,11 @@ export function EventDetailDialog({
 	const updateSignup = useMutation(api.signups.editSignupEvent);
 	const deleteSignup = useMutation(api.signups.cancelSignup);
 
-	const [timeslots, setTimeslots] = useState<DraftTimeslot[]>(() => [
-		emptyTimeslot(),
-	]);
-
-	const [signupAction, setSignupAction] = useState<SignupAction | null>(null);
+	const [dialog, dispatch] = useReducer(
+		eventDialogTransition,
+		undefined,
+		initialEventDialogState,
+	);
 
 	if (!event) return null;
 
@@ -76,83 +93,42 @@ export function EventDetailDialog({
 		(signup) => signup.eventId === event._id,
 	);
 
-	const mode = eventDialogMode({
+	const viewer = {
 		isStudent: user?.role === "STUDENT",
 		hasSignup: existingSignup !== undefined,
-		signupAction,
-	});
+	};
+
+	const view = eventDialogView(dialog, viewer, event);
 
 	const handleEditSignup = () => {
 		if (existingSignup) {
-			setTimeslots(
-				existingSignup.timeslots.length > 0
-					? existingSignup.timeslots.map((slot) => ({
-							id: crypto.randomUUID(),
-							startTime: slot.startTime,
-							endTime: slot.endTime,
-						}))
-					: [emptyTimeslot()],
-			);
-			setSignupAction("edit");
+			dispatch({
+				type: "editPressed",
+				signupTimeslots: existingSignup.timeslots,
+			});
 		}
 	};
-
-	const isFillingInForm = mode === "signUp" || mode === "edit";
-	const isFull = event.spotsAvailable <= 0;
 
 	const handleSignUp = () => {
 		if (!user) return;
 
-		if (!isFillingInForm) return;
+		const submission = eventDialogSubmission(dialog, viewer, event);
 
-		if (mode === "signUp" && isFull) {
-			toast.error("Event Full", {
-				description: "No spots available for this event",
-			});
+		if (!submission) return;
 
-			return;
-		}
+		if (submission.kind === "blocked") {
+			const { title, description } =
+				submissionProblemToast[submission.problem];
 
-		const validTimeslots = timeslots.filter(
-			(slot) => slot.startTime && slot.endTime,
-		);
-
-		for (const slot of validTimeslots) {
-			if (
-				slot.startTime < event.startTime ||
-				slot.endTime > event.endTime ||
-				slot.startTime >= slot.endTime
-			) {
-				toast.error("Invalid Time Range", {
-					description: "Please select valid time ranges within the event hours",
-				});
-
-				return;
-			}
-		}
-
-		if (timeslotsOverlap(validTimeslots)) {
-			toast.error("Overlapping Timeslots", {
-				description: "Your two timeslots can't overlap",
-			});
+			toast.error(title, { description });
 
 			return;
 		}
 
-		const leftEmptyToWorkTheWholeEvent = validTimeslots.length === 0;
-
-		const chosenTimeslots =
-			!leftEmptyToWorkTheWholeEvent
-				? validTimeslots.map(({ startTime, endTime }) => ({
-						startTime,
-						endTime,
-					}))
-				: [{ startTime: event.startTime, endTime: event.endTime }];
-
-		if (mode === "edit" && existingSignup) {
+		if (submission.kind === "update" && existingSignup) {
 			updateSignup({
 				signupId: existingSignup._id,
-				timeslots: chosenTimeslots,
+				timeslots: submission.timeslots,
 			}).then(
 				() =>
 					toast.success("Signup Updated", {
@@ -162,7 +138,7 @@ export function EventDetailDialog({
 					toast.error(getConvexErrorMessage(cause, "Failed to update signup")),
 			);
 		} else {
-			addSignup({ eventId: event._id, timeslots: chosenTimeslots }).then(
+			addSignup({ eventId: event._id, timeslots: submission.timeslots }).then(
 				() =>
 					toast.success("You are signed up for this event", {
 						description: "Your signup is pending admin approval",
@@ -172,14 +148,13 @@ export function EventDetailDialog({
 			);
 		}
 
-		setSignupAction(null);
-		setTimeslots([emptyTimeslot()]);
+		dispatch({ type: "submitted" });
 		onOpenChange(false);
 	};
 
 	const handleCancelSignup = () => {
-		if (mode !== "confirmCancel") {
-			setSignupAction("confirmCancel");
+		if (!view.confirmingCancel) {
+			dispatch({ type: "cancelSignupPressed" });
 
 			return;
 		}
@@ -190,14 +165,14 @@ export function EventDetailDialog({
 				toast.success("Signup Cancelled", {
 					description: "You have been removed from this event",
 				});
-				setSignupAction(null);
+				dispatch({ type: "cancelConfirmed" });
 				onOpenChange(false);
 			},
 			() => {
 				toast.error("Failed to cancel signup", {
 					description: "Please try again",
 				});
-				setSignupAction(null);
+				dispatch({ type: "cancelFailed" });
 			},
 		);
 	};
@@ -206,10 +181,7 @@ export function EventDetailDialog({
 		<Dialog
 			open={open}
 			onOpenChange={(newOpen) => {
-				if (!newOpen) {
-					setSignupAction(null);
-					setTimeslots([emptyTimeslot()]);
-				}
+				if (!newOpen) dispatch({ type: "closed" });
 
 				onOpenChange(newOpen);
 			}}
@@ -243,34 +215,30 @@ export function EventDetailDialog({
 
 					<EventRoster signups={eventSignups} currentUserId={user?._id} />
 
-					{isFillingInForm && (
+					{view.showsAvailabilityForm && (
 						<AvailabilityForm
-							isEditing={mode === "edit"}
+							view={view}
 							event={event}
-							timeslots={timeslots}
-							onTimeslotsChange={setTimeslots}
+							timeslots={dialog.timeslots}
+							dispatch={dispatch}
 						/>
 					)}
 
-					{existingSignup &&
-						(mode === "viewSignup" || mode === "confirmCancel") && (
-							<YourSignup
-								signup={existingSignup}
-								isConfirmingCancel={mode === "confirmCancel"}
-								onEdit={handleEditSignup}
-								onCancel={handleCancelSignup}
-							/>
-						)}
+					{existingSignup && view.showsSignupSummary && (
+						<YourSignup
+							signup={existingSignup}
+							view={view}
+							onEdit={handleEditSignup}
+							onCancel={handleCancelSignup}
+						/>
+					)}
 
-					{isFillingInForm && (
+					{view.showsAvailabilityForm && (
 						<div className="flex gap-2">
-							{mode === "edit" && (
+							{view.showsBack && (
 								<Button
 									variant="outline"
-									onClick={() => {
-										setSignupAction(null);
-										setTimeslots([emptyTimeslot()]);
-									}}
+									onClick={() => dispatch({ type: "backPressed" })}
 									className="flex-1"
 								>
 									Cancel
@@ -279,9 +247,9 @@ export function EventDetailDialog({
 							<Button
 								onClick={handleSignUp}
 								className="flex-1"
-								disabled={mode === "signUp" && isFull}
+								disabled={!view.submitEnabled}
 							>
-								{submitLabel(mode === "edit", isFull)}
+								{view.submitLabel}
 							</Button>
 						</div>
 					)}
