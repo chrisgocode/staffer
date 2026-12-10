@@ -9,10 +9,11 @@ import { useScheduleData } from "@/hooks/use-schedule-data";
 import { useScheduleInteraction } from "@/hooks/use-schedule-interaction";
 import { useShiftDragDrop } from "@/hooks/use-shift-drag-drop";
 import { useShiftResize } from "@/hooks/use-shift-resize";
+import { blockedRangesByWeekday } from "@/lib/schedule-conflict-utils";
 import {
-	type BlockedTimeRange,
-	getAllBlockedRanges,
-} from "@/lib/schedule-conflict-utils";
+	gridViewOf,
+	hasUnpublishedChanges,
+} from "@/lib/schedule-interaction";
 import type { Shift } from "@/lib/types";
 import { ScheduleGrid } from "./ScheduleGrid";
 import { ScheduleHeader } from "./ScheduleHeader";
@@ -24,9 +25,6 @@ export function StaffScheduleCalendar() {
 	const semesterData = useQuery(api.schedule.schedule.listSemesters);
 	const [chosenSemester, setChosenSemester] = useState<string | null>(null);
 
-	// Until the admin edits a semester, it shows the published schedule as it
-	// changes. Edits become a draft for that semester; publishing locks the
-	// draft, and a successful publish clears it.
 	const [editor, setEditor] = useState<
 		| { kind: "published" }
 		| { kind: "editing"; semester: string; shifts: Shift[] }
@@ -79,7 +77,6 @@ export function StaffScheduleCalendar() {
 		shifts,
 		onShiftsChange: setShifts,
 		staffMembers,
-		selectedSemester,
 		semesterDates,
 	});
 
@@ -89,31 +86,20 @@ export function StaffScheduleCalendar() {
 		shifts,
 		onShiftsChange: setShifts,
 		staffMembers,
-		selectedSemester,
 		semesterDates,
 	});
 
 	const { staffMember } = interaction;
 
-	// Blocked times for whoever is being dragged, moved or resized
-	const blockedRanges = useMemo(() => {
-		if (!staffMember) return null;
-
-		// Return map of dayIndex -> BlockedTimeRange[]
-		const rangesMap: Record<number, BlockedTimeRange[]> = {};
-
-		for (let day = 0; day < 5; day++) {
-			rangesMap[day] = getAllBlockedRanges(
-				staffMember.classSchedule ?? undefined,
-				staffMember.preferences?.schedule ?? undefined,
-				selectedSemester,
-				day,
-				semesterDates,
-			);
-		}
-
-		return rangesMap;
-	}, [staffMember, selectedSemester, semesterDates]);
+	const blockedRangesOfInteractingStaffMember = useMemo(
+		() =>
+			staffMember &&
+			blockedRangesByWeekday(staffMember, {
+				name: selectedSemester,
+				dates: semesterDates,
+			}),
+		[staffMember, selectedSemester, semesterDates],
+	);
 
 	const bringToFront = (shiftId: string) => {
 		setShifts((prev) => {
@@ -175,54 +161,10 @@ export function StaffScheduleCalendar() {
 		}
 	};
 
-	// Check if there are unpublished changes
-	// Only compare the fields that are sent to the API: userId, dayOfWeek, startTime, endTime
-	const hasUnpublishedChanges = useMemo(() => {
-		// Quick length check
-		if (shifts.length !== publishedShifts.length) {
-			return true;
-		}
-
-		// Normalize both arrays to only include API-relevant fields
-		const normalizeShift = (shift: Shift) => ({
-			userId: shift.userId,
-			dayOfWeek: shift.dayOfWeek,
-			startTime: shift.startTime,
-			endTime: shift.endTime,
-		});
-
-		const normalizedShifts = shifts.map(normalizeShift);
-		const normalizedPublished = publishedShifts.map(normalizeShift);
-
-		// Sort both arrays by a stable key for comparison
-		const sortKey = (s: ReturnType<typeof normalizeShift>) =>
-			`${s.userId}-${s.dayOfWeek}-${s.startTime}-${s.endTime}`;
-
-		const sortedShifts = normalizedShifts.toSorted((a, b) =>
-			sortKey(a).localeCompare(sortKey(b)),
-		);
-
-		const sortedPublished = normalizedPublished.toSorted((a, b) =>
-			sortKey(a).localeCompare(sortKey(b)),
-		);
-
-		// Element-wise comparison
-		for (let i = 0; i < sortedShifts.length; i++) {
-			const a = sortedShifts[i];
-			const b = sortedPublished[i];
-
-			if (
-				a.userId !== b.userId ||
-				a.dayOfWeek !== b.dayOfWeek ||
-				a.startTime !== b.startTime ||
-				a.endTime !== b.endTime
-			) {
-				return true;
-			}
-		}
-
-		return false;
-	}, [shifts, publishedShifts]);
+	const unpublishedChanges = useMemo(
+		() => hasUnpublishedChanges(shifts, publishedShifts),
+		[shifts, publishedShifts],
+	);
 
 	if (isLoading) {
 		return (
@@ -244,7 +186,7 @@ export function StaffScheduleCalendar() {
 						onSemesterChange={setChosenSemester}
 						weekOffset={weekOffset}
 						onWeekOffsetChange={setWeekOffset}
-						hasUnpublishedChanges={hasUnpublishedChanges}
+						hasUnpublishedChanges={unpublishedChanges}
 						onPublish={() => void handlePublish()}
 						isPublishing={isPublishing}
 					/>
@@ -259,22 +201,8 @@ export function StaffScheduleCalendar() {
 
 						<ScheduleGrid
 							shifts={shifts}
-							dropPreview={
-								interaction.kind === "draggingNewStaff" ||
-								interaction.kind === "movingShift"
-									? interaction.preview
-									: null
-							}
-							movingShift={
-								interaction.kind === "movingShift" ? interaction.shift : null
-							}
-							draggingShift={
-								interaction.kind === "resizing" ? interaction.temp._id : null
-							}
-							tempShift={
-								interaction.kind === "resizing" ? interaction.temp : null
-							}
-							blockedRanges={blockedRanges}
+							{...gridViewOf(interaction)}
+							blockedRanges={blockedRangesOfInteractingStaffMember}
 							containerRef={resizeHandlers.containerRef}
 							onDeleteShift={({ shiftId }) => handleDeleteShift(shiftId)}
 							onShiftClick={handleShiftClick}

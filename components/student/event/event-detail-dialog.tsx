@@ -1,21 +1,10 @@
 "use client";
 
 import { useMutation, useQuery } from "convex/react";
-import {
-	Calendar,
-	Clock,
-	Edit2,
-	MapPin,
-	Plus,
-	Trash2,
-	Users,
-	X,
-} from "lucide-react";
+import { Calendar, Clock, MapPin, Users } from "lucide-react";
 import { useState } from "react";
 import { getConvexErrorMessage } from "@/lib/convex-error";
 import { toast } from "sonner";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
 	Dialog,
@@ -24,24 +13,19 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
 import { api } from "@/convex/_generated/api";
 import { formatDate, formatTime } from "@/lib/date-utils";
 import { eventDialogMode, type SignupAction } from "@/lib/event-dialog-mode";
-import { getInitialsFromName } from "@/lib/name-util";
 import { timeslotsOverlap } from "@/lib/timeslots";
 import type { Event } from "@/lib/types";
-
-type DraftTimeslot = { id: string; startTime: string; endTime: string };
-
-function emptyTimeslot(): DraftTimeslot {
-	return { id: crypto.randomUUID(), startTime: "", endTime: "" };
-}
-
-const signupStatusVariant = {
-	SCHEDULED: "default",
-	PENDING: "destructive",
-} as const;
+import {
+	AvailabilityForm,
+	type DraftTimeslot,
+	EventRoster,
+	emptyTimeslot,
+	submitLabel,
+	YourSignup,
+} from "./event-signup-sections";
 
 interface EventDetailDialogProps {
 	event: Event | null;
@@ -49,26 +33,36 @@ interface EventDetailDialogProps {
 	onOpenChange: (open: boolean) => void;
 }
 
+function useEventSignups(event: Event | null) {
+	const user = useQuery(api.users.getCurrentUser);
+	const hasActiveAccess = user?.accessStatus === "ACTIVE";
+
+	const userSignups = useQuery(
+		api.signups.getUserSignups,
+		hasActiveAccess ? {} : "skip",
+	);
+
+	const eventSignups = useQuery(
+		api.signups.getPublicEventSignups,
+		event && hasActiveAccess ? { eventId: event._id } : "skip",
+	);
+
+	return {
+		user,
+		userSignups: userSignups ?? [],
+		eventSignups: eventSignups ?? [],
+	};
+}
+
 export function EventDetailDialog({
 	event,
 	open,
 	onOpenChange,
 }: EventDetailDialogProps) {
-	const user = useQuery(api.users.getCurrentUser);
-	const hasActiveAccess = user?.accessStatus === "ACTIVE";
+	const { user, userSignups, eventSignups } = useEventSignups(event);
 	const addSignup = useMutation(api.signups.signupForEvent);
-
-	const userSignups =
-		useQuery(api.signups.getUserSignups, hasActiveAccess ? {} : "skip") ?? [];
-
 	const updateSignup = useMutation(api.signups.editSignupEvent);
 	const deleteSignup = useMutation(api.signups.cancelSignup);
-
-	const eventSignups =
-		useQuery(
-			api.signups.getPublicEventSignups,
-			event && hasActiveAccess ? { eventId: event._id } : "skip",
-		) ?? [];
 
 	const [timeslots, setTimeslots] = useState<DraftTimeslot[]>(() => [
 		emptyTimeslot(),
@@ -103,41 +97,15 @@ export function EventDetailDialog({
 		}
 	};
 
-	const addTimeslot = () => {
-		if (timeslots.length < 2) {
-			setTimeslots([...timeslots, emptyTimeslot()]);
-		}
-	};
-
-	const removeTimeslot = (index: number) => {
-		if (timeslots.length > 1) {
-			setTimeslots(timeslots.filter((_, i) => i !== index));
-		}
-	};
-
-	const updateTimeslot = (
-		index: number,
-		field: "startTime" | "endTime",
-		value: string,
-	) => {
-		setTimeslots(
-			timeslots.map((slot, i) =>
-				i === index ? { ...slot, [field]: value } : slot,
-			),
-		);
-	};
-
-	let signUpLabel = "Sign Up for Event";
-
-	if (mode === "edit") signUpLabel = "Update Signup";
-	else if (event.spotsAvailable <= 0) signUpLabel = "Event Full";
+	const isFillingInForm = mode === "signUp" || mode === "edit";
+	const isFull = event.spotsAvailable <= 0;
 
 	const handleSignUp = () => {
 		if (!user) return;
 
-		if (mode !== "signUp" && mode !== "edit") return;
+		if (!isFillingInForm) return;
 
-		if (mode === "signUp" && event.spotsAvailable <= 0) {
+		if (mode === "signUp" && isFull) {
 			toast.error("Event Full", {
 				description: "No spots available for this event",
 			});
@@ -171,9 +139,10 @@ export function EventDetailDialog({
 			return;
 		}
 
-		// An empty form means the student can work the whole event.
+		const leftEmptyToWorkTheWholeEvent = validTimeslots.length === 0;
+
 		const chosenTimeslots =
-			validTimeslots.length > 0
+			!leftEmptyToWorkTheWholeEvent
 				? validTimeslots.map(({ startTime, endTime }) => ({
 						startTime,
 						endTime,
@@ -272,203 +241,28 @@ export function EventDetailDialog({
 						</span>
 					</div>
 
-					<div className="pt-4 border-t space-y-3">
-						<div className="flex items-center justify-between">
-							<h4 className="text-sm font-medium">
-								Students Signed Up ({eventSignups.length})
-							</h4>
-						</div>
-						{eventSignups.length === 0 ? (
-							<p className="text-sm text-muted-foreground">
-								No students have signed up yet.
-							</p>
-						) : (
-							<ul className="space-y-2">
-								{eventSignups.map((s) => (
-									<li key={s._id} className="flex items-center justify-between">
-										<div className="flex items-center gap-2 min-w-0">
-											<Avatar>
-												{s.studentImageUrl ? (
-													<AvatarImage src={s.studentImageUrl} />
-												) : (
-													<AvatarFallback>
-														{getInitialsFromName(s.studentName)}
-													</AvatarFallback>
-												)}
-											</Avatar>
-											<div className="truncate">
-												<div className="text-sm font-medium truncate">
-													{s.studentName}
-													{user?._id === s.studentId && (
-														<span className="ml-1 text-xs text-muted-foreground">
-															(You)
-														</span>
-													)}
-												</div>
-												{s.timeslots.length > 0 && (
-													<div className="text-xs text-muted-foreground truncate">
-														{s.timeslots
-															.map(
-																(t) =>
-																	`${formatTime(t.startTime)} - ${formatTime(t.endTime)}`,
-															)
-															.join(", ")}
-													</div>
-												)}
-											</div>
-										</div>
-										<Badge
-											variant={signupStatusVariant[s.status]}
-										>
-											{s.status.charAt(0).toUpperCase() + s.status.slice(1)}
-										</Badge>
-									</li>
-								))}
-							</ul>
-						)}
-					</div>
+					<EventRoster signups={eventSignups} currentUserId={user?._id} />
 
-					{(mode === "signUp" || mode === "edit") && (
-						<div className="pt-4 border-t space-y-4">
-							<div>
-								<h4 className="text-sm font-medium mb-3">
-									{mode === "edit"
-										? "Update Your Availability"
-										: "Select Your Availability (Optional)"}
-								</h4>
-								<p className="text-xs text-muted-foreground mb-3">
-									If you can only work part of the event, select your available
-									time range(s). Add a second timeslot if you have a class
-									break.
-								</p>
-								<div className="space-y-3">
-									{timeslots.map((slot, index) => (
-										<div key={slot.id} className="space-y-2">
-											<div className="flex items-center gap-2">
-												<Label className="text-xs text-muted-foreground">
-													Timeslot {index + 1}
-												</Label>
-												{timeslots.length > 1 && (
-													<Button
-														variant="ghost"
-														size="icon"
-														className="h-6 w-6"
-														onClick={() => removeTimeslot(index)}
-													>
-														<Trash2 className="h-3 w-3" />
-													</Button>
-												)}
-											</div>
-											<div className="grid grid-cols-2 gap-4">
-												<div className="space-y-2">
-													<Label
-														htmlFor={`start-time-${index}`}
-														className="text-sm"
-													>
-														Start Time
-													</Label>
-													<input
-														id={`start-time-${index}`}
-														type="time"
-														value={slot.startTime}
-														onChange={(e) =>
-															updateTimeslot(index, "startTime", e.target.value)
-														}
-														min={event.startTime}
-														max={event.endTime}
-														className="w-full px-3 py-2 border border-border rounded-md text-sm"
-													/>
-												</div>
-												<div className="space-y-2">
-													<Label
-														htmlFor={`end-time-${index}`}
-														className="text-sm"
-													>
-														End Time
-													</Label>
-													<input
-														id={`end-time-${index}`}
-														type="time"
-														value={slot.endTime}
-														onChange={(e) =>
-															updateTimeslot(index, "endTime", e.target.value)
-														}
-														min={event.startTime}
-														max={event.endTime}
-														className="w-full px-3 py-2 border border-border rounded-md text-sm"
-													/>
-												</div>
-											</div>
-										</div>
-									))}
-									{timeslots.length < 2 && (
-										<Button
-											variant="outline"
-											size="sm"
-											onClick={addTimeslot}
-											className="gap-2 bg-transparent"
-										>
-											<Plus className="h-4 w-4" />
-											Add Second Timeslot
-										</Button>
-									)}
-								</div>
-							</div>
-						</div>
+					{isFillingInForm && (
+						<AvailabilityForm
+							isEditing={mode === "edit"}
+							event={event}
+							timeslots={timeslots}
+							onTimeslotsChange={setTimeslots}
+						/>
 					)}
 
 					{existingSignup &&
 						(mode === "viewSignup" || mode === "confirmCancel") && (
-						<div className="pt-4 border-t space-y-3">
-							<div className="flex items-center gap-2">
-								<span className="text-sm font-medium">Your Status:</span>
-								<Badge
-									variant={signupStatusVariant[existingSignup.status]}
-								>
-									{existingSignup.status.charAt(0).toUpperCase() +
-										existingSignup.status.slice(1)}
-								</Badge>
-							</div>
-							{existingSignup.timeslots.length > 0 && (
-								<div className="text-sm space-y-1">
-									<span className="font-medium">Your Availability:</span>
-									{existingSignup.timeslots.map((slot, index) => (
-										<div
-											key={`${slot.startTime}-${slot.endTime}`}
-											className="text-muted-foreground pl-4"
-										>
-											Timeslot {index + 1}: {formatTime(slot.startTime)} -{" "}
-											{formatTime(slot.endTime)}
-										</div>
-									))}
-								</div>
-							)}
-							<div className="flex gap-2">
-								<Button
-									variant="outline"
-									size="sm"
-									onClick={handleEditSignup}
-									className="gap-2 bg-transparent"
-								>
-									<Edit2 className="h-3.5 w-3.5" />
-									Edit Availability
-								</Button>
-								<Button
-									variant={mode === "confirmCancel" ? "destructive" : "outline"}
-									size="sm"
-									onClick={handleCancelSignup}
-									className={
-										mode === "confirmCancel" ? "gap-2" : "gap-2 bg-transparent"
-									}
-								>
-									<X className="h-3.5 w-3.5" />
-									{mode === "confirmCancel" ? "Are you sure?" : "Cancel Signup"}
-								</Button>
-							</div>
-						</div>
-					)}
+							<YourSignup
+								signup={existingSignup}
+								isConfirmingCancel={mode === "confirmCancel"}
+								onEdit={handleEditSignup}
+								onCancel={handleCancelSignup}
+							/>
+						)}
 
-					{(mode === "signUp" || mode === "edit") && (
+					{isFillingInForm && (
 						<div className="flex gap-2">
 							{mode === "edit" && (
 								<Button
@@ -485,9 +279,9 @@ export function EventDetailDialog({
 							<Button
 								onClick={handleSignUp}
 								className="flex-1"
-								disabled={mode === "signUp" && event.spotsAvailable <= 0}
+								disabled={mode === "signUp" && isFull}
 							>
-								{signUpLabel}
+								{submitLabel(mode === "edit", isFull)}
 							</Button>
 						</div>
 					)}

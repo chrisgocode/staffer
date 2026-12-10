@@ -56,7 +56,6 @@ describe("shift column layout", () => {
 	});
 
 	test("a chain of overlaps reuses freed columns", () => {
-		// a overlaps b, b overlaps c, but a ends before c starts.
 		const layout = calculateShiftLayout(
 			[
 				shift("a", "09:00", "10:00"),
@@ -139,7 +138,7 @@ describe("class conflict detection in the schedule editor", () => {
 		const ranges = getAllBlockedRanges(
 			[{ days: "Mo", startTime: "TBA", endTime: "TBA", dates: "" }],
 			undefined,
-			"Spring 2026",
+			{ name: "Spring 2026" },
 			0,
 		);
 
@@ -156,23 +155,22 @@ describe("class conflict detection in the schedule editor", () => {
 	});
 
 	test("combines class times with the semester's preferences for a day", () => {
-		expect(getAllBlockedRanges(classes, preferences, "Spring 2026", 0)).toEqual([
+		expect(getAllBlockedRanges(classes, preferences, { name: "Spring 2026" }, 0)).toEqual([
 			{ dayOfWeek: 0, startTime: "12:00", endTime: "12:50", source: "class" },
 			{ dayOfWeek: 0, startTime: "16:00", endTime: "18:00", source: "preference" },
 		]);
-		expect(getAllBlockedRanges(classes, preferences, "Spring 2026", 1)).toEqual([
+		expect(getAllBlockedRanges(classes, preferences, { name: "Spring 2026" }, 1)).toEqual([
 			{ dayOfWeek: 1, startTime: "09:30", endTime: "10:45", source: "class" },
 			{ dayOfWeek: 1, startTime: "00:00", endTime: "23:59", source: "preference" },
 		]);
-		expect(getAllBlockedRanges(undefined, preferences, "Fall 2026", 0)).toEqual([]);
+		expect(getAllBlockedRanges(undefined, preferences, { name: "Fall 2026" }, 0)).toEqual([]);
 	});
 
 	test("flags overlaps but not shifts that end as class begins", () => {
-		const monday = getAllBlockedRanges(classes, undefined, "Spring 2026", 0);
+		const monday = getAllBlockedRanges(classes, undefined, { name: "Spring 2026" }, 0);
 		expect(doesShiftConflict("11:00", "12:00", monday)).toBe(false);
 		expect(doesShiftConflict("12:50", "14:00", monday)).toBe(false);
 		expect(doesShiftConflict("12:30", "13:00", monday)).toBe(true);
-		// Unpadded hours compare numerically, not as strings.
 		expect(doesShiftConflict("9:00", "12:10", monday)).toBe(true);
 	});
 });

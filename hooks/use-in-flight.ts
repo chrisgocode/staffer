@@ -1,9 +1,5 @@
 import { useState } from "react";
 
-/**
- * Which rows have a request running, and which kind. Calling `begin` for a
- * row that already has one returns false, so a repeat click does nothing.
- */
 export function useInFlight<Kind extends string>() {
 	const [rows, setRows] = useState<ReadonlyMap<string, Kind>>(new Map());
 

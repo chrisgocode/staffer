@@ -28,8 +28,6 @@ const {
 	providers: [googleProvider(previewEnv()), ...demoProviders(process.env)],
 	callbacks: {
 		async afterUserCreatedOrUpdated(ctx, args) {
-			// SAFETY: Convex Auth exposes an untyped callback context even though this
-			// runs inside our app's mutation transaction.
 			// oxlint-disable-next-line typescript/no-unsafe-type-assertion
 			const db = ctx.db as MutationCtx["db"];
 			const email = normalizeEmail(args.profile.email ?? "");
@@ -50,14 +48,19 @@ const {
 				throw new Error("This account is linked to another access grant");
 			}
 
-			// No grant: finish authentication so the app can route denied users to /unauthorized.
-			if (!grant) return;
+			const finishSignInSoTheAppCanShowUnauthorized = !grant;
+
+			if (finishSignInSoTheAppCanShowUnauthorized) return;
 
 			const signedInUser = await db.get(args.userId);
 
 			if (!signedInUser) throw new Error("User profile was not created");
 
-			if (signedInUser.customName && signedInUser.customName !== signedInUser.name) {
+			const googleOverwroteTheirChosenName =
+				signedInUser.customName !== undefined &&
+				signedInUser.customName !== signedInUser.name;
+
+			if (googleOverwroteTheirChosenName) {
 				await db.patch(args.userId, { name: signedInUser.customName });
 			}
 
@@ -79,43 +82,30 @@ const {
 
 export { auth, signIn, signOut, isAuthenticated };
 
-// Convex Auth's own store handler. `_handler` is private Convex API, so keep
-// `@convex-dev/auth` and `convex` on versions where it still exists.
 type ConvexAuthStoreHandler = (
 	ctx: MutationCtx,
 	args: { args: unknown },
-	// oxlint-disable-next-line anti-slop/no-unknown-returns -- passed back to Convex Auth untouched
+	// oxlint-disable-next-line anti-slop/no-unknown-returns
 ) => Promise<unknown>;
 
-const convexAuthHandler = (
-	// SAFETY: the check below fails the deploy if `_handler` is ever missing.
+const convexAuthPrivateStoreHandler = (
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion
 	convexAuthStore as typeof convexAuthStore & {
 		_handler?: ConvexAuthStoreHandler;
 	}
 )._handler;
 
-// Fail the deploy, not the first sign-in, if an upgrade drops it.
-if (!convexAuthHandler) {
+if (!convexAuthPrivateStoreHandler) {
 	throw new Error("Convex Auth's store no longer exposes `_handler`");
 }
 
-/**
- * Convex Auth calls `auth:store` by name, so this replaces its store. On a PR
- * preview it saves the verifier signature the Google callback will look up
- * (see previewGoogle.ts); everything else goes to Convex Auth unchanged.
- */
 export const store = internalMutation({
-	// Convex Auth's own argument validator isn't exported, and `_handler` skips
-	// validation, so these arguments go unchecked. Only Convex Auth's own
-	// functions call this internal mutation.
 	args: { args: v.any() },
-	// Whatever Convex Auth's handler returns for each call type.
 	returns: v.any(),
 	handler: async (ctx, { args }) => {
 		const signature = verifierSignature.safeParse(args);
 
-		return await convexAuthHandler(ctx, {
+		return await convexAuthPrivateStoreHandler(ctx, {
 			args: signature.success
 				? previewVerifierSignature(signature.data, previewEnv())
 				: args,

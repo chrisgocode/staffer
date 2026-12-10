@@ -11,12 +11,11 @@ import {
 } from "../permissions";
 import {
 	doesShiftConflict,
-	getAllBlockedRanges,
+	getClassBlockedRanges,
 	type SemesterDates,
 } from "../../lib/schedule-conflict-utils";
 import type { QueryCtx } from "../_generated/server";
 
-/** The semester's dates, so class conflicts can skip other terms' classes. */
 async function findSemesterDates(
 	ctx: QueryCtx,
 	semester: string,
@@ -29,12 +28,8 @@ async function findSemesterDates(
 	return dates ?? undefined;
 }
 
-const SHIFT_TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+const ZERO_PADDED_SHIFT_TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-/**
- * Shifts are weekday, zero-padded "HH:MM" ranges. Padding matters: class
- * conflict checks compare times as strings, so "9:00" would sort after "12:30".
- */
 function assertValidShift(dayOfWeek: number, startTime: string, endTime: string) {
 	if (!Number.isInteger(dayOfWeek) || dayOfWeek < 0 || dayOfWeek > 4) {
 		throw new Error(
@@ -43,7 +38,7 @@ function assertValidShift(dayOfWeek: number, startTime: string, endTime: string)
 	}
 
 	for (const time of [startTime, endTime]) {
-		if (!SHIFT_TIME.test(time)) {
+		if (!ZERO_PADDED_SHIFT_TIME.test(time)) {
 			throw new Error(`Invalid shift time: ${time}. Expected HH:MM.`);
 		}
 	}
@@ -53,7 +48,6 @@ function assertValidShift(dayOfWeek: number, startTime: string, endTime: string)
 	}
 }
 
-/** Applies a parsed schedule upload; see `finishUpload` in ./upload.ts. */
 export const finishScheduleUpload = internalMutation({
 	args: {
 		userId: v.id("users"),
@@ -71,7 +65,6 @@ export const finishScheduleUpload = internalMutation({
 	},
 });
 
-/** Get the active schedule for a semester */
 export const getScheduleForSemester = query({
 	args: { semester: v.string() },
 	returns: v.union(
@@ -100,7 +93,6 @@ export const getScheduleForSemester = query({
 
 		if (!identity || identity.access.role !== "ADMIN") return null;
 
-		// Find active schedule for semester
 		const schedule = await ctx.db
 			.query("staffSchedules")
 			.withIndex("by_semester_and_active", (q) =>
@@ -110,7 +102,6 @@ export const getScheduleForSemester = query({
 
 		if (!schedule) return null;
 
-		// Get all shifts for this schedule
 		const shifts = await ctx.db
 			.query("staffShifts")
 			.withIndex("by_schedule_and_day", (q) =>
@@ -118,7 +109,6 @@ export const getScheduleForSemester = query({
 			)
 			.collect();
 
-		// Enrich with user data
 		const enrichedShifts = await Promise.all(
 			shifts.map(async (shift) => {
 				const user = await ctx.db.get("users", shift.userId);
@@ -311,7 +301,6 @@ export const getStudentSchedule = query({
 	},
 });
 
-/** Get all student staff members */
 export const getStaffMembers = query({
 	args: {},
 	returns: v.array(
@@ -427,7 +416,6 @@ export const getStaffMembers = query({
 	},
 });
 
-/** Publish entire schedule (create schedule + bulk insert shifts) */
 export const publishSchedule = mutation({
 	args: {
 		semester: v.string(),
@@ -445,11 +433,9 @@ export const publishSchedule = mutation({
 		const { user: admin } = await requireAdmin(ctx);
 		const userId = admin._id;
 
-		// Weekday names for error messages
-		const dayNames = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+		const weekdayNamesForErrors = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 		const dates = await findSemesterDates(ctx, args.semester);
 
-		// Validate each shift against student's class schedule
 		for (const shift of args.shifts) {
 			assertValidShift(shift.dayOfWeek, shift.startTime, shift.endTime);
 			const dayOfWeek = shift.dayOfWeek;
@@ -466,23 +452,19 @@ export const publishSchedule = mutation({
 				throw new Error("Shifts can only be assigned to active students");
 			}
 
-			// Validate against class schedule only - preferences are informational only
-			const blockedRanges = getAllBlockedRanges(
-				user.schedule?.current?.classes,
-				undefined, // Ignore preferences - admins can schedule over them
-				args.semester,
+			const classBlockedRanges = getClassBlockedRanges(
+				user.schedule?.current?.classes ?? [],
 				dayOfWeek,
 				dates,
 			);
 
-			if (doesShiftConflict(shift.startTime, shift.endTime, blockedRanges)) {
+			if (doesShiftConflict(shift.startTime, shift.endTime, classBlockedRanges)) {
 				throw new Error(
-					`Shift conflicts with class time for ${user.name} on ${dayNames[dayOfWeek]} ${shift.startTime}-${shift.endTime}`,
+					`Shift conflicts with class time for ${user.name} on ${weekdayNamesForErrors[dayOfWeek]} ${shift.startTime}-${shift.endTime}`,
 				);
 			}
 		}
 
-		// Deactivate any existing schedule for this semester
 		const existing = await ctx.db
 			.query("staffSchedules")
 			.withIndex("by_semester_and_active", (q) =>
@@ -494,7 +476,6 @@ export const publishSchedule = mutation({
 			await ctx.db.patch("staffSchedules", schedule._id, { isActive: false });
 		}
 
-		// Create new schedule
 		const scheduleId = await ctx.db.insert("staffSchedules", {
 			semester: args.semester,
 			createdAt: Date.now(),
@@ -502,7 +483,6 @@ export const publishSchedule = mutation({
 			isActive: true,
 		});
 
-		// Insert all shifts
 		for (const shift of args.shifts) {
 			await ctx.db.insert("staffShifts", {
 				scheduleId,

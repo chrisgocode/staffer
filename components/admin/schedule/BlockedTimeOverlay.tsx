@@ -1,21 +1,21 @@
 import type { BlockedTimeRange } from "@/lib/schedule-conflict-utils";
-import { getShiftPosition } from "@/lib/schedule-utils";
+import {
+	GRID_END_HOUR,
+	GRID_START_HOUR,
+	getShiftPosition,
+} from "@/lib/schedule-utils";
 
 interface BlockedTimeOverlayProps {
 	blockedRanges: BlockedTimeRange[];
 	dayIndex: number;
 }
 
-/**
- * Clamp a time string to the valid schedule range (08:00 - 21:00)
- */
 function clampTimeToScheduleRange(time: string): string {
 	const [hours, minutes] = time.split(":").map(Number);
 	const totalMinutes = hours * 60 + minutes;
 
-	// Clamp to 8 AM (480 minutes) - 9 PM (1260 minutes)
-	const minMinutes = 8 * 60; // 480
-	const maxMinutes = 21 * 60; // 1260
+	const minMinutes = GRID_START_HOUR * 60;
+	const maxMinutes = GRID_END_HOUR * 60;
 
 	const clampedMinutes = Math.max(
 		minMinutes,
@@ -37,12 +37,12 @@ export function BlockedTimeOverlay({
 			{blockedRanges
 				.filter((range) => range.dayOfWeek === dayIndex)
 				.map((range) => {
-					// Clamp times to valid schedule range before calculating position
 					const clampedStart = clampTimeToScheduleRange(range.startTime);
 					const clampedEnd = clampTimeToScheduleRange(range.endTime);
 
-					// Skip if clamped times are invalid (e.g., start >= end after clamping)
-					if (clampedStart >= clampedEnd) {
+					const fallsOutsideTheGrid = clampedStart >= clampedEnd;
+
+					if (fallsOutsideTheGrid) {
 						return null;
 					}
 

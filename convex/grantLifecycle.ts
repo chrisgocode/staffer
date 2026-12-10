@@ -2,16 +2,11 @@ import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
 import type { WithoutSystemFields } from "convex/server";
 
-/**
- * What an access grant can become. `canManageEvents` only exists for an active
- * student, and a revoked grant keeps the role it had so it can be restored.
- */
 export type GrantState =
 	| { status: "REVOKED" }
 	| { status: "ACTIVE"; role: "ADMIN" }
 	| { status: "ACTIVE"; role: "STUDENT"; canManageEvents: boolean };
 
-/** A cryptographically secure random token for a calendar feed URL. */
 export function generateSecureToken(): string {
 	const array = new Uint8Array(32);
 	crypto.getRandomValues(array);
@@ -21,15 +16,6 @@ export function generateSecureToken(): string {
 	);
 }
 
-/**
- * The only place a grant is written. Every transition (grant, change role,
- * revoke, restore, set event manager, first sign-in) goes through here so the
- * calendar token always matches the grant: an active student who has signed in
- * has one, everyone else has none.
- *
- * Pass `grant` when one exists for the email. `userId` links the grant to the
- * person at first sign-in; an existing link is kept.
- */
 export async function saveGrant(
 	db: MutationCtx["db"],
 	args: {
@@ -84,7 +70,6 @@ export async function saveGrant(
 	return grantId;
 }
 
-/** The state a stored grant is in, to re-save it unchanged (first sign-in). */
 export function stateOf(grant: Doc<"accessGrants">): GrantState {
 	if (grant.status === "REVOKED") return { status: "REVOKED" };
 

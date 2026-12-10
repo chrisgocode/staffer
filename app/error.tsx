@@ -2,11 +2,6 @@
 
 import { Button } from "@/components/ui/button";
 
-/**
- * Pages load data immediately because middleware already let the user in. If
- * their access was revoked since, the server rejects the query and this shows.
- * A full reload sends the request back through middleware, which redirects them.
- */
 export default function ErrorPage() {
 	return (
 		<main className="flex min-h-screen flex-col items-center justify-center gap-4 p-4 text-center">

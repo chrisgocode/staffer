@@ -1,7 +1,7 @@
-import { ConvexError, v } from "convex/values";
+import { ConvexError, type ObjectType, v } from "convex/values";
 import { dateInNewYork } from "../lib/read-only-schedule";
-import type { Doc } from "./_generated/dataModel";
-import { mutation, query } from "./_generated/server";
+import type { Doc, Id } from "./_generated/dataModel";
+import { type MutationCtx, mutation, query } from "./_generated/server";
 import { assertDate, assertTime } from "./dateTimeFormat";
 import { confirmedCount, syncOpenSpots } from "./eventCapacity";
 import { getActiveIdentity, requireEventManager } from "./permissions";
@@ -27,7 +27,6 @@ const eventSchema = v.object({
 	updatedAt: v.number(),
 });
 
-/** Get all events */
 export const listEvents = query({
 	args: {},
 	returns: v.array(eventSchema),
@@ -47,7 +46,6 @@ export const listUpcomingEvents = query({
 	handler: async (ctx) => {
 		if (!(await getActiveIdentity(ctx))) return [];
 
-		// Events are dated in New York; the server clock is UTC.
 		const events = await ctx.db
 			.query("events")
 			.withIndex("by_date", (q) => q.gte("date", dateInNewYork()))
@@ -58,7 +56,6 @@ export const listUpcomingEvents = query({
 	},
 });
 
-/** Get events by date range */
 export const getEventsByDateRange = query({
 	args: {
 		startDate: v.string(),
@@ -77,7 +74,6 @@ export const getEventsByDateRange = query({
 	},
 });
 
-/** Create a new event (Admin or Event Manager) */
 export const createEvent = mutation({
 	args: {
 		title: v.string(),
@@ -117,108 +113,126 @@ export const createEvent = mutation({
 	},
 });
 
-/** Update an event (Admin or Event Manager) */
+const eventChanges = {
+	title: v.optional(v.string()),
+	description: v.optional(v.string()),
+	location: v.optional(v.string()),
+	date: v.optional(v.string()),
+	startTime: v.optional(v.string()),
+	endTime: v.optional(v.string()),
+	spotsTotal: v.optional(v.number()),
+};
+
+type EventChanges = ObjectType<typeof eventChanges>;
+
 export const updateEvent = mutation({
-	args: {
-		eventId: v.id("events"),
-		title: v.optional(v.string()),
-		description: v.optional(v.string()),
-		location: v.optional(v.string()),
-		date: v.optional(v.string()),
-		startTime: v.optional(v.string()),
-		endTime: v.optional(v.string()),
-		spotsTotal: v.optional(v.number()),
-	},
+	args: { eventId: v.id("events"), ...eventChanges },
 	returns: v.null(),
-	handler: async (ctx, args) => {
+	handler: async (ctx, { eventId, ...changes }) => {
 		await requireEventManager(ctx);
 
-		// Fetch existing event to validate time changes
-		const existingEvent = await ctx.db.get("events", args.eventId);
+		const existingEvent = await ctx.db.get("events", eventId);
 
 		if (!existingEvent) {
 			throw new Error("Event not found");
 		}
 
-		const updateData: Partial<Doc<"events">> = {
+		assertChangedDateAndTimeFormats(changes);
+
+		if (changes.spotsTotal !== undefined) {
+			await assertSpotsCoverConfirmedSignups(ctx, eventId, changes.spotsTotal);
+		}
+
+		if (changes.startTime !== undefined || changes.endTime !== undefined) {
+			await assertSignupsFitNewHours(ctx, eventId, {
+				startTime: changes.startTime ?? existingEvent.startTime,
+				endTime: changes.endTime ?? existingEvent.endTime,
+			});
+		}
+
+		await ctx.db.patch("events", eventId, {
+			...providedChanges(changes),
 			updatedAt: Date.now(),
-		};
+		});
 
-		if (args.date !== undefined) assertDate(args.date);
-
-		if (args.startTime !== undefined) assertTime(args.startTime);
-
-		if (args.endTime !== undefined) assertTime(args.endTime);
-
-		if (args.title !== undefined) updateData.title = args.title;
-
-		if (args.description !== undefined)
-			updateData.description = args.description;
-
-		if (args.location !== undefined) updateData.location = args.location;
-
-		if (args.date !== undefined) updateData.date = args.date;
-
-		if (args.startTime !== undefined) updateData.startTime = args.startTime;
-
-		if (args.endTime !== undefined) updateData.endTime = args.endTime;
-
-		if (args.spotsTotal !== undefined) {
-			// Derive open spots on the server: a client-computed value goes stale
-			// as soon as a signup is confirmed or cancelled while the form is open.
-			assertValidSpotsTotal(args.spotsTotal);
-			const confirmed = await confirmedCount(ctx, args.eventId);
-
-			if (args.spotsTotal < confirmed) {
-				throw new ConvexError(
-					`${confirmed} students are already confirmed; remove some before lowering total spots to ${args.spotsTotal}`,
-				);
-			}
-
-			updateData.spotsTotal = args.spotsTotal;
-		}
-
-		// Validate that endTime is strictly after startTime
-		// Check the final state, using updated values if provided or existing values otherwise
-		if (args.startTime !== undefined || args.endTime !== undefined) {
-			const finalStartTime = args.startTime ?? existingEvent.startTime;
-			const finalEndTime = args.endTime ?? existingEvent.endTime;
-
-			if (finalEndTime <= finalStartTime) {
-				throw new Error("endTime must be after startTime");
-			}
-
-			// Students chose their slots inside the old hours; a slot left
-			// outside the new hours would still show in their calendar feed.
-			const signups = await ctx.db
-				.query("signups")
-				.withIndex("by_event_id", (q) => q.eq("eventId", args.eventId))
-				.collect();
-
-			const stranded = signups.filter((signup) =>
-				signup.timeslots.some(
-					(slot) =>
-						slot.startTime < finalStartTime || slot.endTime > finalEndTime,
-				),
-			).length;
-
-			if (stranded > 0) {
-				throw new ConvexError(
-					`${stranded} ${stranded === 1 ? "signup falls" : "signups fall"} outside ${finalStartTime}-${finalEndTime}; remove those students or keep their slots inside the new hours`,
-				);
-			}
-		}
-
-		await ctx.db.patch("events", args.eventId, updateData);
-
-		// Open spots come from the same helper as every signup change.
-		await syncOpenSpots(ctx, args.eventId);
+		await syncOpenSpots(ctx, eventId);
 
 		return null;
 	},
 });
 
-/** Delete an event (Admin or Event Manager) */
+function assertChangedDateAndTimeFormats(changes: EventChanges) {
+	if (changes.date !== undefined) assertDate(changes.date);
+
+	if (changes.startTime !== undefined) assertTime(changes.startTime);
+
+	if (changes.endTime !== undefined) assertTime(changes.endTime);
+}
+
+function providedChanges(changes: EventChanges): Partial<Doc<"events">> {
+	const provided: Partial<Doc<"events">> = {};
+
+	if (changes.title !== undefined) provided.title = changes.title;
+
+	if (changes.description !== undefined) {
+		provided.description = changes.description;
+	}
+
+	if (changes.location !== undefined) provided.location = changes.location;
+
+	if (changes.date !== undefined) provided.date = changes.date;
+
+	if (changes.startTime !== undefined) provided.startTime = changes.startTime;
+
+	if (changes.endTime !== undefined) provided.endTime = changes.endTime;
+
+	if (changes.spotsTotal !== undefined) provided.spotsTotal = changes.spotsTotal;
+
+	return provided;
+}
+
+async function assertSpotsCoverConfirmedSignups(
+	ctx: MutationCtx,
+	eventId: Id<"events">,
+	spotsTotal: number,
+) {
+	assertValidSpotsTotal(spotsTotal);
+	const confirmed = await confirmedCount(ctx, eventId);
+
+	if (spotsTotal < confirmed) {
+		throw new ConvexError(
+			`${confirmed} students are already confirmed; remove some before lowering total spots to ${spotsTotal}`,
+		);
+	}
+}
+
+async function assertSignupsFitNewHours(
+	ctx: MutationCtx,
+	eventId: Id<"events">,
+	hours: { startTime: string; endTime: string },
+) {
+	if (hours.endTime <= hours.startTime) {
+		throw new Error("endTime must be after startTime");
+	}
+
+	const signups = await ctx.db
+		.query("signups")
+		.withIndex("by_event_id", (q) => q.eq("eventId", eventId))
+		.collect();
+
+	const stranded = signups.filter((signup) =>
+		signup.timeslots.some(
+			(slot) => slot.startTime < hours.startTime || slot.endTime > hours.endTime,
+		),
+	).length;
+
+	if (stranded > 0) {
+		throw new ConvexError(
+			`${stranded} ${stranded === 1 ? "signup falls" : "signups fall"} outside ${hours.startTime}-${hours.endTime}; remove those students or keep their slots inside the new hours`,
+		);
+	}
+}
+
 export const deleteEvent = mutation({
 	args: {
 		eventId: v.id("events"),
@@ -239,7 +253,6 @@ export const deleteEvent = mutation({
 	},
 });
 
-/** Remove a student from an event (Admin or Event Manager) */
 export const removeStudentFromEvent = mutation({
 	args: {
 		eventId: v.id("events"),
@@ -249,14 +262,12 @@ export const removeStudentFromEvent = mutation({
 	handler: async (ctx, args) => {
 		await requireEventManager(ctx);
 
-		// Check if event exists
 		const event = await ctx.db.get("events", args.eventId);
 
 		if (!event) {
 			throw new Error("Event not found");
 		}
 
-		// Check if student is signed up for the event
 		const signup = await ctx.db
 			.query("signups")
 			.withIndex("by_event_and_student", (q) =>

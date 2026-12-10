@@ -11,6 +11,11 @@ Google only redirects to pre-registered URIs, every Convex preview backend gets 
 
 The overrides depend on three behaviours of the installed Convex Auth: params landing on the Google URL, `customFetch` being read from the provider object, and the verifier signature format (`"<pkce> <state>"` on sign-in, `"<pkce>"` on the callback). `tests/preview-google-sign-in.test.ts` runs them through the library's own sign-in and callback steps, so an upgrade that breaks preview sign-in fails CI. If `_handler` disappears, `convex/auth.ts` throws at load, so the deploy fails rather than the first sign-in. Production sign-in takes none of these paths.
 
+How each override works, since the code carries no comments:
+
+- `customFetch` sits beside `Google({...})`, not inside it: Convex Auth merges provider options with `for...in`, which skips symbol keys. It rewrites `redirect_uri` on the code exchange back to the forwarder, because Convex Auth rebuilds it from the preview's own URL and Google requires the URI it redirected to. A rejected exchange is logged with Google's error body (an error code and description, no secrets), and with whether the PKCE cookie came back: Convex Auth sends the verifier `"decoy"` when it didn't, the part of the flow the extra redirect puts at risk.
+- The saved verifier signature drops `" <state>"`, because the callback computes `"<pkce>"` only.
+
 On a preview, the OAuth `state` is fixed per deployment, not random per sign-in. Convex Auth never checked state for Google; PKCE is what ties a callback to the browser that started it, and that is unchanged.
 
 `PREVIEW_OAUTH_CALLBACK_URL` and `PREVIEW_OAUTH_STATE` must never be set on production, or real sign-ins would go through the forwarder. `PREVIEW_OAUTH_STATE_SECRET` must never be in the preview defaults, or a preview could sign a state for any origin.

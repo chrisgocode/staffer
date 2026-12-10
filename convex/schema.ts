@@ -5,23 +5,14 @@ import { scheduleValidator } from "./schedule/state";
 
 const roleValidator = v.union(v.literal("ADMIN"), v.literal("STUDENT"));
 
-/**
- * The schema is normally optional, but Convex Auth
- * requires indexes defined on `authTables`.
- * The schema provides more precise TypeScript types.
- */
 export default defineSchema({
 	...authTables,
 
 	users: defineTable({
 		name: v.string(),
-		// The name the user typed in settings. Convex Auth copies the Google
-		// profile name onto `name` at every sign-in; this restores it after.
 		customName: v.optional(v.string()),
 		image: v.optional(v.string()),
-		imageId: v.optional(
-			v.id("_storage"), // Convex storage ID
-		),
+		imageId: v.optional(v.id("_storage")),
 		email: v.string(),
 		emailVerificationTime: v.optional(v.number()),
 		phone: v.optional(v.string()),
@@ -38,8 +29,8 @@ export default defineSchema({
 								isFullDayOff: v.boolean(),
 								timeBlocks: v.array(
 									v.object({
-										start: v.string(), // "09:00" (24-hour format)
-										end: v.string(), // "17:00" (24-hour format)
+										start: v.string(),
+										end: v.string(),
 									}),
 								),
 							}),
@@ -101,10 +92,6 @@ export default defineSchema({
 		.index("by_current_schedule_file_id", ["schedule.current.fileId"])
 		.index("by_upload_file_id", ["schedule.upload.fileId"]),
 
-	// A person's access. Only an active student can have `canManageEvents`; a
-	// revoked grant keeps its role for Restore. An ACTIVE grant without `userId`
-	// is awaiting first sign-in. Write it only through saveGrant
-	// (grantLifecycle.ts), which also syncs the calendar token.
 	accessGrants: defineTable(
 		v.union(
 			v.object({
@@ -160,8 +147,6 @@ export default defineSchema({
 			}),
 		),
 	})
-		// Kept beside by_event_and_student: it lists an event's signups in the
-		// order they were made, not by student ID.
 		// oxlint-disable-next-line @convex-dev/no-duplicate-indexes
 		.index("by_event_id", ["eventId"])
 		.index("by_student_id", ["studentId"])

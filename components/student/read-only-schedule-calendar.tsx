@@ -70,13 +70,41 @@ function isWithinSemester(
 	);
 }
 
+function completeSemesterRange(semester?: {
+	startDate?: string;
+	endDate?: string;
+}) {
+	return semester?.startDate && semester.endDate
+		? { startDate: semester.startDate, endDate: semester.endDate }
+		: undefined;
+}
+
+function scheduleNavigation(
+	focusDate: string,
+	semesterRange?: { startDate: string; endDate: string },
+) {
+	const dates = weekDates(focusDate);
+	const previousWeek = toISODate(addWeeks(dates[0], -1));
+	const nextWeek = toISODate(addWeeks(dates[0], 1));
+	const previousWeekFriday = toISODate(addDays(parseISO(previousWeek), 4));
+
+	return {
+		dates,
+		previousWeek,
+		nextWeek,
+		canMoveWeekBack:
+			!semesterRange || previousWeekFriday >= semesterRange.startDate,
+		canMoveWeekForward: !semesterRange || nextWeek <= semesterRange.endDate,
+		previousDay: moveWeekday(focusDate, -1),
+		nextDay: moveWeekday(focusDate, 1),
+	};
+}
+
 export function ReadOnlyScheduleCalendar() {
 	const [chosenSemester, setChosenSemester] = useState<string>();
 	const [today] = useState(() => dateInNewYork());
 
-	// The day the student navigated to, kept only while they stay on the
-	// semester they navigated in.
-	const [focus, setFocus] = useState<{
+	const [focusWithinSemester, setFocusWithinSemester] = useState<{
 		semester: string | undefined;
 		date: string;
 	} | null>(null);
@@ -111,35 +139,26 @@ export function ReadOnlyScheduleCalendar() {
 		);
 	}
 
-	const semesterRange =
-		selectedSemester?.startDate && selectedSemester.endDate
-			? {
-					startDate: selectedSemester.startDate,
-					endDate: selectedSemester.endDate,
-				}
-			: undefined;
+	const semesterRange = completeSemesterRange(selectedSemester);
 
 	const focusDate =
-		focus !== null && focus.semester === data.selectedSemester
-			? focus.date
+		focusWithinSemester !== null &&
+		focusWithinSemester.semester === data.selectedSemester
+			? focusWithinSemester.date
 			: initialScheduleDate(today, semesterRange);
 
 	const setFocusDate = (date: string) =>
-		setFocus({ semester: data.selectedSemester, date });
+		setFocusWithinSemester({ semester: data.selectedSemester, date });
 
-	const dates = weekDates(focusDate);
-	const previousWeek = toISODate(addWeeks(dates[0], -1));
-	const nextWeek = toISODate(addWeeks(dates[0], 1));
-
-	const canMoveWeekBack =
-		!semesterRange ||
-		toISODate(addDays(parseISO(previousWeek), 4)) >= semesterRange.startDate;
-
-	const canMoveWeekForward =
-		!semesterRange || nextWeek <= semesterRange.endDate;
-
-	const previousDay = moveWeekday(focusDate, -1);
-	const nextDay = moveWeekday(focusDate, 1);
+	const {
+		dates,
+		previousWeek,
+		nextWeek,
+		canMoveWeekBack,
+		canMoveWeekForward,
+		previousDay,
+		nextDay,
+	} = scheduleNavigation(focusDate, semesterRange);
 
 	const openShift = (shift: ReadOnlyShift) => {
 		setSelectedShift({ ...shift, zIndex: 1 });

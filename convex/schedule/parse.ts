@@ -12,79 +12,58 @@ interface ClassSchedule {
 	dates: string;
 }
 
+const LABELLED_FIELDS = [
+	["Days:", "days"],
+	["Start:", "startTime"],
+	["End:", "endTime"],
+	["Dates:", "dates"],
+] as const;
+
 function isValidClassSchedule(
 	classSchedule: Partial<ClassSchedule>,
 ): classSchedule is ClassSchedule {
-	return (
-		!!classSchedule.days &&
-		classSchedule.days.trim() !== "" &&
-		!!classSchedule.startTime &&
-		classSchedule.startTime.trim() !== "" &&
-		!!classSchedule.endTime &&
-		classSchedule.endTime.trim() !== "" &&
-		!!classSchedule.dates &&
-		classSchedule.dates.trim() !== ""
+	const { days, startTime, endTime, dates } = classSchedule;
+
+	return [days, startTime, endTime, dates].every(
+		(field) => field !== undefined && field.trim() !== "",
 	);
 }
 
 function parseScheduleText(text: string): ClassSchedule[] {
-	const schedule: ClassSchedule[] = [];
-	const lines = text.split("\n");
-	let currentClass: Partial<ClassSchedule> = {};
-	const warnings: string[] = [];
+	const entries: Partial<ClassSchedule>[] = [{}];
 
-	for (let i = 0; i < lines.length; i++) {
-		const line = lines[i].trim();
+	for (const rawLine of text.split("\n")) {
+		const line = rawLine.trim();
+		const labelled = LABELLED_FIELDS.find(([label]) => line.startsWith(label));
 
-		if (line === "") {
-			continue;
-		}
+		if (!labelled) continue;
+		const [label, field] = labelled;
 
-		// Days
-		if (line.startsWith("Days:")) {
-			if (Object.keys(currentClass).length > 0) {
-				if (isValidClassSchedule(currentClass)) {
-					schedule.push(currentClass);
-				} else {
-					const warning = `Skipping incomplete schedule entry: ${JSON.stringify(currentClass)}`;
-					warnings.push(warning);
-					console.warn(warning);
-				}
-			}
-
-			// Start a new class
-			currentClass = {};
-			currentClass.days = line.replace("Days:", "").trim();
-		}
-		// Start time
-		else if (line.startsWith("Start:")) {
-			currentClass.startTime = line.replace("Start:", "").trim();
-		}
-		// End time
-		else if (line.startsWith("End:")) {
-			currentClass.endTime = line.replace("End:", "").trim();
-		}
-		// Dates
-		else if (line.startsWith("Dates:")) {
-			currentClass.dates = line.replace("Dates:", "").trim();
-		}
+		if (field === "days") entries.push({});
+		entries[entries.length - 1][field] = line.slice(label.length).trim();
 	}
 
-	if (Object.keys(currentClass).length > 0) {
-		if (isValidClassSchedule(currentClass)) {
-			schedule.push(currentClass);
-		} else {
-			const warning = `Skipping incomplete schedule entry: ${JSON.stringify(currentClass)}`;
-			warnings.push(warning);
-			console.warn(warning);
-		}
+	const startedEntries = entries.filter(
+		(entry) => Object.keys(entry).length > 0,
+	);
+
+	const incompleteEntries = startedEntries.filter(
+		(entry) => !isValidClassSchedule(entry),
+	);
+
+	for (const entry of incompleteEntries) {
+		console.warn(
+			`Skipping incomplete schedule entry: ${JSON.stringify(entry)}`,
+		);
 	}
 
-	if (warnings.length > 0) {
-		console.warn(`Skipped ${warnings.length} incomplete schedule entries`);
+	if (incompleteEntries.length > 0) {
+		console.warn(
+			`Skipped ${incompleteEntries.length} incomplete schedule entries`,
+		);
 	}
 
-	return schedule;
+	return startedEntries.filter(isValidClassSchedule);
 }
 
 export async function parsePDF(data: Uint8Array): Promise<ClassSchedule[]> {
@@ -101,7 +80,6 @@ export const parseSchedulePDF = internalAction({
 	},
 	returns: v.null(),
 	handler: async (ctx, args) => {
-		// An unreadable file is reported the same way as a PDF with no classes.
 		let classSchedule: ClassSchedule[] = [];
 
 		try {

@@ -5,7 +5,6 @@ const SCRIPT = `${import.meta.dir}/../scripts/sign-preview-state.ts`;
 const SECRET = "test-secret";
 const ORIGIN = "https://happy-animal-123.convex.site";
 
-/** Runs the script the way CI does: secret in the environment, origin in argv. */
 function sign(origin: string | undefined, secret: string | undefined) {
 	const env = { ...process.env };
 	delete env.PREVIEW_OAUTH_STATE_SECRET;

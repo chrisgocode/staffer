@@ -8,10 +8,6 @@ const profile = {
 	image: "https://lh3.googleusercontent.com/sam",
 };
 
-/**
- * Completes a Google OAuth sign-in the way Convex Auth's callback does: the
- * verifier stands in for the state saved when the redirect began.
- */
 async function signInWithGoogle(t: Backend, signature: string) {
 	await t.run((ctx) => ctx.db.insert("authVerifiers", { signature }));
 	await t.mutation(internal.auth.store, {

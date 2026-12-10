@@ -2,7 +2,6 @@ function escape(text: string) {
 	return text.replace(/[\\()]/g, (c) => `\\${c}`);
 }
 
-/** Builds a one-page PDF whose text layer holds each line, top to bottom. */
 export function textPdf(lines: string[]): Uint8Array<ArrayBuffer> {
 	const content = [
 		"BT /F1 12 Tf 14 TL 72 720 Td",

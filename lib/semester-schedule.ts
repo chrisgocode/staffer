@@ -9,6 +9,8 @@ type PublishedSchedule = {
 	createdAt: number;
 };
 
+const SEASONS_THAT_PREVIEW_THE_NEXT_SEMESTER = ["Spring ", "Summer "];
+
 export function resolveStudentSemesters({
 	semesters,
 	publishedSchedules,
@@ -26,56 +28,60 @@ export function resolveStudentSemesters({
 		(semester) => semester.startDate <= today && today <= semester.endDate,
 	);
 
-	const current = currentIndex === -1 ? undefined : ordered[currentIndex];
+	return currentIndex === -1
+		? betweenSemesters(ordered, publishedSchedules, today)
+		: duringSemester(ordered, currentIndex, publishedSchedules);
+}
 
-	const next = current
-		? ordered.at(currentIndex + 1)
-		: ordered.find((semester) => semester.startDate > today);
+function duringSemester(
+	ordered: SemesterDates[],
+	currentIndex: number,
+	publishedSchedules: PublishedSchedule[],
+) {
+	const current = ordered[currentIndex].semester;
+	const next = ordered.at(currentIndex + 1)?.semester;
 
 	const canPreviewNext =
-		current &&
-		next &&
-		(current.semester.startsWith("Spring ") ||
-			current.semester.startsWith("Summer ")) &&
-		publishedSchedules.some((schedule) => schedule.semester === next.semester);
+		next !== undefined &&
+		SEASONS_THAT_PREVIEW_THE_NEXT_SEMESTER.some((season) =>
+			current.startsWith(season),
+		) &&
+		isPublished(publishedSchedules, next);
 
-	const upcomingPublished =
-		!current &&
-		next &&
-		publishedSchedules.some((schedule) => schedule.semester === next.semester);
+	return {
+		defaultSemester: current,
+		allowedSemesters: canPreviewNext ? [current, next] : [current],
+	};
+}
 
-	const previousPublished = ordered
-		.toReversed()
-		.find(
-			(semester) =>
-				semester.endDate < today &&
-				publishedSchedules.some(
-					(schedule) => schedule.semester === semester.semester,
-				),
-		);
+function betweenSemesters(
+	ordered: SemesterDates[],
+	publishedSchedules: PublishedSchedule[],
+	today: string,
+) {
+	const next = ordered.find((semester) => semester.startDate > today)?.semester;
+
+	const previousPublished = ordered.findLast(
+		(semester) =>
+			semester.endDate < today &&
+			isPublished(publishedSchedules, semester.semester),
+	)?.semester;
 
 	const latestPublished = publishedSchedules
 		.toSorted((a, b) => b.createdAt - a.createdAt)
-		.at(0);
+		.at(0)?.semester;
 
 	const defaultSemester =
-		current?.semester ??
-		(upcomingPublished
-			? next.semester
-			: (previousPublished?.semester ?? latestPublished?.semester));
-
-	if (current) {
-		return {
-			defaultSemester,
-			allowedSemesters: [
-				current.semester,
-				...(canPreviewNext ? [next.semester] : []),
-			],
-		};
-	}
+		next !== undefined && isPublished(publishedSchedules, next)
+			? next
+			: (previousPublished ?? latestPublished);
 
 	return {
 		defaultSemester,
 		allowedSemesters: defaultSemester === undefined ? [] : [defaultSemester],
 	};
+}
+
+function isPublished(publishedSchedules: PublishedSchedule[], semester: string) {
+	return publishedSchedules.some((schedule) => schedule.semester === semester);
 }

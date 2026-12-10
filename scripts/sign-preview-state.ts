@@ -1,11 +1,3 @@
-// Prints the signed OAuth state for a PR preview's Convex site origin, which
-// the preview workflow sets as the preview's PREVIEW_OAUTH_STATE:
-//
-//   PREVIEW_OAUTH_STATE_SECRET=... bun scripts/sign-preview-state.ts https://<name>.convex.site
-//
-// The secret comes from the environment, never argv, which other processes
-// can read. Fails for an origin production's forwarder would refuse, so a bad
-// one fails the workflow, not a reviewer's sign-in.
 import {
 	previewOriginFromState,
 	signPreviewState,

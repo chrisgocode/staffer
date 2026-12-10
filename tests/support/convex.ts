@@ -5,8 +5,6 @@ import schema from "../../convex/schema";
 
 const convexDir = `${import.meta.dir}/../../convex`;
 
-// Bun has no import.meta.glob, so build the lazy module map convex-test expects.
-// Modules load on first use and stay cached by Bun across every test file.
 const modules = Object.fromEntries(
 	[...new Bun.Glob("**/*.{ts,js}").scanSync(convexDir)].flatMap((path) =>
 		path.endsWith(".d.ts")
@@ -19,12 +17,10 @@ export type Backend = ReturnType<typeof newBackend>;
 
 type Role = "ADMIN" | "STUDENT";
 
-/** A fresh, empty in-memory Convex deployment. Cheap enough to make per test. */
 export function newBackend() {
 	return convexTest(schema, modules);
 }
 
-/** Creates a signed-in user with an access grant and returns a client acting as them. */
 export async function signIn(
 	t: Backend,
 	{
@@ -119,10 +115,6 @@ export async function createEvent(
 	);
 }
 
-/**
- * Resolves to the error message a promise rejects with. Bun types `.rejects`
- * matchers as synchronous, so awaiting them trips the type-aware linter.
- */
 export async function rejectionOf(promise: Promise<unknown>): Promise<string> {
 	try {
 		await promise;

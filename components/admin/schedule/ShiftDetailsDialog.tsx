@@ -79,53 +79,35 @@ export function ShiftDetailsDialog({
 	);
 }
 
+const HOURS_AND_MINUTES = /^\d{1,2}:\d{2}$/;
+
+const MINUTES_PER_DAY = 24 * 60;
+
+function minutesOfDay(time: string) {
+	const [hours, minutes] = time.split(":").map(Number);
+
+	return hours * 60 + minutes;
+}
+
+function countOf(count: number, unit: string) {
+	return `${count} ${unit}${count === 1 ? "" : "s"}`;
+}
+
 function calculateDuration(startTime: string, endTime: string): string {
-	// Validate input format with HH:MM regex
-	const timeRegex = /^\d{1,2}:\d{2}$/;
-
-	if (!timeRegex.test(startTime) || !timeRegex.test(endTime)) {
+	if (!HOURS_AND_MINUTES.test(startTime) || !HOURS_AND_MINUTES.test(endTime)) {
 		return "Invalid time";
 	}
 
-	// Parse hours and minutes as integers
-	const startParts = startTime.split(":");
-	const endParts = endTime.split(":");
-	const startH = parseInt(startParts[0], 10);
-	const startM = parseInt(startParts[1], 10);
-	const endH = parseInt(endParts[0], 10);
-	const endM = parseInt(endParts[1], 10);
+	const sameDayMinutes = minutesOfDay(endTime) - minutesOfDay(startTime);
 
-	// Guard against NaN
-	if (isNaN(startH) || isNaN(startM) || isNaN(endH) || isNaN(endM)) {
-		return "Invalid time";
-	}
+	const durationMinutes =
+		sameDayMinutes > 0 ? sameDayMinutes : sameDayMinutes + MINUTES_PER_DAY;
 
-	// Compute duration in minutes
-	const startTotal = startH * 60 + startM;
-	const endTotal = endH * 60 + endM;
-	let durationMinutes = endTotal - startTotal;
-
-	// Handle overnight shifts (negative or zero duration)
-	if (durationMinutes <= 0) {
-		durationMinutes += 24 * 60;
-	}
-
-	// Derive hours and minutes
 	const hours = Math.floor(durationMinutes / 60);
 	const minutes = durationMinutes % 60;
 
-	// Format output with proper pluralization
-	if (hours === 0 && minutes === 0) {
-		return "0 minutes";
-	}
-
-	if (hours === 0) {
-		return `${minutes} minute${minutes !== 1 ? "s" : ""}`;
-	}
-
-	if (minutes === 0) {
-		return `${hours} hour${hours !== 1 ? "s" : ""}`;
-	}
-
-	return `${hours} hour${hours !== 1 ? "s" : ""} ${minutes} minute${minutes !== 1 ? "s" : ""}`;
+	return [
+		...(hours > 0 ? [countOf(hours, "hour")] : []),
+		...(minutes > 0 ? [countOf(minutes, "minute")] : []),
+	].join(" ");
 }

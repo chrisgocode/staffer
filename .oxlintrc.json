@@ -13,6 +13,7 @@
   "jsPlugins": [
     "eslint-plugin-react-you-might-not-need-an-effect",
     "./lint/staffer-plugin.mts",
+    "eslint-plugin-sonarjs",
     "eslint-plugin-slop",
     "./lint/anti-slop/index.ts"
   ],
@@ -83,7 +84,12 @@
       }
     ],
     "typescript/no-explicit-any": "error",
-    "typescript/ban-ts-comment": "error",
+    "typescript/ban-ts-comment": [
+      "error",
+      {
+        "ts-expect-error": false
+      }
+    ],
     "typescript/no-floating-promises": "error",
     "typescript/no-misused-promises": "error",
     "typescript/await-thenable": "error",
@@ -185,15 +191,34 @@
         "ignoreLastCallback": true
       }
     ],
+    "complexity": [
+      "error",
+      15
+    ],
+    "sonarjs/cognitive-complexity": [
+      "error",
+      15
+    ],
+    "max-params": [
+      "error",
+      4
+    ],
+    "max-lines": [
+      "error",
+      {
+        "max": 500,
+        "skipBlankLines": true,
+        "skipComments": true
+      }
+    ],
     "oxc/no-map-spread": "off",
+    "staffer/no-comments": "error",
     "staffer/no-trivial-function": "error",
-    "slop/max-comment-length": "error",
     "slop/no-em-dash": "error",
     "slop/no-jargon": "error",
     "slop/no-static-only-class": "error",
     "slop/no-trivial-functions": "error",
     "slop/no-trivial-type-aliases": "error",
-    "slop/prefer-jsdoc": "error",
     "anti-slop/no-array-filter-map": "error",
     "anti-slop/no-reduce-accumulator-copy": "error",
     "anti-slop/no-chained-type-assertions": "error",
@@ -210,8 +235,7 @@
     "anti-slop/no-unknown-returns": "error",
     "anti-slop/no-unknown-type-aliases": "error",
     "anti-slop/no-widen-then-assert": "error",
-    "anti-slop/require-readable-spacing": "error",
-    "anti-slop/require-safety-comment-for-type-assertion": "error"
+    "anti-slop/require-readable-spacing": "error"
   },
   "overrides": [
     {
@@ -251,7 +275,8 @@
         "jest/no-standalone-expect": "error",
         "jest/no-conditional-in-test": "error",
         "jest/no-done-callback": "error",
-        "jest/no-test-return-statement": "error"
+        "jest/no-test-return-statement": "error",
+        "max-lines": "off"
       }
     }
   ]

@@ -7,7 +7,6 @@ describe("event dialog mode", () => {
 		{ isStudent: false, hasSignup: false, signupAction: null, mode: "view" },
 		{ isStudent: false, hasSignup: true, signupAction: "edit", mode: "view" },
 		{ isStudent: true, hasSignup: false, signupAction: null, mode: "signUp" },
-		// An action left over from a signup that is gone means nothing.
 		{ isStudent: true, hasSignup: false, signupAction: "confirmCancel", mode: "signUp" },
 		{ isStudent: true, hasSignup: true, signupAction: null, mode: "viewSignup" },
 		{ isStudent: true, hasSignup: true, signupAction: "edit", mode: "edit" },

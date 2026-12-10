@@ -27,7 +27,6 @@ const NAMED_ENTITIES = new Map([
 	["lsquo", "\u2018"],
 ]);
 
-/** The part of BU's WordPress page JSON that holds the calendar's HTML. */
 export const calendarPage = z.object({
 	content: z.object({ rendered: z.string() }),
 });

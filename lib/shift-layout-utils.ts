@@ -12,22 +12,23 @@ export interface ShiftLayout {
 	left: string;
 }
 
+const SHIFT_GUTTER = "4px";
+
+const SHIFT_GUTTERS_BOTH_SIDES = "8px";
+
 export function shiftsOverlap(
 	shift1: LayoutShift,
 	shift2: LayoutShift,
 ): boolean {
-	// Shifts must be on the same day
 	if (shift1.dayOfWeek !== shift2.dayOfWeek) {
 		return false;
 	}
 
-	// Parse times to compare
 	const start1 = parseTimeToMinutes(shift1.startTime);
 	const end1 = parseTimeToMinutes(shift1.endTime);
 	const start2 = parseTimeToMinutes(shift2.startTime);
 	const end2 = parseTimeToMinutes(shift2.endTime);
 
-	// Check for overlap: start1 < end2 AND start2 < end1
 	return start1 < end2 && start2 < end1;
 }
 
@@ -52,143 +53,93 @@ function parseTimeToMinutes(time: string): number {
 	return hours * 60 + minutes;
 }
 
-function findOverlappingShifts<T extends LayoutShift>(
-	shift: T,
-	allShifts: T[],
-): T[] {
-	return allShifts.filter(
-		(other) => other._id !== shift._id && shiftsOverlap(shift, other),
+function earliestStartThenLongestFirst(a: LayoutShift, b: LayoutShift) {
+	return (
+		a.startTime.localeCompare(b.startTime) || b.endTime.localeCompare(a.endTime)
 	);
 }
 
-/**
- * Calculate layout information for all shifts in a day
- * Returns a Map of shift ID to layout info
- */
 export function calculateShiftLayout(
 	shifts: LayoutShift[],
 	dayIndex: number,
 ): Map<string, ShiftLayout> {
-	const layoutMap = new Map<string, ShiftLayout>();
+	const dayShifts = shifts
+		.filter((s) => s.dayOfWeek === dayIndex)
+		.toSorted(earliestStartThenLongestFirst);
 
-	// Filter shifts for this specific day
-	const dayShifts = shifts.filter((s) => s.dayOfWeek === dayIndex);
-
-	if (dayShifts.length === 0) {
-		return layoutMap;
-	}
-
-	// Sort shifts by start time, then by end time (longer shifts first if same start)
-	const sortedShifts = dayShifts.toSorted((a, b) => {
-		const startCompare = a.startTime.localeCompare(b.startTime);
-
-		if (startCompare !== 0) return startCompare;
-
-		// If same start time, longer shift comes first
-		return b.endTime.localeCompare(a.endTime);
-	});
-
-	// Build overlap groups - shifts that need to share space
-	const processed = new Set<string>();
-	const overlapGroups: LayoutShift[][] = [];
-
-	for (const shift of sortedShifts) {
-		if (processed.has(shift._id)) continue;
-
-		// Find all shifts that overlap with this one
-		const group = [shift];
-		const queue = [shift];
-		processed.add(shift._id);
-
-		// BFS to find all connected overlapping shifts
-		while (queue.length > 0) {
-			const current = queue.shift()!;
-			const overlapping = findOverlappingShifts(current, sortedShifts);
-
-			for (const overlappingShift of overlapping) {
-				if (!processed.has(overlappingShift._id)) {
-					processed.add(overlappingShift._id);
-					group.push(overlappingShift);
-					queue.push(overlappingShift);
-				}
-			}
-		}
-
-		overlapGroups.push(group);
-	}
-
-	// Assign columns to each group
-	for (const group of overlapGroups) {
-		if (group.length === 1) {
-			// Single shift, takes full width
-			layoutMap.set(group[0]._id, {
-				column: 0,
-				totalColumns: 1,
-				width: "calc(100% - 8px)",
-				left: "4px",
-			});
-		} else {
-			// Multiple overlapping shifts - need to assign columns
-			const columnAssignments = assignColumnsToShifts(group);
-			const maxColumn = Math.max(...Array.from(columnAssignments.values()));
-			const totalColumns = maxColumn + 1;
-
-			for (const shift of group) {
-				const column = columnAssignments.get(shift._id)!;
-				const widthPercent = 100 / totalColumns;
-				const leftPercent = (column * 100) / totalColumns;
-
-				layoutMap.set(shift._id, {
-					column,
-					totalColumns,
-					width: `calc(${widthPercent}% - 8px)`,
-					left: `calc(${leftPercent}% + 4px)`,
-				});
-			}
-		}
-	}
-
-	return layoutMap;
+	return new Map(
+		chainsOfOverlappingShifts(dayShifts).flatMap((chain) =>
+			chain.length === 1
+				? [[chain[0]._id, FULL_WIDTH_LAYOUT] as const]
+				: sideBySideLayouts(chain),
+		),
+	);
 }
 
-/**
- * Assign column positions to overlapping shifts
- * Uses a greedy algorithm similar to interval scheduling
- */
+const FULL_WIDTH_LAYOUT: ShiftLayout = {
+	column: 0,
+	totalColumns: 1,
+	width: `calc(100% - ${SHIFT_GUTTERS_BOTH_SIDES})`,
+	left: SHIFT_GUTTER,
+};
+
+function chainsOfOverlappingShifts(sortedShifts: LayoutShift[]) {
+	const placed = new Set<string>();
+	const chains: LayoutShift[][] = [];
+
+	for (const shift of sortedShifts) {
+		if (placed.has(shift._id)) continue;
+		placed.add(shift._id);
+		const chain = [shift];
+
+		for (const linked of chain) {
+			const newlyOverlapping = sortedShifts.filter(
+				(other) =>
+					!placed.has(other._id) &&
+					other._id !== linked._id &&
+					shiftsOverlap(linked, other),
+			);
+
+			for (const other of newlyOverlapping) placed.add(other._id);
+			chain.push(...newlyOverlapping);
+		}
+
+		chains.push(chain);
+	}
+
+	return chains;
+}
+
+function sideBySideLayouts(chain: LayoutShift[]) {
+	const columns = assignColumnsToShifts(chain);
+	const totalColumns = Math.max(...columns.values()) + 1;
+
+	return chain.map((shift) => {
+		const column = columns.get(shift._id) ?? 0;
+
+		const layout: ShiftLayout = {
+			column,
+			totalColumns,
+			width: `calc(${100 / totalColumns}% - ${SHIFT_GUTTERS_BOTH_SIDES})`,
+			left: `calc(${(column * 100) / totalColumns}% + ${SHIFT_GUTTER})`,
+		};
+
+		return [shift._id, layout] as const;
+	});
+}
+
 function assignColumnsToShifts(shifts: LayoutShift[]): Map<string, number> {
 	const columnAssignments = new Map<string, number>();
-
-	// Sort by start time, then by duration (longer first)
-	const sorted = shifts.toSorted((a, b) => {
-		const startCompare = a.startTime.localeCompare(b.startTime);
-
-		if (startCompare !== 0) return startCompare;
-
-		return b.endTime.localeCompare(a.endTime);
-	});
-
-	// Track which column ends at what time
 	const columnEndTimes: string[] = [];
 
-	for (const shift of sorted) {
-		// Find the first column that's available (ended before this shift starts)
-		let assignedColumn = -1;
+	for (const shift of shifts.toSorted(earliestStartThenLongestFirst)) {
+		const freeColumn = columnEndTimes.findIndex(
+			(endTime) => endTime <= shift.startTime,
+		);
 
-		for (let col = 0; col < columnEndTimes.length; col++) {
-			if (columnEndTimes[col] <= shift.startTime) {
-				assignedColumn = col;
-				columnEndTimes[col] = shift.endTime;
-				break;
-			}
-		}
-
-		// If no column available, create a new one
-		if (assignedColumn === -1) {
-			assignedColumn = columnEndTimes.length;
-			columnEndTimes.push(shift.endTime);
-		}
-
-		columnAssignments.set(shift._id, assignedColumn);
+		const column = freeColumn === -1 ? columnEndTimes.length : freeColumn;
+		columnEndTimes[column] = shift.endTime;
+		columnAssignments.set(shift._id, column);
 	}
 
 	return columnAssignments;

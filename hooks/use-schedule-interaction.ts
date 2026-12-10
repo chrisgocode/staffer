@@ -6,11 +6,6 @@ import {
 	transition,
 } from "@/lib/schedule-interaction";
 
-/**
- * Holds the one pointer interaction on the schedule grid. `getInteraction`
- * returns the newest state even before React re-renders, which the resize
- * `mouseup` listener needs.
- */
 export function useScheduleInteraction() {
 	const [interaction, setInteraction] =
 		useState<ScheduleInteraction>(idleInteraction);

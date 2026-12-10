@@ -47,7 +47,6 @@ export function DayColumn({
 }: DayColumnProps) {
 	const dayShifts = shifts.filter((shift) => shift.dayOfWeek === dayIndex);
 
-	// Calculate layout information for overlapping shifts
 	const shiftLayouts = calculateShiftLayout(shifts, dayIndex);
 
 	return (
@@ -57,7 +56,6 @@ export function DayColumn({
 			onDragLeave={onDragLeave}
 			onDrop={onDrop}
 		>
-			{/* Time slot backgrounds */}
 			{timeSlots.map((time, index) => (
 				<div
 					key={time}
@@ -71,12 +69,10 @@ export function DayColumn({
 				/>
 			))}
 
-			{/* Blocked time overlay */}
 			{blockedRanges && (
 				<BlockedTimeOverlay blockedRanges={blockedRanges} dayIndex={dayIndex} />
 			)}
 
-			{/* Drop preview */}
 			{dropPreview && dropPreview.day === dayIndex && (
 				<div className="absolute inset-0 pointer-events-none">
 					<div
@@ -92,7 +88,6 @@ export function DayColumn({
 				</div>
 			)}
 
-			{/* Shifts */}
 			<div
 				className="absolute inset-0 pointer-events-none"
 				ref={dayIndex === 0 ? containerRef : null}

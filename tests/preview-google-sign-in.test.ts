@@ -22,7 +22,6 @@ const PREVIEW_SITE = "https://happy-animal-123.convex.site";
 const FORWARDER =
 	"https://prod-animal-456.convex.site/api/preview-oauth/callback/google";
 
-// Shaped like a real signed state, which has a dot in it.
 const STATE = "aHR0cHM6Ly9oYXBweS1hbmltYWwtMTIzLmNvbnZleC5zaXRl.c2lnbmF0dXJl";
 const ISSUER = "https://accounts.google.com";
 const TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token";
@@ -46,7 +45,6 @@ function stubFetch(respond: (url: string, init?: RequestInit) => Response) {
 			respond(input instanceof Request ? input.url : String(input), init),
 		);
 
-	// Bun's fetch type has a `preconnect` member the code under test never uses.
 	globalThis.fetch = Object.assign(fakeFetch, { preconnect: () => {} });
 }
 
@@ -54,7 +52,6 @@ function base64UrlJson(value: Record<string, string | number>) {
 	return Buffer.from(JSON.stringify(value)).toString("base64url");
 }
 
-// Google, as far as Convex Auth talks to it: discovery and the code exchange.
 function stubGoogle() {
 	const tokenRequests: URLSearchParams[] = [];
 	stubFetch((url, init) => {
@@ -111,7 +108,6 @@ function cookieJar(cookies: Array<{ name: string; value: string }>) {
 	return Object.fromEntries(cookies.map(({ name, value }) => [name, value]));
 }
 
-/** What a promise rejected with, or null if it resolved. */
 function rejection(promise: Promise<unknown>) {
 	return promise.then(
 		() => null,
@@ -136,7 +132,6 @@ afterEach(() => {
 	}
 
 	globalThis.fetch = realFetch;
-	// Undoes the console spies.
 	mock.restore();
 });
 
@@ -157,11 +152,8 @@ describe("Google sign-in on a preview", () => {
 	test("completes through the forwarder and signs the user in", async () => {
 		const tokenRequests = stubGoogle();
 		const t = newBackend();
-		// `signIn("google")` creates a verifier before redirecting to the
-		// sign-in route.
 		const verifier = await t.run((ctx) => ctx.db.insert("authVerifiers", {}));
 
-		// The sign-in route, on the preview's own host.
 		const signIn = await signInStep(await previewOptions());
 		await t.mutation(internal.auth.store, {
 			args: {
@@ -171,7 +163,6 @@ describe("Google sign-in on a preview", () => {
 			},
 		});
 
-		// The callback, as production's forwarder passes it on from Google.
 		const callback = await callbackStep(
 			{ code: "google-code", state: STATE },
 			cookieJar(signIn.cookies),
@@ -214,7 +205,6 @@ describe("Google sign-in on a preview", () => {
 	test("a rejected code exchange logs Google's reason", async () => {
 		stubGoogle();
 		const signIn = await signInStep(await previewOptions());
-		// Built before Google starts refusing, since building it runs discovery.
 		const options = await previewOptions();
 		stubFetch(() =>
 			Response.json(

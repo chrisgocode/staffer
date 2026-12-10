@@ -50,7 +50,6 @@ function userFor(t: Backend, email: string) {
 	);
 }
 
-/** Every document in the tables the seed writes, to compare before and after. */
 function everything(t: Backend) {
 	return t.run(async (ctx) => ({
 		users: await ctx.db.query("users").collect(),
@@ -63,7 +62,6 @@ function everything(t: Backend) {
 	}));
 }
 
-/** Signs in the way the landing page's buttons do, and acts as that session. */
 async function signInAsDemo(t: Backend, account: string) {
 	const result = await t.action(api.auth.signIn, {
 		provider: "demo",
@@ -165,7 +163,6 @@ describe("seedDemoAccounts", () => {
 			canManageEvents: true,
 			userId: manager?._id,
 		});
-		// saveGrant keeps the token in step: students have one, the admin has none.
 		expect(student?.calendarToken).toBeString();
 		expect(manager?.calendarToken).toBeString();
 		expect(admin?.calendarToken).toBeUndefined();
@@ -184,7 +181,6 @@ describe("seedDemoAccounts", () => {
 		expect(data.shifts.length).toBeGreaterThanOrEqual(2);
 
 		for (const event of data.events) {
-			// Open spots follow the confirmed signups.
 			const confirmed = data.signups.filter(
 				(signup) => signup.eventId === event._id && signup.status === "SCHEDULED",
 			).length;

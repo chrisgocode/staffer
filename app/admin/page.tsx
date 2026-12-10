@@ -39,7 +39,6 @@ export default function AdminDashboard() {
 			{ eventIds: events.map((e) => e._id) },
 		) ?? {};
 
-	// Fetch signups for all events using batch query
 	const eventSignupsData = useQuery(
 		api.signups.getEventSignupsBatch,
 		events.length > 0
