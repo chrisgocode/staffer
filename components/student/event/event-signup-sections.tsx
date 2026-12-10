@@ -6,27 +6,18 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { formatTime } from "@/lib/date-utils";
+import type {
+	DraftTimeslot,
+	EventDialogAction,
+	EventDialogView,
+} from "@/lib/event-dialog-mode";
 import { getInitialsFromName } from "@/lib/name-util";
 import type { Event } from "@/lib/types";
-
-export type DraftTimeslot = { id: string; startTime: string; endTime: string };
-
-export function emptyTimeslot(): DraftTimeslot {
-	return { id: crypto.randomUUID(), startTime: "", endTime: "" };
-}
 
 const signupStatusVariant = {
 	SCHEDULED: "default",
 	PENDING: "destructive",
 } as const;
-
-const MAX_TIMESLOTS = 2;
-
-export function submitLabel(isEditing: boolean, isFull: boolean) {
-	if (isEditing) return "Update Signup";
-
-	return isFull ? "Event Full" : "Sign Up for Event";
-}
 
 function statusLabel(status: string) {
 	return status.charAt(0).toUpperCase() + status.slice(1);
@@ -105,41 +96,27 @@ export function EventRoster({
 }
 
 export function AvailabilityForm({
-	isEditing,
+	view,
 	event,
 	timeslots,
-	onTimeslotsChange,
+	dispatch,
 }: {
-	isEditing: boolean;
+	view: EventDialogView;
 	event: Event;
 	timeslots: DraftTimeslot[];
-	onTimeslotsChange: (timeslots: DraftTimeslot[]) => void;
+	dispatch: (action: EventDialogAction) => void;
 }) {
-	const removeTimeslot = (index: number) => {
-		if (timeslots.length > 1) {
-			onTimeslotsChange(timeslots.filter((_, i) => i !== index));
-		}
-	};
-
-	const updateTimeslot = (
+	const changeTimeslot = (
 		index: number,
 		field: "startTime" | "endTime",
 		value: string,
-	) => {
-		onTimeslotsChange(
-			timeslots.map((slot, i) =>
-				i === index ? { ...slot, [field]: value } : slot,
-			),
-		);
-	};
+	) => dispatch({ type: "timeslotChanged", index, field, value });
 
 	return (
 		<div className="pt-4 border-t space-y-4">
 			<div>
 				<h4 className="text-sm font-medium mb-3">
-					{isEditing
-						? "Update Your Availability"
-						: "Select Your Availability (Optional)"}
+					{view.availabilityHeading}
 				</h4>
 				<p className="text-xs text-muted-foreground mb-3">
 					If you can only work part of the event, select your available time
@@ -152,12 +129,12 @@ export function AvailabilityForm({
 								<Label className="text-xs text-muted-foreground">
 									Timeslot {index + 1}
 								</Label>
-								{timeslots.length > 1 && (
+								{view.canRemoveTimeslot && (
 									<Button
 										variant="ghost"
 										size="icon"
 										className="h-6 w-6"
-										onClick={() => removeTimeslot(index)}
+										onClick={() => dispatch({ type: "timeslotRemoved", index })}
 									>
 										<Trash2 className="h-3 w-3" />
 									</Button>
@@ -173,7 +150,7 @@ export function AvailabilityForm({
 										type="time"
 										value={slot.startTime}
 										onChange={(e) =>
-											updateTimeslot(index, "startTime", e.target.value)
+											changeTimeslot(index, "startTime", e.target.value)
 										}
 										min={event.startTime}
 										max={event.endTime}
@@ -189,7 +166,7 @@ export function AvailabilityForm({
 										type="time"
 										value={slot.endTime}
 										onChange={(e) =>
-											updateTimeslot(index, "endTime", e.target.value)
+											changeTimeslot(index, "endTime", e.target.value)
 										}
 										min={event.startTime}
 										max={event.endTime}
@@ -199,11 +176,11 @@ export function AvailabilityForm({
 							</div>
 						</div>
 					))}
-					{timeslots.length < MAX_TIMESLOTS && (
+					{view.canAddTimeslot && (
 						<Button
 							variant="outline"
 							size="sm"
-							onClick={() => onTimeslotsChange([...timeslots, emptyTimeslot()])}
+							onClick={() => dispatch({ type: "timeslotAdded" })}
 							className="gap-2 bg-transparent"
 						>
 							<Plus className="h-4 w-4" />
@@ -218,12 +195,12 @@ export function AvailabilityForm({
 
 export function YourSignup({
 	signup,
-	isConfirmingCancel,
+	view,
 	onEdit,
 	onCancel,
 }: {
 	signup: Omit<RosterSignup, "studentImageUrl">;
-	isConfirmingCancel: boolean;
+	view: EventDialogView;
 	onEdit: () => void;
 	onCancel: () => void;
 }) {
@@ -260,13 +237,13 @@ export function YourSignup({
 					Edit Availability
 				</Button>
 				<Button
-					variant={isConfirmingCancel ? "destructive" : "outline"}
+					variant={view.confirmingCancel ? "destructive" : "outline"}
 					size="sm"
 					onClick={onCancel}
-					className={isConfirmingCancel ? "gap-2" : "gap-2 bg-transparent"}
+					className={view.confirmingCancel ? "gap-2" : "gap-2 bg-transparent"}
 				>
 					<X className="h-3.5 w-3.5" />
-					{isConfirmingCancel ? "Are you sure?" : "Cancel Signup"}
+					{view.cancelSignupLabel}
 				</Button>
 			</div>
 		</div>
