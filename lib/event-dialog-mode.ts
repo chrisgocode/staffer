@@ -142,10 +142,10 @@ export function eventDialogTransition(
 		case "timeslotRemoved":
 			return removeTimeslot(state, action.index);
 		case "timeslotChanged":
-			break;
+			return changeTimeslot(state, action);
+		default:
+			return state;
 	}
-
-	return changeTimeslot(state, action);
 }
 
 export type EventDialogViewer = { isStudent: boolean; hasSignup: boolean };
