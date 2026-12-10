@@ -9,7 +9,6 @@ import {
 	Clock,
 	MapPin,
 } from "lucide-react";
-import { startOfToday } from "date-fns";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -17,7 +16,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import type { Id } from "@/convex/_generated/dataModel";
+import { useTodayInNewYork } from "@/hooks/use-today-in-new-york";
 import { formatTime, parseLocalDate } from "@/lib/date-utils";
+import { eventPhase } from "@/lib/event-phase";
 import type { Event, EventSignup } from "@/lib/types";
 
 const signupStatusVariant = {
@@ -49,10 +50,10 @@ export function UpcomingEventsList({
 	const [pageInput, setPageInput] = useState("1");
 	const EVENTS_PER_PAGE = 5;
 
-	const [today] = useState(startOfToday);
+	const today = useTodayInNewYork();
 
 	const upcomingEvents = events
-		.filter((event) => parseLocalDate(event.date) >= today)
+		.filter((event) => eventPhase(event, today) === "upcoming")
 		.toSorted(
 			(a, b) =>
 				parseLocalDate(a.date).getTime() - parseLocalDate(b.date).getTime(),

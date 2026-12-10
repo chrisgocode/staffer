@@ -1,4 +1,5 @@
 import { ConvexError, v } from "convex/values";
+import { eventPhase } from "../lib/event-phase";
 import { dateInNewYork } from "../lib/read-only-schedule";
 import type { Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
@@ -47,7 +48,7 @@ export const signupForEvent = mutation({
 		}
 
 		// Events are dated in New York; the server clock is UTC.
-		if (event.date < dateInNewYork()) {
+		if (eventPhase(event, dateInNewYork()) === "past") {
 			throw new ConvexError("This event has already happened");
 		}
 
@@ -122,7 +123,7 @@ export const editSignupEvent = mutation({
 		}
 
 		// Events are dated in New York; the server clock is UTC.
-		if (event.date < dateInNewYork()) {
+		if (eventPhase(event, dateInNewYork()) === "past") {
 			throw new ConvexError("This event has already happened");
 		}
 
