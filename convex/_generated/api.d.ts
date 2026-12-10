@@ -23,7 +23,6 @@ import type * as permissions from "../permissions.js";
 import type * as previewGoogle from "../previewGoogle.js";
 import type * as previewOAuthState from "../previewOAuthState.js";
 import type * as previewSeed from "../previewSeed.js";
-import type * as schedule_migrate from "../schedule/migrate.js";
 import type * as schedule_parse from "../schedule/parse.js";
 import type * as schedule_schedule from "../schedule/schedule.js";
 import type * as schedule_state from "../schedule/state.js";
@@ -53,7 +52,6 @@ declare const fullApi: ApiFromModules<{
   previewGoogle: typeof previewGoogle;
   previewOAuthState: typeof previewOAuthState;
   previewSeed: typeof previewSeed;
-  "schedule/migrate": typeof schedule_migrate;
   "schedule/parse": typeof schedule_parse;
   "schedule/schedule": typeof schedule_schedule;
   "schedule/state": typeof schedule_state;

@@ -28,26 +28,6 @@ export default defineSchema({
 		phoneVerificationTime: v.optional(v.number()),
 		calendarToken: v.optional(v.string()),
 		schedule: v.optional(scheduleValidator),
-		// Legacy schedule fields (`classSchedule` below is one too). `schedule`
-		// replaces them, and
-		// `internal.schedule.migrate.migrateScheduleState` moves each user
-		// across. Delete them once it reports nothing left to migrate; see
-		// docs/migrations/schedule-upload-state.md.
-		scheduleFileId: v.optional(v.id("_storage")),
-		scheduleFilename: v.optional(v.string()),
-		pendingScheduleFileId: v.optional(v.id("_storage")),
-		pendingScheduleFilename: v.optional(v.string()),
-		scheduleUploadError: v.optional(v.string()),
-		classSchedule: v.optional(
-			v.array(
-				v.object({
-					days: v.string(),
-					startTime: v.string(),
-					endTime: v.string(),
-					dates: v.string(),
-				}),
-			),
-		),
 		preferences: v.optional(
 			v.object({
 				schedule: v.optional(
@@ -119,9 +99,7 @@ export default defineSchema({
 		.index("by_calendar_token", ["calendarToken"])
 		.index("by_image_id", ["imageId"])
 		.index("by_current_schedule_file_id", ["schedule.current.fileId"])
-		.index("by_upload_file_id", ["schedule.upload.fileId"])
-		.index("by_schedule_file_id", ["scheduleFileId"])
-		.index("by_pending_schedule_file_id", ["pendingScheduleFileId"]),
+		.index("by_upload_file_id", ["schedule.upload.fileId"]),
 
 	// A person's access. Only an active student can have `canManageEvents`; a
 	// revoked grant keeps its role for Restore. An ACTIVE grant without `userId`

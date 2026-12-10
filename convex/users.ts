@@ -6,7 +6,6 @@ import {
 	assertNotOwnedByAnotherUser,
 	assertScheduleFile,
 } from "./fileOwnership";
-import { effectiveSchedule } from "./schedule/legacy";
 import { scheduleValidator } from "./schedule/state";
 import { clearSchedule, startUpload } from "./schedule/upload";
 import {
@@ -161,21 +160,8 @@ export const getCurrentUser = query({
 
 		const access = await getUserAccess(ctx, user);
 
-		// The legacy fields are on documents the migration has not reached yet;
-		// `schedule` below is built from them for those users.
-		const {
-			scheduleFileId: _scheduleFileId,
-			scheduleFilename: _scheduleFilename,
-			pendingScheduleFileId: _pendingScheduleFileId,
-			pendingScheduleFilename: _pendingScheduleFilename,
-			scheduleUploadError: _scheduleUploadError,
-			classSchedule: _classSchedule,
-			...currentFields
-		} = user;
-
 		return {
-			...currentFields,
-			schedule: effectiveSchedule(user),
+			...user,
 			imageUrl,
 			accessStatus: access?.status ?? "REVOKED",
 			role: access?.role,
@@ -293,7 +279,7 @@ export const getScheduleUrl = query({
 		if (!identity) return null;
 		const { user } = identity;
 
-		const fileId = effectiveSchedule(user)?.current?.fileId;
+		const fileId = user.schedule?.current?.fileId;
 
 		if (!fileId) return null;
 
