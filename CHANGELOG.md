@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.2.2](https://github.com/chrisgocode/staffer/compare/v0.2.1...v0.2.2) (2026-12-10)
+
+
+### Bug Fixes
+
+* **access:** one access state and redirect table for every page ([#123](https://github.com/chrisgocode/staffer/issues/123)) ([5a7b190](https://github.com/chrisgocode/staffer/commit/5a7b19014cf6e40371aecb665f4b556c77ab0855))
+* **signups:** accept up to two timeslots and model the event dialog's mode explicitly ([#130](https://github.com/chrisgocode/staffer/issues/130)) ([1dbacde](https://github.com/chrisgocode/staffer/commit/1dbacde31c2ef1e0637b95f07fd83d18f551959d))
+* **signups:** enforce past-event and missing-event rules on signup transitions ([#127](https://github.com/chrisgocode/staffer/issues/127)) ([3d224af](https://github.com/chrisgocode/staffer/commit/3d224af622cc0130beb9fb1f0dcf5c758d45b246)), closes [#115](https://github.com/chrisgocode/staffer/issues/115)
+
 ## [0.2.1](https://github.com/chrisgocode/staffer/compare/v0.2.0...v0.2.1) (2026-12-10)
 
 
