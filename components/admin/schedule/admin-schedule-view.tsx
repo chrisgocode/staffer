@@ -161,7 +161,7 @@ export function StaffScheduleCalendar() {
 		}
 	};
 
-	const unpublishedChanges = useMemo(
+	const draftDiffersFromPublished = useMemo(
 		() => hasUnpublishedChanges(shifts, publishedShifts),
 		[shifts, publishedShifts],
 	);
@@ -186,7 +186,7 @@ export function StaffScheduleCalendar() {
 						onSemesterChange={setChosenSemester}
 						weekOffset={weekOffset}
 						onWeekOffsetChange={setWeekOffset}
-						hasUnpublishedChanges={unpublishedChanges}
+						hasUnpublishedChanges={draftDiffersFromPublished}
 						onPublish={() => void handlePublish()}
 						isPublishing={isPublishing}
 					/>

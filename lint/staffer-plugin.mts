@@ -12,8 +12,11 @@ const EQUALITY_OPERATORS = new Set(["===", "!==", "==", "!="]);
 
 const STARTS_WITH_QUOTE = /^["']/;
 
-const BARE_LINT_DIRECTIVE =
-	/^\s*(?:oxlint|eslint)-(?:disable|enable)(?:-next-line|-line)?(?:\s+[\w@/,\s-]+?)?\s*$/;
+const RULE_NAME = String.raw`[\w@-]+(?:/[\w-]+)*`;
+
+const BARE_LINT_DIRECTIVE = new RegExp(
+	String.raw`^\s*(?:oxlint|eslint)-(?:disable|enable)(?:-next-line|-line)?(?:\s+${RULE_NAME}(?:\s*,\s*${RULE_NAME})*)?\s*$`,
+);
 
 const BARE_TYPESCRIPT_DIRECTIVE = /^\s*@ts-expect-error\s*$/;
 
@@ -43,10 +46,10 @@ const noComments: CreateOnceRule = {
 };
 
 function isBareToolDirective(commentText: string): boolean {
-	const isBareLintDirective =
-		BARE_LINT_DIRECTIVE.test(commentText) && !commentText.includes(" -- ");
-
-	return isBareLintDirective || BARE_TYPESCRIPT_DIRECTIVE.test(commentText);
+	return (
+		BARE_LINT_DIRECTIVE.test(commentText) ||
+		BARE_TYPESCRIPT_DIRECTIVE.test(commentText)
+	);
 }
 
 const noTrivialFunction: CreateOnceRule = {

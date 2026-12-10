@@ -58,6 +58,7 @@ const {
 
 			const googleOverwroteTheirChosenName =
 				signedInUser.customName !== undefined &&
+				signedInUser.customName !== "" &&
 				signedInUser.customName !== signedInUser.name;
 
 			if (googleOverwroteTheirChosenName) {

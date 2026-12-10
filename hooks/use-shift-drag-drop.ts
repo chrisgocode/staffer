@@ -87,7 +87,7 @@ export function useShiftDragDrop({
 		return doesShiftConflict(startTime, endTime, classBlockedRanges);
 	};
 
-	const overlapsStudentsOtherShifts = (
+	const overlapsStaffMembersOtherShifts = (
 		placement: Pick<Shift, "userId" | "dayOfWeek" | "startTime" | "endTime"> & {
 			movedShiftId?: Id<"staffShifts">;
 		},
@@ -120,7 +120,7 @@ export function useShiftDragDrop({
 			}
 
 			if (
-				overlapsStudentsOtherShifts({
+				overlapsStaffMembersOtherShifts({
 					userId: shift.userId,
 					dayOfWeek: dayIndex,
 					startTime: preview.startTime,
@@ -162,7 +162,7 @@ export function useShiftDragDrop({
 			}
 
 			if (
-				overlapsStudentsOtherShifts({
+				overlapsStaffMembersOtherShifts({
 					userId: staffMember._id,
 					dayOfWeek: dayIndex,
 					startTime: preview.startTime,

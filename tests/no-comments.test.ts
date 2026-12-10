@@ -22,6 +22,8 @@ const flagged = {
 	"commented-out code": "// export const question = 6 * 7;\nexport const answer = 42;",
 	"reason after a lint directive":
 		"// oxlint-disable-next-line no-debugger -- still debugging\ndebugger;",
+	"prose after a lint directive":
+		"// eslint-disable-next-line because the api is odd\ndebugger;",
 	"reason after a TypeScript directive":
 		'// @ts-expect-error not in the types\nexport const length: number = "four";',
 };
@@ -29,6 +31,8 @@ const flagged = {
 const allowed = {
 	"lint directive": "// oxlint-disable-next-line no-debugger\ndebugger;",
 	"block lint directive": "/* eslint-disable no-debugger */\ndebugger;",
+	"lint directive naming several plugin rules":
+		"// oxlint-disable-next-line no-debugger, @convex-dev/no-filter-in-query\ndebugger;",
 	"TypeScript directive":
 		'// @ts-expect-error\nexport const length: number = "four";',
 	"URL inside a string": 'export const docs = "https://example.com/a//b";',

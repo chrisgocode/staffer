@@ -223,7 +223,16 @@ async function signupsWithStudentImages(
 async function rosterOf(ctx: QueryCtx, eventId: Id<"events">) {
 	const signups = await signupsWithStudentImages(ctx, eventId);
 
-	return signups.map(({ studentEmail: _private, ...publicFields }) => publicFields);
+	return signups.map((signup) => ({
+		_id: signup._id,
+		_creationTime: signup._creationTime,
+		eventId: signup.eventId,
+		studentId: signup.studentId,
+		studentName: signup.studentName,
+		status: signup.status,
+		timeslots: signup.timeslots,
+		studentImageUrl: signup.studentImageUrl,
+	}));
 }
 
 export const getEventSignups = query({
