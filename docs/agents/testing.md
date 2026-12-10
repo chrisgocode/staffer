@@ -32,7 +32,7 @@ Copy the shape of the closest one.
 | --- | --- |
 | A | `tests/events-signups.test.ts`, `tests/staff-schedule.test.ts`, `tests/preview-google-sign-in.test.ts` (runs Convex Auth's real sign-in steps) |
 | B | `tests/schedule-grid.test.ts`, `tests/read-only-schedule.test.ts`, and the event dialog module, `lib/event-dialog-mode.ts` with `tests/event-dialog-mode.test.ts` |
-| C | The `e2e/` suite, once it lands |
+| C | `e2e/signed-out.spec.ts` and `e2e/fixtures.ts` |
 
 Seam A helpers live in `tests/support/` (`newBackend`, `signIn`, `createEvent`, `rejectionOf`). Reuse them rather than writing a second set.
 

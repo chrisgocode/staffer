@@ -47,6 +47,33 @@ Join thousands of developers building full-stack apps with Convex:
 - Join the [Convex Discord community](https://convex.dev/community) to get help in real-time.
 - Follow [Convex on GitHub](https://github.com/get-convex/), star and contribute to the open-source implementation of Convex.
 
+# Browser tests
+
+Playwright specs live in `e2e/` and drive the app against a throwaway local Convex backend. `bun run test` never runs them.
+
+One-time setup:
+
+```
+bunx playwright install --only-shell chromium
+```
+
+Each session, start an anonymous local backend and configure it (the setup script sets `E2E_TEST`, `SITE_URL` and a fresh Convex Auth key pair, and refuses any deployment that is not `local:` or `anonymous:`):
+
+```
+CONVEX_AGENT_MODE=anonymous bunx convex dev
+bun scripts/setup-e2e-convex-env.ts
+```
+
+Then run the browser tests with one command. Playwright starts the app on port 3100 (`next dev`) if nothing is serving it:
+
+```
+bun run test:e2e
+```
+
+Every spec runs in the `phone` project (375px wide, touch); specs named `*.desktop.spec.ts` also run in the `desktop` project. `expectMobileBasics(page)` in `e2e/fixtures.ts` checks for no horizontal scroll, no serious or critical axe violations and no interactive element under 44x44. Known violations go in its `KNOWN_VIOLATIONS` list, one entry per rule and element.
+
+The CI `e2e` job needs no secrets. It does the same against an anonymous backend, serves the OpenNext build under Wrangler's local runtime, and uploads the Playwright report, traces and Convex log when it fails.
+
 # Access control
 
 Access is stored in Convex as access grants. There is no email whitelist in environment variables.

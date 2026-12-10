@@ -1,0 +1,37 @@
+import { defineConfig, devices } from "@playwright/test";
+
+const baseURL = process.env.E2E_BASE_URL ?? "http://localhost:3100";
+const inCi = Boolean(process.env.CI);
+
+export default defineConfig({
+	testDir: "./e2e",
+	fullyParallel: true,
+	forbidOnly: inCi,
+	retries: inCi ? 2 : 0,
+	failOnFlakyTests: inCi,
+	reporter: inCi ? [["github"], ["list"], ["html", { open: "never" }]] : "list",
+	use: {
+		baseURL,
+		trace: "on-first-retry",
+	},
+	projects: [
+		{
+			name: "phone",
+			use: {
+				...devices["Pixel 7"],
+				viewport: { width: 375, height: 667 },
+			},
+		},
+		{
+			name: "desktop",
+			use: devices["Desktop Chrome"],
+			testMatch: /\.desktop\.spec\.ts$/,
+		},
+	],
+	webServer: {
+		command: inCi ? "bun run start:e2e" : "bun run dev:e2e",
+		url: baseURL,
+		reuseExistingServer: !inCi,
+		timeout: 180_000,
+	},
+});
