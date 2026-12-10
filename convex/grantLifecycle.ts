@@ -84,7 +84,7 @@ export async function saveGrant(
 	return grantId;
 }
 
-/** The state a stored grant is in, to re-save it unchanged (first sign-in, migrations). */
+/** The state a stored grant is in, to re-save it unchanged (first sign-in). */
 export function stateOf(grant: Doc<"accessGrants">): GrantState {
 	if (grant.status === "REVOKED") return { status: "REVOKED" };
 

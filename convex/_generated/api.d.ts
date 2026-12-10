@@ -19,7 +19,6 @@ import type * as events from "../events.js";
 import type * as fileOwnership from "../fileOwnership.js";
 import type * as grantLifecycle from "../grantLifecycle.js";
 import type * as http from "../http.js";
-import type * as migrations from "../migrations.js";
 import type * as permissions from "../permissions.js";
 import type * as previewGoogle from "../previewGoogle.js";
 import type * as previewOAuthState from "../previewOAuthState.js";
@@ -50,7 +49,6 @@ declare const fullApi: ApiFromModules<{
   fileOwnership: typeof fileOwnership;
   grantLifecycle: typeof grantLifecycle;
   http: typeof http;
-  migrations: typeof migrations;
   permissions: typeof permissions;
   previewGoogle: typeof previewGoogle;
   previewOAuthState: typeof previewOAuthState;

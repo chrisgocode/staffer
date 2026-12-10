@@ -26,11 +26,6 @@ export default defineSchema({
 		emailVerificationTime: v.optional(v.number()),
 		phone: v.optional(v.string()),
 		phoneVerificationTime: v.optional(v.number()),
-		// Deploy-1 transition only: legacy access fields. Nothing reads them;
-		// migrations:clearLegacyAccessFields deletes them from stored users, and
-		// the follow-up deploy drops them (and the by_role index) from the schema.
-		role: v.optional(roleValidator),
-		canManageEvents: v.optional(v.boolean()),
 		calendarToken: v.optional(v.string()),
 		schedule: v.optional(scheduleValidator),
 		// Legacy schedule fields (`classSchedule` below is one too). `schedule`
@@ -121,7 +116,6 @@ export default defineSchema({
 		),
 	})
 		.index("email", ["email"])
-		.index("by_role", ["role"])
 		.index("by_calendar_token", ["calendarToken"])
 		.index("by_image_id", ["imageId"])
 		.index("by_current_schedule_file_id", ["schedule.current.fileId"])
@@ -140,17 +134,12 @@ export default defineSchema({
 				userId: v.optional(v.id("users")),
 				status: v.literal("REVOKED"),
 				role: roleValidator,
-				// Deploy-1 transition only: removed by migrations:clearLegacyAccessFields,
-				// then dropped from this schema in the follow-up deploy.
-				canManageEvents: v.optional(v.boolean()),
 			}),
 			v.object({
 				email: v.string(),
 				userId: v.optional(v.id("users")),
 				status: v.literal("ACTIVE"),
 				role: v.literal("ADMIN"),
-				// Deploy-1 transition only, as above.
-				canManageEvents: v.optional(v.boolean()),
 			}),
 			v.object({
 				email: v.string(),
