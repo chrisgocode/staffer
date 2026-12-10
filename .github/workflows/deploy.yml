@@ -1,9 +1,9 @@
 name: Deploy
 
-# Deploys a release tag to production: Convex first, so the new frontend never
-# goes live against old functions, then Vercel. Called by release-please.yml
-# when a release is cut; run it by hand to redeploy or roll back to an earlier
-# tag.
+# Deploys a release tag to production: Convex first, with the frontend Worker
+# built inside `convex deploy` so a failed build ships nothing, then the Worker
+# at nc-staffer.com. Called by release-please.yml when a release is cut; run it
+# by hand to redeploy or roll back to an earlier tag.
 on:
   workflow_call:
     inputs:
@@ -13,12 +13,12 @@ on:
     secrets:
       CONVEX_DEPLOY_KEY:
         required: true
-      VERCEL_TOKEN:
+      CLOUDFLARE_API_TOKEN:
         required: true
   workflow_dispatch:
     inputs:
       tag:
-        description: Release tag to deploy (e.g. v0.2.0)
+        description: Release tag to deploy (e.g. v0.3.0)
         type: string
         required: true
 
@@ -27,13 +27,18 @@ permissions: {}
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     # Waits for a required reviewer's approval, and only runs from main.
-    environment: Production
+    environment:
+      name: Production
+      url: https://nc-staffer.com
     permissions:
       contents: read
     concurrency:
       group: production
       cancel-in-progress: false
+    env:
+      SITE: https://nc-staffer.com
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -54,28 +59,101 @@ jobs:
           fi
         env:
           TAG: ${{ inputs.tag }}
+      # Releases from before the move to Cloudflare were built for Vercel, so
+      # refuse them before Convex is touched. Those tags still have vercel.json,
+      # and the earliest have no Worker config at all.
+      - name: Check tag deploys to Cloudflare
+        run: |
+          if [ ! -f wrangler.jsonc ] || [ -f vercel.json ]; then
+            echo "::error::$TAG is from before the move to Cloudflare. Roll back to a release made after it."
+            exit 1
+          fi
+        env:
+          TAG: ${{ inputs.tag }}
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
       - run: bun install --frozen-lockfile
       # `--cmd` runs with the deployment's URL set, which is the only place the
-      # CLI reports it.
-      - name: Deploy Convex
+      # CLI reports it. The client and middleware inline it at build time, so
+      # the Worker needs no vars.
+      - name: Deploy Convex and build the Worker
         id: convex
         run: |
           bunx convex deploy --typecheck enable \
             --cmd-url-env-var-name NEXT_PUBLIC_CONVEX_URL \
-            --cmd 'echo "url=$NEXT_PUBLIC_CONVEX_URL" >> "$GITHUB_OUTPUT"'
+            --cmd 'bunx opennextjs-cloudflare build && echo "url=$NEXT_PUBLIC_CONVEX_URL" >> "$GITHUB_OUTPUT"'
         env:
           CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
-      # Builds on Vercel, not the runner, so the Vercel env vars are set. The
-      # client inlines the Convex URL at build time and middleware.ts reads it
-      # at runtime, so it is passed as both.
-      - name: Deploy Vercel
+      # No `--keep-vars`: the Worker's config lives only in wrangler.jsonc, so a
+      # var added in the dashboard is dropped on the next deploy.
+      - name: Deploy the Worker
+        id: worker
         run: |
-          bunx vercel@60.1.3 deploy --prod --yes --token "$VERCEL_TOKEN" \
-            --build-env NEXT_PUBLIC_CONVEX_URL="$CONVEX_URL" \
-            --env NEXT_PUBLIC_CONVEX_URL="$CONVEX_URL"
+          output=$(mktemp)
+          WRANGLER_OUTPUT_FILE_PATH="$output" bunx wrangler deploy
+          version=$(jq -r 'select(.type == "deploy") | .version_id // empty' "$output")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      # Proves the Worker serves this release's build against this Convex
+      # backend, and that middleware runs. No auto-rollback: re-run this
+      # workflow with the previous tag.
+      - name: Smoke check
+        shell: bash
+        run: |
+          page=$(mktemp)
+          trap 'rm -f "$page"' EXIT
+          smoke() {
+            local status location chunk found=""
+            status=$(curl --silent --show-error --max-time 15 --output "$page" --write-out '%{http_code}' "$SITE/") || return 1
+            if [ "$status" != 200 ]; then
+              echo "/ answered HTTP $status"
+              return 1
+            fi
+            # The client inlines the Convex URL into a script, not the HTML.
+            while read -r chunk; do
+              if curl --silent --show-error --max-time 15 "$SITE$chunk" | grep --quiet --fixed-strings "$CONVEX_URL"; then
+                found=$chunk
+                break
+              fi
+            done < <(grep --only-matching --extended-regexp '/_next/static/chunks/[A-Za-z0-9_./-]+\.js' "$page" | sort -u)
+            if [ -z "$found" ]; then
+              echo "No script on / contains $CONVEX_URL"
+              return 1
+            fi
+            read -r status location < <(curl --silent --show-error --max-time 15 --output /dev/null \
+              --write-out '%{http_code} %{redirect_url}\n' "$SITE/admin") || return 1
+            if [ "$status" != 307 ] || [ "$location" != "$SITE/" ]; then
+              echo "/admin answered HTTP $status to ${location:-nowhere}"
+              return 1
+            fi
+            echo "/ serves $CONVEX_URL (in $found), and /admin sends a signed-out visitor to /"
+          }
+          # A new custom domain or version can take a few seconds to serve.
+          for attempt in 1 2 3 4 5 6 7 8 9 10 11 12; do
+            if smoke; then
+              exit 0
+            fi
+            echo "Smoke check attempt $attempt failed. Retrying in 5 seconds."
+            sleep 5
+          done
+          echo "::error::$SITE failed the smoke check for a minute. Roll back by re-running Deploy with the previous tag."
+          exit 1
         env:
           CONVEX_URL: ${{ steps.convex.outputs.url }}
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
-          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+      - name: Summary
+        if: ${{ !cancelled() }}
+        run: |
+          {
+            echo "### Deployed $TAG"
+            echo
+            echo "| | |"
+            echo "| --- | --- |"
+            echo "| Site | $SITE |"
+            echo "| Convex | ${CONVEX_URL:-not deployed} |"
+            echo "| Worker version | ${VERSION:-not deployed} |"
+          } >> "$GITHUB_STEP_SUMMARY"
+        env:
+          TAG: ${{ inputs.tag }}
+          CONVEX_URL: ${{ steps.convex.outputs.url }}
+          VERSION: ${{ steps.worker.outputs.version }}
