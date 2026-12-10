@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.2.1](https://github.com/chrisgocode/staffer/compare/v0.2.0...v0.2.1) (2026-12-10)
+
+
+### Features
+
+* **access:** make the access grant lifecycle explicit and drop the env-list rollout ([#126](https://github.com/chrisgocode/staffer/issues/126)) ([a7ee7e5](https://github.com/chrisgocode/staffer/commit/a7ee7e5fa1717a56abe75cb7404472179dd54e34))
+* **holiday-scraper:** close the failure and drift issues when a run succeeds ([#121](https://github.com/chrisgocode/staffer/issues/121)) ([fb3a5a4](https://github.com/chrisgocode/staffer/commit/fb3a5a448701c33dc96ae1d1264a9cda87b852c1))
+* **preview:** deploy PR previews to Cloudflare Workers behind Access ([#138](https://github.com/chrisgocode/staffer/issues/138)) ([20345e2](https://github.com/chrisgocode/staffer/commit/20345e2126bb369b878b7bd2cbd3fbbf1f5c4e02))
+* **preview:** one-click demo accounts on previews ([#136](https://github.com/chrisgocode/staffer/issues/136)) ([44b7684](https://github.com/chrisgocode/staffer/commit/44b7684e4610777797be49efdac30af788132ceb)), closes [#135](https://github.com/chrisgocode/staffer/issues/135)
+
+
+### Bug Fixes
+
+* **events:** decide upcoming vs past with one New York definition ([#122](https://github.com/chrisgocode/staffer/issues/122)) ([96285d0](https://github.com/chrisgocode/staffer/commit/96285d0401e3e7f89dc29dec9894555f6f889a2b)), closes [#114](https://github.com/chrisgocode/staffer/issues/114)
+
 ## [0.2.0](https://github.com/chrisgocode/staffer/compare/v0.1.2...v0.2.0) (2026-12-08)
 
 
