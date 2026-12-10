@@ -1,12 +1,14 @@
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { ConvexError, v } from "convex/values";
-import { internal } from "./_generated/api";
 import { mutation, query } from "./_generated/server";
 import {
 	assertAvatarFile,
 	assertNotOwnedByAnotherUser,
 	assertScheduleFile,
 } from "./fileOwnership";
+import { effectiveSchedule } from "./schedule/legacy";
+import { scheduleValidator } from "./schedule/state";
+import { clearSchedule, startUpload } from "./schedule/upload";
 import {
 	getActiveIdentity,
 	getUserAccess,
@@ -66,21 +68,7 @@ export const getCurrentUser = query({
 			role: v.optional(v.union(v.literal("ADMIN"), v.literal("STUDENT"))),
 			canManageEvents: v.boolean(),
 			calendarToken: v.optional(v.string()),
-			scheduleFileId: v.optional(v.id("_storage")),
-			scheduleFilename: v.optional(v.string()),
-			pendingScheduleFileId: v.optional(v.id("_storage")),
-			pendingScheduleFilename: v.optional(v.string()),
-			scheduleUploadError: v.optional(v.string()),
-			classSchedule: v.optional(
-				v.array(
-					v.object({
-						days: v.string(),
-						startTime: v.string(),
-						endTime: v.string(),
-						dates: v.string(),
-					}),
-				),
-			),
+			schedule: v.optional(scheduleValidator),
 			preferences: v.optional(
 				v.object({
 					schedule: v.optional(
@@ -173,8 +161,21 @@ export const getCurrentUser = query({
 
 		const access = await getUserAccess(ctx, user);
 
+		// The legacy fields are on documents the migration has not reached yet;
+		// `schedule` below is built from them for those users.
+		const {
+			scheduleFileId: _scheduleFileId,
+			scheduleFilename: _scheduleFilename,
+			pendingScheduleFileId: _pendingScheduleFileId,
+			pendingScheduleFilename: _pendingScheduleFilename,
+			scheduleUploadError: _scheduleUploadError,
+			classSchedule: _classSchedule,
+			...currentFields
+		} = user;
+
 		return {
-			...user,
+			...currentFields,
+			schedule: effectiveSchedule(user),
 			imageUrl,
 			accessStatus: access?.status ?? "REVOKED",
 			role: access?.role,
@@ -263,32 +264,10 @@ export const uploadSchedule = mutation({
 	returns: v.null(),
 	handler: async (ctx, args) => {
 		const { user } = await requireActiveUser(ctx);
-		const userId = user._id;
-		await assertNotOwnedByAnotherUser(ctx, args.storageId, userId);
+		await assertNotOwnedByAnotherUser(ctx, args.storageId, user._id);
 		await assertScheduleFile(ctx, args.storageId);
 
-		if (args.storageId === user.scheduleFileId) return null;
-
-		// A newer upload supersedes one still being parsed.
-		if (
-			user.pendingScheduleFileId &&
-			user.pendingScheduleFileId !== args.storageId
-		) {
-			await ctx.storage.delete(user.pendingScheduleFileId);
-		}
-
-		// The current schedule and its classes stay in force until the new
-		// PDF parses; see finishScheduleUpload.
-		await ctx.db.patch("users", userId, {
-			pendingScheduleFileId: args.storageId,
-			pendingScheduleFilename: args.filename,
-			scheduleUploadError: undefined,
-		});
-
-		await ctx.scheduler.runAfter(0, internal.schedule.parse.parseSchedulePDF, {
-			userId,
-			storageId: args.storageId,
-		});
+		await startUpload(ctx, user, args);
 
 		return null;
 	},
@@ -299,20 +278,7 @@ export const deleteSchedule = mutation({
 	returns: v.null(),
 	handler: async (ctx) => {
 		const { user } = await requireActiveUser(ctx);
-		const userId = user._id;
-
-		for (const fileId of [user.scheduleFileId, user.pendingScheduleFileId]) {
-			if (fileId) await ctx.storage.delete(fileId);
-		}
-
-		await ctx.db.patch("users", userId, {
-			scheduleFileId: undefined,
-			scheduleFilename: undefined,
-			classSchedule: undefined,
-			pendingScheduleFileId: undefined,
-			pendingScheduleFilename: undefined,
-			scheduleUploadError: undefined,
-		});
+		await clearSchedule(ctx, user);
 
 		return null;
 	},
@@ -327,11 +293,11 @@ export const getScheduleUrl = query({
 		if (!identity) return null;
 		const { user } = identity;
 
-		if (!user.scheduleFileId) {
-			return null;
-		}
+		const fileId = effectiveSchedule(user)?.current?.fileId;
 
-		return await ctx.storage.getUrl(user.scheduleFileId);
+		if (!fileId) return null;
+
+		return await ctx.storage.getUrl(fileId);
 	},
 });
 

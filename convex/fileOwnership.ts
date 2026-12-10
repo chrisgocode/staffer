@@ -19,6 +19,20 @@ export async function assertNotOwnedByAnotherUser(
 			.collect(),
 		ctx.db
 			.query("users")
+			.withIndex("by_current_schedule_file_id", (q) =>
+				q.eq("schedule.current.fileId", storageId),
+			)
+			.collect(),
+		ctx.db
+			.query("users")
+			.withIndex("by_upload_file_id", (q) =>
+				q.eq("schedule.upload.fileId", storageId),
+			)
+			.collect(),
+		// Users the schedule migration has not reached yet still hold their
+		// files in the legacy fields. Remove with them.
+		ctx.db
+			.query("users")
 			.withIndex("by_schedule_file_id", (q) => q.eq("scheduleFileId", storageId))
 			.collect(),
 		ctx.db

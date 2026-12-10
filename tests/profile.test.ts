@@ -55,7 +55,9 @@ describe("file ownership", () => {
 		);
 
 		await t.run((ctx) =>
-			ctx.db.patch("users", victim.userId, { scheduleFileId: schedule }),
+			ctx.db.patch("users", victim.userId, {
+				schedule: { current: { fileId: schedule, classes: [] } },
+			}),
 		);
 
 		const errors = await Promise.all(
@@ -168,9 +170,9 @@ describe("class schedule upload", () => {
 		await settle(t);
 
 		const user = await student.as.query(api.users.getCurrentUser, {});
-		expect(user?.scheduleFilename).toBe("spring.pdf");
-		expect(user?.classSchedule?.map((c) => c.days)).toEqual(["TuTh"]);
-		expect(user?.scheduleUploadError).toBeUndefined();
+		expect(user?.schedule?.current?.filename).toBe("spring.pdf");
+		expect(user?.schedule?.current?.classes.map((c) => c.days)).toEqual(["TuTh"]);
+		expect(user?.schedule?.upload).toBeUndefined();
 		expect(await stored(t, first)).toBe(false);
 	});
 
@@ -196,9 +198,10 @@ describe("class schedule upload", () => {
 		await settle(t);
 
 		const user = await student.as.query(api.users.getCurrentUser, {});
-		expect(user?.scheduleFilename).toBe("fall.pdf");
-		expect(user?.classSchedule?.map((c) => c.days)).toEqual(["MoWe"]);
-		expect(user?.scheduleUploadError).toContain("transcript.pdf");
+		expect(user?.schedule?.current?.filename).toBe("fall.pdf");
+		expect(user?.schedule?.current?.classes.map((c) => c.days)).toEqual(["MoWe"]);
+		expect(user?.schedule?.upload?.kind).toBe("rejected");
+		expect(JSON.stringify(user?.schedule?.upload)).toContain("transcript.pdf");
 		expect(await stored(t, good)).toBe(true);
 		expect(await stored(t, unreadable)).toBe(false);
 	});
@@ -220,9 +223,92 @@ describe("class schedule upload", () => {
 		await settle(t);
 
 		const user = await student.as.query(api.users.getCurrentUser, {});
-		expect(user?.scheduleFilename).toBe("newer.pdf");
-		expect(user?.classSchedule?.map((c) => c.days)).toEqual(["TuTh"]);
+		expect(user?.schedule?.current?.filename).toBe("newer.pdf");
+		expect(user?.schedule?.current?.classes.map((c) => c.days)).toEqual(["TuTh"]);
 		expect(await stored(t, older)).toBe(false);
+	});
+});
+
+describe("class schedule upload state", () => {
+	test("the current schedule stays in force while a new upload is read", async () => {
+		const t = newBackend();
+		const student = await signIn(t, { name: "Sam Student", role: "STUDENT" });
+		const first = await upload(t, classPdf("MoWe"));
+		const second = await upload(t, classPdf("TuTh"));
+
+		await student.as.mutation(api.users.uploadSchedule, {
+			storageId: first,
+			filename: "fall.pdf",
+		});
+		await settle(t);
+		await student.as.mutation(api.users.uploadSchedule, {
+			storageId: second,
+			filename: "spring.pdf",
+		});
+
+		const user = await student.as.query(api.users.getCurrentUser, {});
+		expect(user?.schedule?.current?.filename).toBe("fall.pdf");
+		expect(user?.schedule?.upload).toEqual({
+			kind: "parsing",
+			fileId: second,
+			filename: "spring.pdf",
+		});
+	});
+
+	test("deleting while an upload is being read leaves no schedule behind", async () => {
+		const t = newBackend();
+		const student = await signIn(t, { name: "Sam Student", role: "STUDENT" });
+		const file = await upload(t, classPdf("MoWe"));
+
+		await student.as.mutation(api.users.uploadSchedule, {
+			storageId: file,
+			filename: "fall.pdf",
+		});
+		await student.as.mutation(api.users.deleteSchedule, {});
+		await settle(t);
+
+		const user = await student.as.query(api.users.getCurrentUser, {});
+		expect(user?.schedule).toBeUndefined();
+		expect(await stored(t, file)).toBe(false);
+	});
+
+	test("deleting removes the current schedule and its file", async () => {
+		const t = newBackend();
+		const student = await signIn(t, { name: "Sam Student", role: "STUDENT" });
+		const file = await upload(t, classPdf("MoWe"));
+
+		await student.as.mutation(api.users.uploadSchedule, { storageId: file });
+		await settle(t);
+		await student.as.mutation(api.users.deleteSchedule, {});
+
+		expect((await student.as.query(api.users.getCurrentUser, {}))?.schedule).toBeUndefined();
+		expect(await student.as.query(api.users.getScheduleUrl, {})).toBeNull();
+		expect(await stored(t, file)).toBe(false);
+	});
+
+	test("a rejected upload message is cleared by the next upload", async () => {
+		const t = newBackend();
+		const student = await signIn(t, { name: "Sam Student", role: "STUDENT" });
+
+		const unreadable = await upload(
+			t,
+			new Blob([textPdf(["Unofficial transcript"])], { type: "application/pdf" }),
+		);
+
+		const good = await upload(t, classPdf("MoWe"));
+
+		await student.as.mutation(api.users.uploadSchedule, { storageId: unreadable });
+		await settle(t);
+		expect(
+			(await student.as.query(api.users.getCurrentUser, {}))?.schedule?.upload?.kind,
+		).toBe("rejected");
+
+		await student.as.mutation(api.users.uploadSchedule, { storageId: good });
+		await settle(t);
+
+		const user = await student.as.query(api.users.getCurrentUser, {});
+		expect(user?.schedule?.upload).toBeUndefined();
+		expect(user?.schedule?.current?.fileId).toBe(good);
 	});
 });
 
