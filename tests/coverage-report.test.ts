@@ -1,5 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { coverageTable, unloadedModules } from "../scripts/coverage-report";
+import {
+	coverageReport,
+	coverageTable,
+	reportFailure,
+	unloadedModules,
+} from "../scripts/coverage-report";
 
 const LCOV = `TN:
 SF:convex/events.ts
@@ -62,5 +67,39 @@ describe("coverageTable", () => {
 
 	test("is empty when the output has no coverage table", () => {
 		expect(coverageTable("(pass) a thing works\n 1 pass")).toBe("");
+	});
+});
+
+describe("coverageReport", () => {
+	const OUTPUT = [
+		"---|---",
+		"File | % Lines",
+		"---|---",
+		"All files | 100.00",
+		"---|---",
+	].join("\n");
+
+	test("shows the table and lists each unloaded module", () => {
+		const report = coverageReport(OUTPUT, ["lib/utils.ts", "convex/users.ts"]);
+
+		expect(report).toContain("All files | 100.00");
+		expect(report).toContain("### Modules no test loaded (2)");
+		expect(report).toContain("- `lib/utils.ts`");
+		expect(report).toContain("- `convex/users.ts`");
+	});
+
+	test("says so when every module was loaded", () => {
+		expect(coverageReport(OUTPUT, [])).toContain(
+			"Every module in `convex/` and `lib/` was loaded by a test.",
+		);
+	});
+});
+
+describe("reportFailure", () => {
+	test("warns that the report is missing and that the test result is unaffected", () => {
+		const report = reportFailure("ENOENT: coverage/lcov.info");
+
+		expect(report).toContain("ENOENT: coverage/lcov.info");
+		expect(report).toContain("The test result is unaffected.");
 	});
 });

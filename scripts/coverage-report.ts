@@ -30,6 +30,34 @@ export function coverageTable(testOutput: string): string {
 	return first === -1 ? "" : lines.slice(first, last + 1).join("\n");
 }
 
+export function coverageReport(testOutput: string, unloaded: string[]): string {
+	return [
+		"## Test coverage (report only)",
+		"",
+		"```",
+		coverageTable(testOutput) || "No coverage table in the test output.",
+		"```",
+		"",
+		`### Modules no test loaded (${unloaded.length})`,
+		"",
+		"Bun leaves these out of the table above. Generated code is excluded.",
+		"",
+		...(unloaded.length === 0
+			? ["Every module in `convex/` and `lib/` was loaded by a test."]
+			: unloaded.map((file) => `- \`${file}\``)),
+		"",
+	].join("\n");
+}
+
+export function reportFailure(reason: string): string {
+	return [
+		"## Test coverage (report only)",
+		"",
+		`Warning: the coverage report could not be built (${reason}). The test result is unaffected.`,
+		"",
+	].join("\n");
+}
+
 if (import.meta.main) {
 	const tests = Bun.spawn(
 		[
@@ -53,29 +81,23 @@ if (import.meta.main) {
 
 	const exitCode = await tests.exited;
 
-	const sourceFiles = await Array.fromAsync(new Bun.Glob(SOURCE_GLOB).scan("."));
-	const lcov = await Bun.file(`${COVERAGE_DIR}/lcov.info`).text();
-	const unloaded = unloadedModules(sourceFiles, lcov);
+	let report: string;
 
-	const report = [
-		"## Test coverage (report only)",
-		"",
-		"```",
-		coverageTable(testOutput) || "No coverage table in the test output.",
-		"```",
-		"",
-		`### Modules no test loaded (${unloaded.length})`,
-		"",
-		"Bun leaves these out of the table above. Generated code is excluded.",
-		"",
-		...(unloaded.length === 0
-			? ["Every module in `convex/` and `lib/` was loaded by a test."]
-			: unloaded.map((file) => `- \`${file}\``)),
-		"",
-	].join("\n");
+	try {
+		const sourceFiles = await Array.fromAsync(new Bun.Glob(SOURCE_GLOB).scan("."));
+		const lcov = await Bun.file(`${COVERAGE_DIR}/lcov.info`).text();
 
-	if (process.env.GITHUB_STEP_SUMMARY) {
-		appendFileSync(process.env.GITHUB_STEP_SUMMARY, report);
+		report = coverageReport(testOutput, unloadedModules(sourceFiles, lcov));
+	} catch (error) {
+		report = reportFailure(String(error));
+	}
+
+	try {
+		if (process.env.GITHUB_STEP_SUMMARY) {
+			appendFileSync(process.env.GITHUB_STEP_SUMMARY, report);
+		}
+	} catch (error) {
+		console.warn(`Could not write the coverage report to the job summary: ${String(error)}`);
 	}
 
 	console.info(`\n${report}`);
