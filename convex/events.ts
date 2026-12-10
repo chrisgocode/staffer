@@ -176,7 +176,6 @@ export const updateEvent = mutation({
 			}
 
 			updateData.spotsTotal = args.spotsTotal;
-			updateData.spotsAvailable = args.spotsTotal - confirmed;
 		}
 
 		// Validate that endTime is strictly after startTime
@@ -211,6 +210,9 @@ export const updateEvent = mutation({
 		}
 
 		await ctx.db.patch("events", args.eventId, updateData);
+
+		// Open spots come from the same helper as every signup change.
+		await syncOpenSpots(ctx, args.eventId);
 
 		return null;
 	},

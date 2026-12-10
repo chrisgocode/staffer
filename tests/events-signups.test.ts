@@ -313,6 +313,127 @@ describe("event signups", () => {
 		).toContain("This event has already happened");
 	});
 
+	test("students cannot cancel a signup once its event has passed", async () => {
+		const { t, admin, student, eventId } = await setup();
+
+		const signupId = await student.as.mutation(api.signups.signupForEvent, {
+			eventId,
+			timeSlotStart: "10:00",
+			timeSlotEnd: "11:00",
+		});
+
+		await admin.as.mutation(api.signups.confirmSignup, { signupId, confirmed: true });
+
+		// The event is on 2026-03-10, so it is over by the 11th in New York.
+		setSystemTime(new Date("2026-03-11T12:00:00Z"));
+		expect(
+			await rejectionOf(student.as.mutation(api.signups.cancelSignup, { signupId })),
+		).toContain("This event has already happened");
+		expect(
+			await student.as.query(api.signups.isSignedUpForEvent, { eventId }),
+		).toMatchObject({ status: "SCHEDULED" });
+		expect(await spotsAvailable(t, eventId)).toBe(1);
+	});
+
+	test("students can still cancel on the day of the event", async () => {
+		const { student, eventId } = await setup();
+
+		const signupId = await student.as.mutation(api.signups.signupForEvent, {
+			eventId,
+			timeSlotStart: "10:00",
+			timeSlotEnd: "11:00",
+		});
+
+		// 2026-03-11 at 02:00 UTC is still 2026-03-10 in New York.
+		setSystemTime(new Date("2026-03-11T02:00:00Z"));
+		await student.as.mutation(api.signups.cancelSignup, { signupId });
+		expect(
+			await student.as.query(api.signups.isSignedUpForEvent, { eventId }),
+		).toBeNull();
+	});
+
+	test("managers can still confirm and unconfirm signups after the event", async () => {
+		const { t, admin, student, eventId } = await setup();
+
+		const signupId = await student.as.mutation(api.signups.signupForEvent, {
+			eventId,
+			timeSlotStart: "10:00",
+			timeSlotEnd: "11:00",
+		});
+
+		setSystemTime(new Date("2026-03-11T12:00:00Z"));
+
+		await admin.as.mutation(api.signups.confirmSignup, { signupId, confirmed: true });
+		expect(
+			await student.as.query(api.signups.isSignedUpForEvent, { eventId }),
+		).toMatchObject({ status: "SCHEDULED" });
+		expect(await spotsAvailable(t, eventId)).toBe(1);
+
+		await admin.as.mutation(api.signups.confirmSignup, { signupId, confirmed: false });
+		expect(
+			await student.as.query(api.signups.isSignedUpForEvent, { eventId }),
+		).toMatchObject({ status: "PENDING" });
+		expect(await spotsAvailable(t, eventId)).toBe(2);
+	});
+
+	test("managers can still remove signups after the event", async () => {
+		const { t, admin, student, eventId } = await setup();
+		const other = await signIn(t, { name: "Olive Other", role: "STUDENT" });
+
+		const [removed, deleted] = await Promise.all(
+			[student.as, other.as].map((as) =>
+				as.mutation(api.signups.signupForEvent, {
+					eventId,
+					timeSlotStart: "10:00",
+					timeSlotEnd: "11:00",
+				}),
+			),
+		);
+
+		await admin.as.mutation(api.signups.confirmSignup, {
+			signupId: removed,
+			confirmed: true,
+		});
+		await admin.as.mutation(api.signups.confirmSignup, {
+			signupId: deleted,
+			confirmed: true,
+		});
+
+		setSystemTime(new Date("2026-03-11T12:00:00Z"));
+
+		await admin.as.mutation(api.events.removeStudentFromEvent, {
+			eventId,
+			studentId: student.userId,
+		});
+		expect(await spotsAvailable(t, eventId)).toBe(1);
+
+		await admin.as.mutation(api.signups.deleteSignup, { signupId: deleted });
+		expect(await spotsAvailable(t, eventId)).toBe(2);
+		expect(await t.run((ctx) => ctx.db.query("signups").collect())).toEqual([]);
+	});
+
+	test("confirming a signup whose event no longer exists fails and changes nothing", async () => {
+		const { t, admin, student, eventId } = await setup();
+
+		const signupId = await student.as.mutation(api.signups.signupForEvent, {
+			eventId,
+			timeSlotStart: "10:00",
+			timeSlotEnd: "11:00",
+		});
+
+		// Leave the signup orphaned, as data from before deleteEvent cleaned up.
+		await t.run((ctx) => ctx.db.delete("events", eventId));
+
+		expect(
+			await rejectionOf(
+				admin.as.mutation(api.signups.confirmSignup, { signupId, confirmed: true }),
+			),
+		).toContain("Event not found");
+		expect(
+			(await t.run((ctx) => ctx.db.get("signups", signupId)))?.status,
+		).toBe("PENDING");
+	});
+
 	test("admins cannot sign up as students", async () => {
 		const { admin, eventId } = await setup();
 		expect(await rejectionOf(

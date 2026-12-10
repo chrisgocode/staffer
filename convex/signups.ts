@@ -12,6 +12,18 @@ import {
 	requireStudent,
 } from "./permissions";
 
+/**
+ * Students can't sign up for, edit or cancel a signup on an event that has
+ * already happened. Managers are exempt: they may still confirm, unconfirm and
+ * remove signups afterwards, to correct attendance records.
+ */
+function assertEventNotPast(event: { date: string }) {
+	// Events are dated in New York; the server clock is UTC.
+	if (eventPhase(event, dateInNewYork()) === "past") {
+		throw new ConvexError("This event has already happened");
+	}
+}
+
 /** Sign up for an event */
 export const signupForEvent = mutation({
 	args: {
@@ -31,10 +43,7 @@ export const signupForEvent = mutation({
 			throw new Error("Event not found");
 		}
 
-		// Events are dated in New York; the server clock is UTC.
-		if (eventPhase(event, dateInNewYork()) === "past") {
-			throw new ConvexError("This event has already happened");
-		}
+		assertEventNotPast(event);
 
 		assertTime(args.timeSlotStart);
 		assertTime(args.timeSlotEnd);
@@ -106,10 +115,7 @@ export const editSignupEvent = mutation({
 			throw new Error("Event not found");
 		}
 
-		// Events are dated in New York; the server clock is UTC.
-		if (eventPhase(event, dateInNewYork()) === "past") {
-			throw new ConvexError("This event has already happened");
-		}
+		assertEventNotPast(event);
 
 		assertTime(args.timeSlotStart);
 		assertTime(args.timeSlotEnd);
@@ -160,6 +166,12 @@ export const cancelSignup = mutation({
 		if (signup.studentId !== userId) {
 			throw new Error("You can only cancel your own signups");
 		}
+
+		// A signup whose event is gone has nothing left to protect, so it can
+		// still be cancelled.
+		const event = await ctx.db.get("events", signup.eventId);
+
+		if (event) assertEventNotPast(event);
 
 		await ctx.db.delete("signups", args.signupId);
 		await syncOpenSpots(ctx, signup.eventId);
@@ -617,7 +629,12 @@ export const confirmSignup = mutation({
 
 		const event = await ctx.db.get("events", signup.eventId);
 
-		if (event && signup.status !== "SCHEDULED" && args.confirmed) {
+		if (!event) {
+			throw new Error("Event not found");
+		}
+
+		// Managers may confirm or unconfirm after the event date has passed.
+		if (signup.status !== "SCHEDULED" && args.confirmed) {
 			await assertHasOpenSpot(ctx, event);
 		}
 
