@@ -23,6 +23,12 @@ test("an admin approves a signup and the student sees it scheduled", async ({
 	}
 
 	await admin.page.getByRole("button", { name: title, exact: true }).click();
+	await expect(admin.page.getByRole("button", { name: "Approve" })).toBeVisible();
+
+	if (test.info().project.name === "phone") {
+		await expectMobileBasics(admin.page);
+	}
+
 	await admin.page.getByRole("button", { name: "Approve" }).click();
 
 	await expect(admin.page.getByText("No pending signups")).toBeVisible();

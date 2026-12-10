@@ -136,6 +136,31 @@ const KNOWN_VIOLATIONS: KnownViolation[] = [
 		reason: SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL,
 	},
 	{
+		rule: "target-size",
+		element: 'button "Back to Dashboard"',
+		reason: SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL,
+	},
+	{
+		rule: "target-size",
+		element: 'div "Pending1Scheduled"',
+		reason: SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL,
+	},
+	{
+		rule: "target-size",
+		element: 'button "Pending1"',
+		reason: SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL,
+	},
+	{
+		rule: "target-size",
+		element: 'button "Scheduled"',
+		reason: SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL,
+	},
+	{
+		rule: "target-size",
+		element: 'button "Approve"',
+		reason: SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL,
+	},
+	{
 		rule: "color-contrast",
 		element: '.py-0\\.5 "PENDING"',
 		reason: LOW_CONTRAST_UNTIL_THE_MOBILE_OVERHAUL,
