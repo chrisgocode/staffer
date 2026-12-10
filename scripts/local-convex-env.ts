@@ -2,7 +2,7 @@ const LOCAL_DEPLOYMENT = /^(local:local-|anonymous:anonymous-)[^:]+$/;
 
 export type ProcessEnv = Record<string, string | undefined>;
 
-export function localConvexEnv(env: ProcessEnv) {
+export function localConvexEnv<Env extends ProcessEnv>(env: Env) {
 	const deployment = env.CONVEX_DEPLOYMENT ?? "";
 
 	if (!LOCAL_DEPLOYMENT.test(deployment)) {
