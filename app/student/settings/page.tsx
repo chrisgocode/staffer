@@ -28,6 +28,7 @@ import {
 	AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import AvatarUpload from "@/components/ui/avatar-upload";
+import { useNameEditor } from "@/hooks/use-name-editor";
 import { getConvexErrorMessage } from "@/lib/convex-error";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -114,8 +115,7 @@ export default function Settings() {
 	);
 
 	const router = useRouter();
-	const [isActive, setIsActive] = useState(false);
-	const [editedName, setEditedName] = useState<string | null>(null);
+	const nameEditor = useNameEditor(user?.name ?? "");
 	const [isUploadingSchedule, setIsUploadingSchedule] = useState(false);
 
 	// Unsaved edits to one semester's preferences.
@@ -166,24 +166,19 @@ export default function Settings() {
 
 	const handleEditClick = (e: React.MouseEvent) => {
 		e.preventDefault();
-
-		if (!isActive && user) {
-			setEditedName(user.name);
-		}
-
-		setIsActive(!isActive);
+		nameEditor.start();
 	};
 
 	const handleSubmit = (e: React.MouseEvent) => {
 		e.preventDefault();
 
-		if (editedName === null || !user) {
+		if (nameEditor.draft === null || !user) {
 			return;
 		}
 
 		// Only call the mutation if the name actually changed
-		if (editedName !== user.name) {
-			updateUserName({ name: editedName }).then(
+		if (nameEditor.draft !== user.name) {
+			updateUserName({ name: nameEditor.draft }).then(
 				() => toast.success("Your name has been successfully updated!"),
 				(cause: unknown) => {
 					console.error(cause);
@@ -194,7 +189,7 @@ export default function Settings() {
 			);
 		}
 
-		setIsActive(!isActive);
+		nameEditor.stop();
 	};
 
 	const handleRegenerateToken = async () => {
@@ -366,13 +361,11 @@ export default function Settings() {
 									<div className="flex flex-row gap-2">
 										<Input
 											className="flex-1"
-											disabled={!isActive}
-											value={
-												isActive && editedName !== null ? editedName : user.name
-											}
-											onChange={(e) => setEditedName(e.target.value)}
+											disabled={!nameEditor.isEditing}
+											value={nameEditor.value}
+											onChange={(e) => nameEditor.change(e.target.value)}
 										/>
-										{!isActive ? (
+										{!nameEditor.isEditing ? (
 											<Button
 												size="icon"
 												variant="outline"
