@@ -58,5 +58,6 @@ Access is stored in Convex as access grants. There is no email whitelist in envi
 - A grant is a student, an administrator, or revoked. Only an active student can also be an event manager.
 - A student's calendar feed token is created when their grant becomes active and they have signed in, and removed when they are revoked or become an administrator. Regenerating it from Student Settings replaces it.
 - People without a grant, and revoked people, are redirected to /unauthorized.
+- Calendar feed format rules: [docs/calendar-feed.md](docs/calendar-feed.md).
 - Previews get one-click demo accounts (admin, student, event manager) instead of seeded Google accounts: see [Demo accounts on previews](docs/releases.md#demo-accounts-on-previews).
 - To bootstrap production, or a deployment without demo accounts, insert the first administrator's grant from the Convex dashboard (`accessGrants`: `email`, `status: "ACTIVE"`, `role: "ADMIN"`). They are linked when they sign in.
