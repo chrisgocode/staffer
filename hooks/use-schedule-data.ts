@@ -14,7 +14,6 @@ export function useScheduleData(semester: string) {
 
 	const publishSchedule = useMutation(api.schedule.schedule.publishSchedule);
 
-	// Add colors and zIndex to shifts (from published schedule)
 	const publishedShifts: Shift[] = useMemo(() => {
 		if (!scheduleData?.shifts || !staffData) return [];
 
@@ -30,7 +29,6 @@ export function useScheduleData(semester: string) {
 		});
 	}, [scheduleData, staffData]);
 
-	// Add colors to staff members
 	const staffMembers: StaffMember[] = useMemo(() => {
 		if (!staffData) return [];
 

@@ -12,23 +12,8 @@ import { saveGrant } from "./grantLifecycle";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** The semester the sample schedule is published for. */
 const demoSemester = "Demo Semester";
 
-/**
- * Gives a fresh PR preview demo accounts and a little data to look at.
- * preview.yml runs it with `convex deploy --preview-run`, which Convex only
- * does for a preview deployment, after every deploy.
- *
- * - Creates each demo account's user and, through `saveGrant`, an active
- *   grant, only when missing. A grant that exists is never touched, so a role
- *   change or revoke made in the preview survives the next push.
- * - Adds sample events, signups and a published schedule only in the run that
- *   creates the demo administrator, i.e. on a fresh preview. A later deploy
- *   never brings back what someone deleted.
- * - Throws unless `PREVIEW_DEMO_ACCOUNTS` is `true`, which production must
- *   never have (`demoAccounts.ts`). Internal, so only a deploy key calls it.
- */
 export const seedDemoAccounts = internalMutation({
 	args: {},
 	returns: v.null(),
@@ -53,7 +38,6 @@ export const seedDemoAccounts = internalMutation({
 	},
 });
 
-/** The account's user, and its grant when it has none. */
 async function ensureAccount(
 	ctx: MutationCtx,
 	account: (typeof demoAccounts)[keyof typeof demoAccounts],

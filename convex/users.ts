@@ -14,10 +14,6 @@ import {
 	requireActiveUser,
 } from "./permissions";
 
-/**
- * The fields `resolveAccess` needs and nothing else: no image URL, no profile.
- * Next.js middleware calls this once per checked navigation.
- */
 export const getAccess = query({
 	args: {},
 	returns: v.union(
@@ -149,7 +145,6 @@ export const getCurrentUser = query({
 			return null;
 		}
 
-		// Resolve avatar URL
 		let imageUrl: string | undefined;
 
 		if (user.imageId) {
@@ -193,9 +188,11 @@ export const updateUserAvatar = mutation({
 			imageId: args.storageId,
 		});
 
-		// The replaced file is no longer referenced anywhere.
-		if (activeUser.imageId && activeUser.imageId !== args.storageId) {
-			await ctx.storage.delete(activeUser.imageId);
+		const replacedImageId =
+			activeUser.imageId !== args.storageId ? activeUser.imageId : undefined;
+
+		if (replacedImageId) {
+			await ctx.storage.delete(replacedImageId);
 		}
 
 		return null;
@@ -297,7 +294,6 @@ export const updateCalendarPreferences = mutation({
 		const { user } = await requireActiveUser(ctx);
 		const userId = user._id;
 
-		// Get existing preferences or create new structure
 		const currentPreferences = user.preferences ?? {};
 		const currentUi = currentPreferences.ui ?? {};
 
@@ -306,7 +302,6 @@ export const updateCalendarPreferences = mutation({
 			view: "month" as const,
 		};
 
-		// Update only the provided fields
 		const updatedCalendar = {
 			...currentCalendar,
 			...(args.enlarged !== undefined && { enlarged: args.enlarged }),
@@ -383,11 +378,9 @@ export const updateSchedulePreferences = mutation({
 		const { user } = await requireActiveUser(ctx);
 		const userId = user._id;
 
-		// Get existing preferences or create new structure
 		const currentPreferences = user.preferences ?? {};
 		const currentSchedule = currentPreferences.schedule ?? {};
 
-		// Update preferences for the specific semester
 		await ctx.db.patch("users", userId, {
 			preferences: {
 				...currentPreferences,

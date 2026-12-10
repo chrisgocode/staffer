@@ -5,10 +5,6 @@ import { api } from "@/convex/_generated/api";
 
 type CalendarView = "month" | "week";
 
-/**
- * The saved preference applies until the user changes it on this page; after
- * that the local choice shows while the save goes through.
- */
 export function useCalendarPreferences(
 	saved: { enlarged?: boolean; view?: CalendarView } | undefined,
 ) {

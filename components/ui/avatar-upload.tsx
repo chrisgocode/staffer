@@ -10,8 +10,7 @@ import { toast } from "sonner";
 import type { Id } from "@/convex/_generated/dataModel";
 import { getConvexErrorMessage } from "@/lib/convex-error";
 
-// Matches the server's check in convex/fileOwnership.ts.
-const AVATAR_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"];
+const AVATAR_TYPES_THE_SERVER_ACCEPTS = ["image/png", "image/jpeg", "image/gif", "image/webp"];
 const AVATAR_MAX_BYTES = 5 * 1024 * 1024;
 
 export default function AvatarUpload({ imageUrl }: { imageUrl?: string }) {
@@ -24,7 +23,7 @@ export default function AvatarUpload({ imageUrl }: { imageUrl?: string }) {
 
     if (!file) return;
 
-    if (!AVATAR_TYPES.includes(file.type)) {
+    if (!AVATAR_TYPES_THE_SERVER_ACCEPTS.includes(file.type)) {
       toast.error("Please select a PNG, JPEG, GIF, or WebP image");
 
       return;
@@ -47,7 +46,6 @@ export default function AvatarUpload({ imageUrl }: { imageUrl?: string }) {
 
       if (!result.ok) throw new Error(`Upload failed: ${result.statusText}`);
 
-      // SAFETY: Convex's upload endpoint responds with the new file's storage ID.
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion
       const { storageId } = (await result.json()) as {
         storageId: Id<"_storage">;
@@ -91,7 +89,7 @@ export default function AvatarUpload({ imageUrl }: { imageUrl?: string }) {
         <input
           id="avatar-upload"
           type="file"
-          accept={AVATAR_TYPES.join(",")}
+          accept={AVATAR_TYPES_THE_SERVER_ACCEPTS.join(",")}
           className="sr-only"
           onChange={(event) => void handleAvatarUpload(event)}
         />

@@ -14,7 +14,6 @@ function calculateStaffHours(userId: string, shifts: Shift[]): number {
 	let totalHours = 0;
 
 	for (const shift of staffShifts) {
-		// Validate and parse startTime
 		const startParts = shift.startTime.split(":");
 
 		if (startParts.length !== 2) {
@@ -30,7 +29,6 @@ function calculateStaffHours(userId: string, shifts: Shift[]): number {
 			continue;
 		}
 
-		// Validate and parse endTime
 		const endParts = shift.endTime.split(":");
 
 		if (endParts.length !== 2) {
@@ -46,16 +44,13 @@ function calculateStaffHours(userId: string, shifts: Shift[]): number {
 			continue;
 		}
 
-		// Convert to total minutes
 		const startMinutes = startHour * 60 + startMin;
 		let endMinutes = endHour * 60 + endMin;
 
-		// Handle midnight-spanning shifts
 		if (endMinutes <= startMinutes) {
 			endMinutes += 24 * 60;
 		}
 
-		// Compute difference in hours
 		const hours = (endMinutes - startMinutes) / 60;
 		totalHours += hours;
 	}

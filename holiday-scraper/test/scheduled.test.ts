@@ -11,7 +11,6 @@ const env: Env = {
 	GITHUB_REPOSITORY: "owner/repo",
 };
 
-// The fields of an upload or issue request body that these tests read.
 const sentBody = z
 	.object({
 		semesters: z.array(z.unknown()).optional(),
@@ -115,7 +114,6 @@ function run(scheduledTime = Date.UTC(2026, 11, 7, 6)): Promise<void> {
 	return worker.scheduled(controller, env);
 }
 
-/** Runs the cron, expecting it to rethrow, and returns what it threw. */
 function failure(): Promise<string> {
 	return run().then(
 		() => "the run succeeded",

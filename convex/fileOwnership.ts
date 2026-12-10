@@ -2,11 +2,6 @@ import { ConvexError } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
 
-/**
- * Convex storage does not record who uploaded a file, so a storage ID sent by
- * a client proves nothing. A file may be attached only if no other user's
- * avatar or schedule already refers to it.
- */
 export async function assertNotOwnedByAnotherUser(
 	ctx: MutationCtx,
 	storageId: Id<"_storage">,
@@ -38,9 +33,8 @@ export async function assertNotOwnedByAnotherUser(
 
 const MB = 1024 * 1024;
 
-const AVATAR_TYPES = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
+const AVATAR_TYPES_SAFE_TO_SERVE_FROM_OUR_DOMAIN = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
 
-/** Avatars are served from our storage domain, so no SVG or HTML. */
 export async function assertAvatarFile(
 	ctx: MutationCtx,
 	storageId: Id<"_storage">,
@@ -49,7 +43,7 @@ export async function assertAvatarFile(
 
 	if (!file) throw new ConvexError("File not found");
 
-	if (!file.contentType || !AVATAR_TYPES.has(file.contentType)) {
+	if (!file.contentType || !AVATAR_TYPES_SAFE_TO_SERVE_FROM_OUR_DOMAIN.has(file.contentType)) {
 		throw new ConvexError("Avatars must be PNG, JPEG, GIF, or WebP images");
 	}
 

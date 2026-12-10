@@ -13,7 +13,8 @@ import {
 	requireStudent,
 } from "./permissions";
 
-/** Generate or regenerate calendar token for the current user */
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
 export const generateCalendarToken = mutation({
 	args: {},
 	returns: v.union(
@@ -26,10 +27,8 @@ export const generateCalendarToken = mutation({
 		const { user } = await requireStudent(ctx);
 		const userId = user._id;
 
-		// Generate new token
 		const token = generateSecureToken();
 
-		// Update user with new token
 		await ctx.db.patch("users", userId, {
 			calendarToken: token,
 		});
@@ -38,7 +37,6 @@ export const generateCalendarToken = mutation({
 	},
 });
 
-/** Get the calendar URL for the current user */
 export const getMyCalendarUrl = query({
 	args: {},
 	returns: v.union(
@@ -58,7 +56,6 @@ export const getMyCalendarUrl = query({
 			return null;
 		}
 
-		// Get the Convex site URL from environment
 		const siteUrl = process.env.CONVEX_SITE_URL || "";
 
 		return {
@@ -68,7 +65,6 @@ export const getMyCalendarUrl = query({
 	},
 });
 
-/** Internal query to fetch scheduled events and shifts for a given token */
 export const getScheduledEventsForToken = internalQuery({
 	args: {
 		token: v.string(),
@@ -112,9 +108,9 @@ export const getScheduledEventsForToken = internalQuery({
 			.withIndex("by_calendar_token", (q) => q.eq("calendarToken", args.token))
 			.unique();
 
-		// return empty array if user not found (token invalid/regenerated)
-		// this prevents errors when calendar clients use stale tokens
-		if (!user) {
+		const isStaleOrUnknownToken = !user;
+
+		if (isStaleOrUnknownToken) {
 			return [];
 		}
 
@@ -151,13 +147,11 @@ export const getScheduledEventsForToken = internalQuery({
 			  }
 		> = [];
 
-		// Get all signups for this user
 		const signups = await ctx.db
 			.query("signups")
 			.withIndex("by_student_id", (q) => q.eq("studentId", user._id))
 			.collect();
 
-		// Filter for scheduled signups and join with events
 		const scheduledEvents = await Promise.all(
 			signups
 				.filter((signup) => signup.status === "SCHEDULED")
@@ -185,13 +179,11 @@ export const getScheduledEventsForToken = internalQuery({
 			...scheduledEvents.filter((e) => e !== null),
 		);
 
-		// Get all active schedules and find shifts for this user
 		const allSchedules = await ctx.db.query("staffSchedules").collect();
 
 		const activeSchedules = allSchedules.filter((s) => s.isActive);
 
 		for (const schedule of activeSchedules) {
-			// Look up semester dates
 			const semesterData = await ctx.db
 				.query("semesters")
 				.withIndex("by_semester", (q) => q.eq("semester", schedule.semester))
@@ -224,7 +216,6 @@ export const getScheduledEventsForToken = internalQuery({
 	},
 });
 
-/** Store scraped holidays */
 export const storeHolidays = internalMutation({
 	args: {
 		holidays: v.array(
@@ -242,9 +233,8 @@ export const storeHolidays = internalMutation({
 		const now = Date.now();
 
 		for (const holiday of args.holidays) {
-			// Validate date format (YYYY-MM-DD) or ensure Date.parse yields a valid date
 			const dateStr = holiday.date;
-			const dateMatch = /^\d{4}-\d{2}-\d{2}$/.test(dateStr);
+			const dateMatch = ISO_DATE.test(dateStr);
 			const parsedDate = Date.parse(dateStr);
 			const isValidDate = !isNaN(parsedDate);
 
@@ -255,7 +245,6 @@ export const storeHolidays = internalMutation({
 				continue;
 			}
 
-			// Normalize isSubstitution to a boolean before any DB operation
 			const isSubstitution = holiday.isSubstitution ?? false;
 
 			const existing = await ctx.db
@@ -287,7 +276,6 @@ export const storeHolidays = internalMutation({
 	},
 });
 
-/** Get Monday holidays for date range */
 export const getMondayHolidays = internalQuery({
 	args: {
 		startDate: v.string(),
@@ -308,7 +296,6 @@ export const getMondayHolidays = internalQuery({
 		const start = new Date(args.startDate);
 		const end = new Date(args.endDate);
 
-		// Validate start and end dates
 		if (isNaN(start.getTime())) {
 			throw new Error(
 				`Invalid startDate: "${args.startDate}" is not a valid date`,
@@ -323,7 +310,6 @@ export const getMondayHolidays = internalQuery({
 			.filter((holiday) => {
 				const holidayDate = new Date(holiday.date);
 
-				// Skip holidays with invalid dates
 				if (isNaN(holidayDate.getTime())) {
 					console.warn(
 						`Skipping holiday with invalid date: "${holiday.date}" (name: "${holiday.name}")`,
@@ -341,7 +327,6 @@ export const getMondayHolidays = internalQuery({
 	},
 });
 
-/** Get all holidays (including recess days and substitution days) for date range */
 export const getHolidaysInRange = internalQuery({
 	args: {
 		startDate: v.string(),
@@ -368,14 +353,13 @@ export const getHolidaysInRange = internalQuery({
 			throw new Error(`Invalid endDate: "${args.endDate}" is not a valid date`);
 		}
 
-		// ISO date strings sort lexicographically, so we can use the by_date index
-		const candidates = await ctx.db
+		const holidaysFromStartDate = await ctx.db
 			.query("holidays")
 			.withIndex("by_date", (q) => q.gte("date", args.startDate))
 			.order("asc")
 			.collect();
 
-		return candidates
+		return holidaysFromStartDate
 			.filter((h) => h.date <= args.endDate)
 			.map((h) => ({
 				date: h.date,
@@ -385,7 +369,6 @@ export const getHolidaysInRange = internalQuery({
 	},
 });
 
-/** Store scraped semesters */
 export const storeSemesters = internalMutation({
 	args: {
 		semesters: v.array(
@@ -401,9 +384,8 @@ export const storeSemesters = internalMutation({
 		const now = Date.now();
 
 		for (const semester of args.semesters) {
-			// Validate date formats (YYYY-MM-DD)
-			const startDateMatch = /^\d{4}-\d{2}-\d{2}$/.test(semester.startDate);
-			const endDateMatch = /^\d{4}-\d{2}-\d{2}$/.test(semester.endDate);
+			const startDateMatch = ISO_DATE.test(semester.startDate);
+			const endDateMatch = ISO_DATE.test(semester.endDate);
 			const parsedStart = Date.parse(semester.startDate);
 			const parsedEnd = Date.parse(semester.endDate);
 			const isValidStart = !isNaN(parsedStart);
@@ -448,7 +430,6 @@ export const storeSemesters = internalMutation({
 	},
 });
 
-/** Get semester dates by semester name */
 export const getSemesterDates = internalQuery({
 	args: {
 		semester: v.string(),

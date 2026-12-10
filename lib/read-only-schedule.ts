@@ -33,34 +33,42 @@ function addDays(date: string, amount: number) {
 	return next.toISOString().slice(0, 10);
 }
 
-export function initialScheduleDate(today: string, semester?: SemesterRange) {
-	let date = today;
-	let direction = 1;
+const SUNDAY = 0;
 
-	if (semester && today < semester.startDate) date = semester.startDate;
+const SATURDAY = 6;
 
-	if (semester && today > semester.endDate) {
-		date = semester.endDate;
-		direction = -1;
-	}
+function weekdayOf(date: string) {
+	return new Date(`${date}T00:00:00Z`).getUTCDay();
+}
 
-	const day = new Date(`${date}T00:00:00Z`).getUTCDay();
+function firstWeekdayOnOrAfter(date: string) {
+	if (weekdayOf(date) === SATURDAY) return addDays(date, 2);
 
-	if (day === 6) date = addDays(date, direction === 1 ? 2 : -1);
-
-	if (day === 0) date = addDays(date, direction === 1 ? 1 : -2);
-
-	if (semester && date > semester.endDate) {
-		const endDay = new Date(`${semester.endDate}T00:00:00Z`).getUTCDay();
-
-		if (endDay === 6) return addDays(semester.endDate, -1);
-
-		if (endDay === 0) return addDays(semester.endDate, -2);
-
-		return semester.endDate;
-	}
+	if (weekdayOf(date) === SUNDAY) return addDays(date, 1);
 
 	return date;
+}
+
+function lastWeekdayOnOrBefore(date: string) {
+	if (weekdayOf(date) === SATURDAY) return addDays(date, -1);
+
+	if (weekdayOf(date) === SUNDAY) return addDays(date, -2);
+
+	return date;
+}
+
+export function initialScheduleDate(today: string, semester?: SemesterRange) {
+	if (!semester) return firstWeekdayOnOrAfter(today);
+
+	if (today > semester.endDate) return lastWeekdayOnOrBefore(semester.endDate);
+
+	const firstWeekday = firstWeekdayOnOrAfter(
+		today < semester.startDate ? semester.startDate : today,
+	);
+
+	return firstWeekday > semester.endDate
+		? lastWeekdayOnOrBefore(semester.endDate)
+		: firstWeekday;
 }
 
 export function shiftsForDate<T extends { dayOfWeek: number }>({

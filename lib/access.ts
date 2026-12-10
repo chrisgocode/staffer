@@ -1,11 +1,5 @@
 import type { Route } from "next";
 
-/**
- * The one definition of who a signed-in visitor is, and the one table of where
- * each state goes when a page does not allow it.
- */
-
-/** The fields of `api.users.getCurrentUser` that decide access. */
 type AccessUser = {
 	accessStatus: "ACTIVE" | "REVOKED";
 	role?: "ADMIN" | "STUDENT";
@@ -22,7 +16,6 @@ export type AccessState =
 
 export type AccessKind = AccessState["kind"];
 
-/** `useQuery` gives `undefined` while loading and `null` when signed out. */
 export function resolveAccess(
 	user: AccessUser | null | undefined,
 ): AccessState {
@@ -30,8 +23,9 @@ export function resolveAccess(
 
 	if (user === null) return { kind: "signedOut" };
 
-	// An active user without a role has no grant, so treat them as revoked.
-	if (user.accessStatus !== "ACTIVE" || user.role === undefined) {
+	const hasNoGrant = user.role === undefined;
+
+	if (user.accessStatus !== "ACTIVE" || hasNoGrant) {
 		return { kind: "revoked" };
 	}
 
@@ -48,10 +42,6 @@ const HOME: Record<Exclude<AccessKind, "loading">, Route> = {
 	student: "/student",
 };
 
-/**
- * Where a page sends a visitor it does not allow: to the visitor's own home.
- * Returns `null` when the visitor stays, or while access is still loading.
- */
 export function redirectFor(
 	kind: AccessKind,
 	allowed: readonly AccessKind[],
@@ -61,24 +51,14 @@ export function redirectFor(
 	return HOME[kind];
 }
 
-/**
- * Which access kinds each page prefix allows. The most specific prefix wins, so
- * `/admin/schedule` is admin only while the rest of `/admin` also admits event
- * managers. `/` matches only the landing page. Routes with no matching prefix,
- * such as `/unauthorized`, are not checked.
- */
 export const ROUTE_ACCESS = {
-	/** Only the sign-in screen; everyone else goes to their own home. */
 	"/": ["signedOut"],
-	/** `/admin` and the event pages under it. */
 	"/admin": ["admin", "eventManager"],
 	"/admin/schedule": ["admin"],
 	"/admin/settings": ["admin"],
-	/** Event managers are students, so they stay on student pages. */
 	"/student": ["student", "eventManager"],
 } as const satisfies Partial<Record<Route, readonly AccessKind[]>>;
 
-/** The access kinds allowed on `pathname`, or `null` when it is not checked. */
 export function rulesFor(pathname: string): readonly AccessKind[] | null {
 	const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
 	let best: { prefix: string; allowed: readonly AccessKind[] } | null = null;
@@ -95,10 +75,6 @@ export function rulesFor(pathname: string): readonly AccessKind[] | null {
 	return best?.allowed ?? null;
 }
 
-/**
- * The middleware decision: where a visitor of this kind goes instead of
- * `pathname`, or `null` to let the request through.
- */
 export function accessRedirect(pathname: string, kind: AccessKind): Route | null {
 	const allowed = rulesFor(pathname);
 

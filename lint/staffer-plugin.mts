@@ -10,21 +10,48 @@ type FunctionNode = ESTree.Function | ESTree.ArrowFunctionExpression;
 
 const EQUALITY_OPERATORS = new Set(["===", "!==", "==", "!="]);
 
-/**
- * `staffer/no-trivial-function`: a named function whose whole body returns a
- * bare shape check on its own parameters, like
- *
- *   function isRecord(value: unknown): value is Record<string, unknown> {
- *     return typeof value === "object" && value !== null;
- *   }
- *
- * Inline the check where it's used instead of naming it. A shape check is
- * built only from `typeof`, comparisons with `null` / `undefined`,
- * `instanceof`, `in`, `Array.isArray`, `!`, `&&` and `||`. Checks that encode
- * domain knowledge (comparing against specific values, calling methods) aren't
- * trivial, and inline callbacks such as `.filter((x) => x !== null)` aren't
- * named, so neither is reported.
- */
+const STARTS_WITH_QUOTE = /^["']/;
+
+const RULE_NAME = String.raw`[\w@-]+(?:/[\w-]+)*`;
+
+const BARE_LINT_DIRECTIVE = new RegExp(
+	String.raw`^\s*(?:oxlint|eslint)-(?:disable|enable)(?:-next-line|-line)?(?:\s+${RULE_NAME}(?:\s*,\s*${RULE_NAME})*)?\s*$`,
+);
+
+const BARE_TYPESCRIPT_DIRECTIVE = /^\s*@ts-expect-error\s*$/;
+
+const noComments: CreateOnceRule = {
+	meta: {
+		type: "suggestion",
+		docs: {
+			description:
+				"Disallow comments: code must explain itself through names and structure. Bare lint directives and `@ts-expect-error` are allowed.",
+		},
+		schema: [],
+		messages: {
+			comment:
+				"Remove this comment. Make the code say it instead: rename, extract a well-named function or constant, or simplify.",
+		},
+	},
+	createOnce(context) {
+		return {
+			Program() {
+				for (const comment of context.sourceCode.getAllComments()) {
+					if (isBareToolDirective(comment.value)) continue;
+					context.report({ loc: comment.loc, messageId: "comment" });
+				}
+			},
+		};
+	},
+};
+
+function isBareToolDirective(commentText: string): boolean {
+	return (
+		BARE_LINT_DIRECTIVE.test(commentText) ||
+		BARE_TYPESCRIPT_DIRECTIVE.test(commentText)
+	);
+}
+
 const noTrivialFunction: CreateOnceRule = {
 	meta: {
 		type: "suggestion",
@@ -173,8 +200,7 @@ function isParam(
 }
 
 function isStringLiteral(node: Expression | ESTree.PrivateIdentifier): boolean {
-	// Only a string literal's source text starts with a quote.
-	return node.type === "Literal" && /^["']/.test(node.raw ?? "");
+	return node.type === "Literal" && STARTS_WITH_QUOTE.test(node.raw ?? "");
 }
 
 function isNullish(node: Expression): boolean {
@@ -186,5 +212,8 @@ function isNullish(node: Expression): boolean {
 
 export default eslintCompatPlugin({
 	meta: { name: "staffer" },
-	rules: { "no-trivial-function": noTrivialFunction },
+	rules: {
+		"no-comments": noComments,
+		"no-trivial-function": noTrivialFunction,
+	},
 });

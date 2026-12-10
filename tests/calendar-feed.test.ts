@@ -2,9 +2,10 @@ import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bu
 import { api } from "../convex/_generated/api";
 import { createEvent, newBackend, signIn, rejectionOf } from "./support/convex";
 
-// Fixture events are dated 2026-03-10; signups need them to be upcoming.
+const BEFORE_THE_MARCH_10_FIXTURE_EVENTS = new Date("2026-03-01T12:00:00Z");
+
 beforeEach(() => {
-	setSystemTime(new Date("2026-03-01T12:00:00Z"));
+	setSystemTime(BEFORE_THE_MARCH_10_FIXTURE_EVENTS);
 });
 
 afterEach(() => {
@@ -34,10 +35,6 @@ function octets(line: string) {
 	return new TextEncoder().encode(line).length;
 }
 
-/**
- * Splits an ICS body into its VEVENTs, each as a list of property lines,
- * unfolding long lines first as calendar clients do.
- */
 function vevents(ics: string) {
 	return [...ics.replaceAll(/\r\n[ \t]/g, "").matchAll(/BEGIN:VEVENT\r\n([\s\S]*?)\r\nEND:VEVENT/g)].map(
 		(match) => match[1].split("\r\n"),
@@ -194,7 +191,6 @@ describe("calendar ICS feed", () => {
 		await admin.as.mutation(api.signups.confirmSignup, { signupId, confirmed: true });
 
 		const { ics } = await fetchFeed();
-		// Every CR must end a line; a lone CR is a line break to many clients.
 		expect(/\r(?!\n)/.test(ics)).toBe(false);
 		const [event] = vevents(ics);
 		expect(event).toContain("SUMMARY:Tours\\nX-INJECTED:1");
@@ -231,7 +227,6 @@ describe("calendar ICS feed", () => {
 		await t.run(async (ctx) => {
 			await ctx.db.insert("semesters", {
 				semester: "Spring 2026",
-				// Tuesday
 				startDate: "2026-01-20",
 				endDate: "2026-05-06",
 				createdAt: 0,
@@ -282,12 +277,9 @@ describe("calendar ICS feed", () => {
 		expect(weekly).toEqual([
 			`UID:${shiftId}@nc-events-shift`,
 			`DTSTAMP:${stamp}`,
-			// First Monday on or after the Tuesday semester start.
 			"DTSTART;TZID=America/New_York:20260126T090000",
 			"DTEND;TZID=America/New_York:20260126T110000",
-			// The Monday closure is skipped; the Tuesday substitution and Wednesday recess are other weekdays.
 			"EXDATE;TZID=America/New_York:20260216T090000",
-			// UNTIL must be UTC when DTSTART has a TZID: the end of May 6 in New York.
 			"RRULE:FREQ=WEEKLY;BYDAY=MO;UNTIL=20260507T035959Z",
 			"SUMMARY:Staff Shift - Spring 2026",
 			"DESCRIPTION:Weekly staff shift for Spring 2026",

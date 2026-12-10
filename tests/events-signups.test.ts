@@ -3,9 +3,12 @@ import { api } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
 import { type Backend, createEvent, newBackend, signIn, rejectionOf } from "./support/convex";
 
-// Fixture events are dated 2026-03-10; signups need them to be upcoming.
+const TEN_PM_MARCH_10_IN_NEW_YORK = new Date("2026-03-11T02:00:00Z");
+
+const BEFORE_THE_MARCH_10_FIXTURE_EVENTS = new Date("2026-03-01T12:00:00Z");
+
 beforeEach(() => {
-	setSystemTime(new Date("2026-03-01T12:00:00Z"));
+	setSystemTime(BEFORE_THE_MARCH_10_FIXTURE_EVENTS);
 });
 
 afterEach(() => {
@@ -131,8 +134,8 @@ describe("event management", () => {
 	});
 
 	test("upcoming events use today's date in New York, not UTC", async () => {
-		// 9pm on March 9 in New York is already March 10 in UTC.
-		setSystemTime(new Date("2026-03-10T01:00:00Z"));
+		const ninePmMarch9InNewYork = new Date("2026-03-10T01:00:00Z");
+		setSystemTime(ninePmMarch9InNewYork);
 		const { t, admin, student } = await setup();
 		const tonight = await createEvent(t, admin.userId, { date: "2026-03-09" });
 		await createEvent(t, admin.userId, { date: "2026-03-08" });
@@ -176,7 +179,6 @@ describe("event management", () => {
 			),
 		).toContain("1 signup falls outside 12:00-15:00");
 
-		// Widening or keeping the slot inside the new hours is fine.
 		await admin.as.mutation(api.events.updateEvent, {
 			eventId,
 			startTime: "09:00",
@@ -262,7 +264,6 @@ describe("event signups", () => {
 			await student.as.query(api.signups.isSignedUpForEvent, { eventId }),
 		).toMatchObject({ timeslots: [{ startTime: "10:00", endTime: "11:00" }] });
 
-		// Slots that only touch don't overlap; they're stored earliest first.
 		await other.as.mutation(api.signups.signupForEvent, {
 			eventId,
 			timeslots: [
@@ -367,8 +368,7 @@ describe("event signups", () => {
 		});
 
 		const past = await createEvent(t, admin.userId, { date: "2026-02-27" });
-		// 2026-03-11 at 02:00 UTC is still 2026-03-10 in New York.
-		setSystemTime(new Date("2026-03-11T02:00:00Z"));
+		setSystemTime(TEN_PM_MARCH_10_IN_NEW_YORK);
 
 		const sameDay = await student.as.mutation(api.signups.signupForEvent, {
 			eventId: await createEvent(t, admin.userId, { date: "2026-03-10" }),
@@ -406,8 +406,8 @@ describe("event signups", () => {
 
 		await admin.as.mutation(api.signups.confirmSignup, { signupId, confirmed: true });
 
-		// The event is on 2026-03-10, so it is over by the 11th in New York.
-		setSystemTime(new Date("2026-03-11T12:00:00Z"));
+		const dayAfterTheEventInNewYork = new Date("2026-03-11T12:00:00Z");
+		setSystemTime(dayAfterTheEventInNewYork);
 		expect(
 			await rejectionOf(student.as.mutation(api.signups.cancelSignup, { signupId })),
 		).toContain("This event has already happened");
@@ -425,8 +425,7 @@ describe("event signups", () => {
 			timeslots: [{ startTime: "10:00", endTime: "11:00" }],
 		});
 
-		// 2026-03-11 at 02:00 UTC is still 2026-03-10 in New York.
-		setSystemTime(new Date("2026-03-11T02:00:00Z"));
+		setSystemTime(TEN_PM_MARCH_10_IN_NEW_YORK);
 		await student.as.mutation(api.signups.cancelSignup, { signupId });
 		expect(
 			await student.as.query(api.signups.isSignedUpForEvent, { eventId }),
@@ -499,7 +498,6 @@ describe("event signups", () => {
 			timeslots: [{ startTime: "10:00", endTime: "11:00" }],
 		});
 
-		// Leave the signup orphaned, as data from before deleteEvent cleaned up.
 		await t.run((ctx) => ctx.db.delete("events", eventId));
 
 		expect(
@@ -533,7 +531,6 @@ describe("event signups", () => {
 		await admin.as.mutation(api.signups.confirmSignup, { signupId, confirmed: true });
 		expect(await spotsAvailable(t, eventId)).toBe(1);
 
-		// Confirming twice must not consume a second spot.
 		await admin.as.mutation(api.signups.confirmSignup, { signupId, confirmed: true });
 		expect(await spotsAvailable(t, eventId)).toBe(1);
 
@@ -605,8 +602,6 @@ describe("event signups", () => {
 	test("open spots stay in step with confirmed signups after a cancellation", async () => {
 		const { t, admin, student } = await setup();
 
-		// A stale counter (from data written before capacity was derived) must
-		// not let a cancellation open more spots than the event really has.
 		const eventId = await createEvent(t, admin.userId, {
 			spotsTotal: 1,
 			spotsAvailable: 1,
@@ -730,7 +725,6 @@ describe("event signups", () => {
 		});
 		expect(await spotsAvailable(t, eventId)).toBe(2);
 
-		// Re-confirming the edited slot consumes exactly one spot again.
 		await admin.as.mutation(api.signups.confirmSignup, { signupId, confirmed: true });
 		expect(await spotsAvailable(t, eventId)).toBe(1);
 	});

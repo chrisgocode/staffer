@@ -33,6 +33,14 @@ function grantState(grant: Doc<"accessGrants">) {
 	return grant.userId ? ("ACTIVE" as const) : ("AWAITING_SIGN_IN" as const);
 }
 
+function keepsEventManagement(grant: Doc<"accessGrants"> | null) {
+	return (
+		grant?.status === "ACTIVE" &&
+		grant.role === "STUDENT" &&
+		grant.canManageEvents
+	);
+}
+
 export const listAccessGrants = query({
 	args: {},
 	returns: v.array(
@@ -42,7 +50,6 @@ export const listAccessGrants = query({
 			name: v.optional(v.string()),
 			role: roleValidator,
 			status: v.union(v.literal("ACTIVE"), v.literal("REVOKED")),
-			// ACTIVE grants are awaiting sign-in until the person first signs in.
 			state: v.union(
 				v.literal("AWAITING_SIGN_IN"),
 				v.literal("ACTIVE"),
@@ -124,11 +131,7 @@ export const grantAccess = mutation({
 					: {
 							status: "ACTIVE",
 							role: "STUDENT",
-							// Only an active student keeps event management; any other path starts without it.
-							canManageEvents:
-								grant?.status === "ACTIVE" &&
-								grant.role === "STUDENT" &&
-								grant.canManageEvents,
+							canManageEvents: keepsEventManagement(grant),
 						},
 		});
 	},

@@ -69,7 +69,6 @@ export function ScheduleGrid({
 
 	return (
 		<div className="border border-border rounded-lg overflow-hidden">
-			{/* Day Headers */}
 			<div className="grid grid-cols-[80px_repeat(5,1fr)] bg-muted/50 border-b border-border">
 				<div className="p-3 text-xs font-medium text-muted-foreground">
 					Time
@@ -81,9 +80,7 @@ export function ScheduleGrid({
 				))}
 			</div>
 
-			{/* Time Grid */}
 			<div className="grid grid-cols-[80px_repeat(5,1fr)] relative">
-				{/* Time Labels */}
 				<div className="border-r border-border">
 					{timeSlots.map((time) => (
 						<div
@@ -95,7 +92,6 @@ export function ScheduleGrid({
 					))}
 				</div>
 
-				{/* Day Columns */}
 				{[0, 1, 2, 3, 4].map((dayIndex) => (
 					<DayColumn
 						key={dayIndex}

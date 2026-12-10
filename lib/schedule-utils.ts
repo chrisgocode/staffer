@@ -1,3 +1,11 @@
+export const GRID_START_HOUR = 8;
+
+export const GRID_END_HOUR = 21;
+
+const GRID_HOURS = GRID_END_HOUR - GRID_START_HOUR;
+
+const LATEST_SHIFT_START_HOUR = GRID_END_HOUR - 1;
+
 function parseTime(time: string) {
 	const [hours, minutes] = time.split(":").map(Number);
 
@@ -12,15 +20,14 @@ export function getShiftPosition(startTime: string, endTime: string) {
 	const start = parseTime(startTime);
 	const end = parseTime(endTime);
 
-	if (start < 8 || end > 21 || start >= end) {
+	if (start < GRID_START_HOUR || end > GRID_END_HOUR || start >= end) {
 		throw new Error(`Invalid time range: ${startTime} - ${endTime}`);
 	}
 
 	const duration = end - start;
 
-	// Calculate position relative to 8 AM start
-	const top = ((start - 8) / 13) * 100; // 13 hours total (8 AM to 9 PM)
-	const height = (duration / 13) * 100;
+	const top = ((start - GRID_START_HOUR) / GRID_HOURS) * 100;
+	const height = (duration / GRID_HOURS) * 100;
 
 	return { top: `${top}%`, height: `${height}%` };
 }
@@ -46,24 +53,28 @@ function formatHour(hour: number) {
 }
 
 export function positionToTime(topPercent: number, heightPercent: number) {
-	const startHour = 8 + (topPercent / 100) * 13;
-	const endHour = startHour + (heightPercent / 100) * 13;
+	const startHour = GRID_START_HOUR + (topPercent / 100) * GRID_HOURS;
+	const endHour = startHour + (heightPercent / 100) * GRID_HOURS;
 
 	return {
 		startTime: snapToQuarterHour(
-			formatHour(Math.max(8, Math.min(20, startHour))),
+			formatHour(
+				Math.max(GRID_START_HOUR, Math.min(LATEST_SHIFT_START_HOUR, startHour)),
+			),
 		),
-		endTime: snapToQuarterHour(formatHour(Math.max(8, Math.min(21, endHour)))),
+		endTime: snapToQuarterHour(
+			formatHour(Math.max(GRID_START_HOUR, Math.min(GRID_END_HOUR, endHour))),
+		),
 	};
 }
 
 export function calculateSnappedTime(percentY: number, duration?: number) {
-	const hourOffset = (percentY / 100) * 13;
-	const totalMinutes = (8 + hourOffset) * 60;
+	const hourOffset = (percentY / 100) * GRID_HOURS;
+	const totalMinutes = (GRID_START_HOUR + hourOffset) * 60;
 	const snappedMinutes = Math.round(totalMinutes / 15) * 15;
 
-	const minMinutes = 8 * 60; // 480
-	const maxMinutes = 21 * 60; // 1260
+	const minMinutes = GRID_START_HOUR * 60;
+	const maxMinutes = GRID_END_HOUR * 60;
 
 	const clampedSnappedMinutes = Math.max(
 		minMinutes,
@@ -89,10 +100,10 @@ export function calculateSnappedTime(percentY: number, duration?: number) {
 export function getWeekDates(weekOffset = 0): [Date, Date, Date, Date, Date] {
 	const today = new Date();
 	const currentDay = today.getDay();
-	const diff = currentDay === 0 ? -6 : 1 - currentDay; // Adjust to Monday
+	const daysToThisWeeksMonday = currentDay === 0 ? -6 : 1 - currentDay;
 
 	const monday = new Date(today);
-	monday.setDate(today.getDate() + diff + weekOffset * 7);
+	monday.setDate(today.getDate() + daysToThisWeeksMonday + weekOffset * 7);
 
 	const dates: [Date, Date, Date, Date, Date] = [
 		new Date(monday),

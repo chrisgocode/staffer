@@ -5,22 +5,12 @@ import {
 } from "@/lib/schedule-utils";
 import type { DropPreview, Shift, StaffMember } from "@/lib/types";
 
-/** Smallest height a resized shift can shrink to, as a percent of the grid. */
-const MIN_HEIGHT_PERCENT = 3.85;
+const MIN_RESIZED_HEIGHT_PERCENT_OF_GRID = 3.85;
 
-/** Length of a shift dropped from the sidebar, in minutes. */
-const NEW_SHIFT_MINUTES = 60;
+const SIDEBAR_DROPPED_SHIFT_MINUTES = 60;
 
 export type ResizeEdge = "top" | "bottom";
 
-/**
- * What the admin is doing to the schedule grid with the pointer. Only one
- * interaction can be in progress, and `staffMember` is the person it concerns,
- * so the grid can show that person's blocked times without checking each kind.
- *
- * `preview` is where a dragged shift would land, and `temp` is the shift as it
- * looks mid-resize. The keyboard moves planned in #82 can reuse these.
- */
 export type ScheduleInteraction =
 	| { kind: "idle"; staffMember: null }
 	| {
@@ -50,11 +40,9 @@ export type ScheduleInteractionAction =
 			edge: ResizeEdge;
 			staffMember: StaffMember | null;
 	  }
-	/** Pointer position over a day column, as a percent of its height. */
 	| { type: "previewAt"; day: number; percentY: number }
 	| { type: "setPreview"; day: number; startTime: string; endTime: string }
 	| { type: "previewClear" }
-	/** Pointer position over the grid, as a percent of its height. */
 	| { type: "resizeTo"; percentY: number }
 	| { type: "dragEnd" }
 	| { type: "resizeEnd" };
@@ -93,6 +81,32 @@ function previewFor(
 	return state;
 }
 
+type DraggingInteraction = Extract<
+	ScheduleInteraction,
+	{ kind: "draggingNewStaff" | "movingShift" }
+>;
+
+function isDragging(
+	state: ScheduleInteraction,
+): state is DraggingInteraction {
+	return state.kind === "draggingNewStaff" || state.kind === "movingShift";
+}
+
+function previewAtPointer(
+	state: ScheduleInteraction,
+	day: number,
+	percentY: number,
+): ScheduleInteraction {
+	const duration =
+		state.kind === "movingShift"
+			? minutesOfDay(state.shift.endTime) - minutesOfDay(state.shift.startTime)
+			: SIDEBAR_DROPPED_SHIFT_MINUTES;
+
+	const { startTime, endTime } = calculateSnappedTime(percentY, duration);
+
+	return previewFor(state, day, startTime, endTime);
+}
+
 function resizeTemp(
 	state: Extract<ScheduleInteraction, { kind: "resizing" }>,
 	percentY: number,
@@ -107,11 +121,11 @@ function resizeTemp(
 	let newHeight = currentHeight;
 
 	if (edge === "top") {
-		const maxTop = currentTop + currentHeight - MIN_HEIGHT_PERCENT;
+		const maxTop = currentTop + currentHeight - MIN_RESIZED_HEIGHT_PERCENT_OF_GRID;
 		newTop = Math.min(clampedPercent, maxTop);
 		newHeight = currentTop + currentHeight - newTop;
 	} else {
-		newHeight = Math.max(clampedPercent - currentTop, MIN_HEIGHT_PERCENT);
+		newHeight = Math.max(clampedPercent - currentTop, MIN_RESIZED_HEIGHT_PERCENT_OF_GRID);
 	}
 
 	const { startTime, endTime } = positionToTime(newTop, newHeight);
@@ -119,10 +133,6 @@ function resizeTemp(
 	return { ...state, temp: { ...temp, startTime, endTime } };
 }
 
-/**
- * The next interaction after `action`. Actions that don't apply to the current
- * kind return `state` itself, so React skips the re-render.
- */
 export function transition(
 	state: ScheduleInteraction,
 	action: ScheduleInteractionAction,
@@ -148,38 +158,53 @@ export function transition(
 				edge: action.edge,
 				temp: { ...action.shift },
 			};
-		case "previewAt": {
-			const duration =
-				state.kind === "movingShift"
-					? minutesOfDay(state.shift.endTime) -
-						minutesOfDay(state.shift.startTime)
-					: NEW_SHIFT_MINUTES;
-
-			const { startTime, endTime } = calculateSnappedTime(
-				action.percentY,
-				duration,
-			);
-
-			return previewFor(state, action.day, startTime, endTime);
-		}
-
+		case "previewAt":
+			return previewAtPointer(state, action.day, action.percentY);
 		case "setPreview":
 			return previewFor(state, action.day, action.startTime, action.endTime);
 		case "previewClear":
-			return state.kind === "draggingNewStaff" || state.kind === "movingShift"
-				? { ...state, preview: null }
-				: state;
+			return isDragging(state) ? { ...state, preview: null } : state;
 		case "resizeTo":
 			return state.kind === "resizing"
 				? resizeTemp(state, action.percentY)
 				: state;
 		case "dragEnd":
-			return state.kind === "draggingNewStaff" || state.kind === "movingShift"
-				? idleInteraction
-				: state;
+			return isDragging(state) ? idleInteraction : state;
 		case "resizeEnd":
 			return state.kind === "resizing" ? idleInteraction : state;
 		default:
 			return state;
 	}
+}
+
+export function gridViewOf(interaction: ScheduleInteraction) {
+	return {
+		dropPreview: isDragging(interaction) ? interaction.preview : null,
+		movingShift: interaction.kind === "movingShift" ? interaction.shift : null,
+		draggingShift:
+			interaction.kind === "resizing" ? interaction.temp._id : null,
+		tempShift: interaction.kind === "resizing" ? interaction.temp : null,
+	};
+}
+
+type PublishableShift = Pick<
+	Shift,
+	"userId" | "dayOfWeek" | "startTime" | "endTime"
+>;
+
+function publishedFieldsKey(shift: PublishableShift) {
+	return `${shift.userId}-${shift.dayOfWeek}-${shift.startTime}-${shift.endTime}`;
+}
+
+export function hasUnpublishedChanges(
+	shifts: PublishableShift[],
+	publishedShifts: PublishableShift[],
+): boolean {
+	const draftKeys = shifts.map(publishedFieldsKey).toSorted();
+	const publishedKeys = publishedShifts.map(publishedFieldsKey).toSorted();
+
+	return (
+		draftKeys.length !== publishedKeys.length ||
+		draftKeys.some((key, index) => key !== publishedKeys[index])
+	);
 }

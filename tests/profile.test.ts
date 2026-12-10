@@ -146,7 +146,6 @@ function classPdf(days: string) {
 	);
 }
 
-/** Runs the scheduled schedule-parse action to completion. */
 function settle(t: Backend) {
 	return t.finishAllScheduledFunctions(() => {});
 }

@@ -16,7 +16,6 @@ function base64Url(text: string) {
 
 describe("preview OAuth state", () => {
 	test("is the origin and its HMAC-SHA256, both base64url", async () => {
-		// HMAC-SHA256("test-secret", ORIGIN), computed independently with openssl.
 		expect(await signPreviewState(SECRET, ORIGIN)).toBe(
 			`${base64Url(ORIGIN)}.pWRa3MEufI6aqGnFdpX219UpsIkPHPABBhWYMa4Z72c`,
 		);

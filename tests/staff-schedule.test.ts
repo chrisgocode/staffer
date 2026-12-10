@@ -2,7 +2,6 @@ import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 import { api } from "../convex/_generated/api";
 import { newBackend, signIn, rejectionOf } from "./support/convex";
 
-// Sam has class Mon/Wed 12:30–1:45 pm.
 const classSchedule = [
 	{ days: "MoWe", startTime: "12:30 pm", endTime: "1:45 pm", dates: "1/20 - 5/6" },
 ];
@@ -151,7 +150,6 @@ describe("shift validation", () => {
 			);
 
 		expect(await publish(5, "09:00", "10:00")).toContain("Invalid dayOfWeek: 5");
-		// Unpadded hours would otherwise sort after "12:30" and dodge the class check.
 		expect(await publish(0, "9:00", "13:00")).toContain("Invalid shift time: 9:00");
 		expect(await publish(1, "11:00", "10:00")).toContain(
 			"Shift must end after it starts",

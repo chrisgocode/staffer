@@ -15,10 +15,6 @@ const openIssues = z.array(
 	}),
 );
 
-/**
- * Opens an issue, or, when an open issue already has the report's title,
- * comments on that one (or leaves it alone).
- */
 export async function reportIssue(
 	env: GitHubEnv,
 	report: IssueReport,
@@ -36,10 +32,6 @@ export async function reportIssue(
 	}
 }
 
-/**
- * Comments on the open issue with the given title, if there is one, and closes
- * it as completed.
- */
 export async function resolveIssue(
 	env: GitHubEnv,
 	title: string,
@@ -71,7 +63,6 @@ async function openIssueTitled(
 
 	if (!issues.success) return null;
 
-	// GitHub lists pull requests as issues too, marked by a `pull_request` field.
 	const match = issues.data.find(
 		(issue) => issue.title === title && issue.pull_request === undefined,
 	);

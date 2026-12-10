@@ -24,7 +24,6 @@ export default function StudentDashboard() {
 	const userSignups =
 		useQuery(api.signups.getUserSignups, {}) ?? [];
 
-	// Fetch signups for all events using batch query
 	const eventSignupsData = useQuery(
 		api.signups.getPublicEventSignupsBatch,
 		events.length > 0
@@ -45,7 +44,6 @@ export default function StudentDashboard() {
 		handleViewChange,
 	} = useCalendarPreferences(user?.preferences?.ui?.calendar);
 
-	// Derive state from URL instead of storing in state
 	const eventId = searchParams.get("id");
 
 	const selectedEvent = useMemo(() => {

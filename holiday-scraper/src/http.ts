@@ -1,4 +1,3 @@
-/** `fetch`, but a network error says which service and call it came from. */
 export async function fetchOrExplain(
 	url: string | URL,
 	service: string,

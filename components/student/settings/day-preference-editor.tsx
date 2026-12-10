@@ -1,0 +1,155 @@
+"use client";
+
+import { Clock, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+	type DayPreference,
+	withFullDayToggled,
+	withTimeBlockAdded,
+	withTimeBlockChanged,
+	withTimeBlockRemoved,
+} from "./schedule-preferences";
+
+export function DayPreferenceEditor({
+	label,
+	preference,
+	onChange,
+}: {
+	label: string;
+	preference: DayPreference;
+	onChange: (change: (day: DayPreference) => DayPreference) => void;
+}) {
+	return (
+		<Card className="p-6 border-primary/50">
+			<div className="space-y-4">
+				<div className="flex items-center justify-between pb-4 border-b">
+					<div>
+						<h3 className="font-semibold text-lg">
+							{label}
+						</h3>
+						<p className="text-sm text-muted-foreground">
+							Set your availability preferences
+						</p>
+					</div>
+					<Clock className="h-5 w-5 text-muted-foreground" />
+				</div>
+
+				<div className="flex items-center justify-between py-3 px-4 bg-muted/50 rounded-lg">
+					<div className="flex-1">
+						<Label className="text-sm font-medium">
+							Mark entire day as unavailable
+						</Label>
+						<p className="text-xs text-muted-foreground mt-1">
+							Toggle this if you don&apos;t want to work at all on
+							this day
+						</p>
+					</div>
+					<button
+						type="button"
+						aria-label="Mark entire day as unavailable"
+						aria-pressed={
+							preference.isFullDayOff
+						}
+						onClick={() => onChange(withFullDayToggled)}
+						className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+							preference.isFullDayOff
+								? "bg-amber-600"
+								: "bg-muted"
+						}`}
+					>
+						<span
+							className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+								preference.isFullDayOff
+									? "translate-x-6"
+									: "translate-x-1"
+							}`}
+						/>
+					</button>
+				</div>
+
+				{!preference.isFullDayOff && (
+					<div className="space-y-3">
+						<div className="flex items-center justify-between">
+							<Label className="text-sm font-medium">
+								Specific unavailable times
+							</Label>
+							<Button
+								variant="outline"
+								size="sm"
+								onClick={() => onChange(withTimeBlockAdded)}
+								className="h-8"
+							>
+								Add Block
+							</Button>
+						</div>
+
+						{preference.timeBlocks.length ===
+						0 ? (
+							<div className="text-center py-8 text-sm text-muted-foreground border-2 border-dashed rounded-lg">
+								No time blocks set. Click &quot;Add Block&quot; to
+								mark specific unavailable hours.
+							</div>
+						) : (
+							<div className="space-y-2">
+								{preference.timeBlocks.map(
+									(block, index) => (
+										<div
+											// oxlint-disable-next-line react/no-array-index-key
+											key={index}
+											className="flex items-center gap-3 p-3 bg-muted/30 rounded-lg border"
+										>
+											<div className="flex items-center gap-2 flex-1">
+												<Input
+													type="time"
+													value={block.start}
+													onChange={(e) =>
+														onChange((day) =>
+															withTimeBlockChanged(day, index, {
+																start: e.target.value,
+															}),
+														)
+													}
+													className="flex-1"
+												/>
+												<span className="text-sm text-muted-foreground">
+													to
+												</span>
+												<Input
+													type="time"
+													value={block.end}
+													onChange={(e) =>
+														onChange((day) =>
+															withTimeBlockChanged(day, index, {
+																end: e.target.value,
+															}),
+														)
+													}
+													className="flex-1"
+												/>
+											</div>
+											<Button
+												variant="ghost"
+												size="icon"
+												onClick={() =>
+													onChange((day) =>
+														withTimeBlockRemoved(day, index),
+													)
+												}
+												className="h-8 w-8"
+											>
+												<Trash2 className="h-4 w-4" />
+											</Button>
+										</div>
+									),
+								)}
+							</div>
+						)}
+					</div>
+				)}
+			</div>
+		</Card>
+	);
+}

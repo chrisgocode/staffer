@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 import {
 	doesShiftConflict,
-	getAllBlockedRanges,
+	getClassBlockedRanges,
 	type SemesterDates,
 } from "@/lib/schedule-conflict-utils";
 import type {
@@ -13,14 +13,11 @@ import type {
 import type { Shift, StaffMember } from "@/lib/types";
 
 interface UseShiftResizeProps {
-	/** The interaction store, which keeps the shift as it looks mid-resize. */
 	getInteraction: () => ScheduleInteraction;
 	dispatch: (action: ScheduleInteractionAction) => void;
 	shifts: Shift[];
 	onShiftsChange: (shifts: Shift[]) => void;
 	staffMembers: StaffMember[];
-	selectedSemester: string;
-	/** Dates of the selected semester; classes outside them don't block. */
 	semesterDates?: SemesterDates;
 }
 
@@ -30,14 +27,12 @@ export function useShiftResize({
 	shifts,
 	onShiftsChange,
 	staffMembers,
-	selectedSemester,
 	semesterDates,
 }: UseShiftResizeProps) {
 	const containerRef = useRef<HTMLDivElement>(null);
 	const shiftsRef = useRef<Shift[]>(shifts);
 	const onShiftsChangeRef = useRef(onShiftsChange);
 
-	// Keep refs in sync with latest values
 	useEffect(() => {
 		shiftsRef.current = shifts;
 	}, [shifts]);
@@ -47,20 +42,21 @@ export function useShiftResize({
 	}, [onShiftsChange]);
 
 	const conflictsWithClasses = (shift: Shift) => {
-		// Validate against class schedule only - preferences are informational only for admins
 		const staffMember = staffMembers.find((s) => s._id === shift.userId);
 
 		if (!staffMember) return false;
 
-		const blockedRanges = getAllBlockedRanges(
-			staffMember.classSchedule ?? undefined,
-			undefined, // Ignore preferences - admins can schedule over them
-			selectedSemester,
+		const classBlockedRanges = getClassBlockedRanges(
+			staffMember.classSchedule ?? [],
 			shift.dayOfWeek,
 			semesterDates,
 		);
 
-		return doesShiftConflict(shift.startTime, shift.endTime, blockedRanges);
+		return doesShiftConflict(
+			shift.startTime,
+			shift.endTime,
+			classBlockedRanges,
+		);
 	};
 
 	const handleMouseDown = (
@@ -104,7 +100,6 @@ export function useShiftResize({
 				return;
 			}
 
-			// Update shift in local state
 			onShiftsChangeRef.current(
 				shiftsRef.current.map((s) =>
 					s._id === shift._id

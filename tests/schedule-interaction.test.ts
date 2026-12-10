@@ -6,13 +6,12 @@ import {
 	transition,
 } from "../lib/schedule-interaction";
 import type { Id } from "../convex/_generated/dataModel";
+import { GRID_END_HOUR, GRID_START_HOUR } from "../lib/schedule-utils";
 import type { Shift, StaffMember } from "../lib/types";
 
-// SAFETY: the transitions never read Convex ids, so plain strings stand in.
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion
 const userId = "user-1" as Id<"users">;
 
-// SAFETY: as above.
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion
 const shiftId = "shift-1" as Id<"staffShifts">;
 
@@ -38,8 +37,8 @@ function run(...actions: ScheduleInteractionAction[]): ScheduleInteraction {
 	return actions.reduce(transition, idleInteraction);
 }
 
-// 8:00 is 0% of the grid and each hour is 100 / 13 percent.
-const percentAt = (hour: number) => ((hour - 8) / 13) * 100;
+const percentAt = (hour: number) =>
+	((hour - GRID_START_HOUR) / (GRID_END_HOUR - GRID_START_HOUR)) * 100;
 
 describe("starting an interaction", () => {
 	test("dragging a staff member from the sidebar", () => {

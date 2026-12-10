@@ -6,11 +6,6 @@ import type { classValidator } from "./state";
 
 type Classes = Infer<typeof classValidator>[];
 
-/**
- * Starts parsing a new schedule PDF. The current schedule stays in force until
- * the PDF parses (see `finishUpload`). A newer upload supersedes one still
- * being parsed, and re-sending the file already in force does nothing.
- */
 export async function startUpload(
 	ctx: MutationCtx,
 	user: Doc<"users">,
@@ -41,11 +36,6 @@ export async function startUpload(
 	});
 }
 
-/**
- * Applies a parsed schedule PDF. Only the user's latest upload is applied; one
- * superseded or deleted while parsing is ignored. A PDF with no classes is
- * discarded and the previous schedule stays in force.
- */
 export async function finishUpload(
 	ctx: MutationCtx,
 	userId: Id<"users">,
@@ -84,7 +74,6 @@ export async function finishUpload(
 	});
 }
 
-/** Removes the schedule and any upload in progress, and their files. */
 export async function clearSchedule(ctx: MutationCtx, user: Doc<"users">) {
 	const { current, upload } = user.schedule ?? {};
 

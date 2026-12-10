@@ -1,4 +1,4 @@
-import { ConvexError, v } from "convex/values";
+import { ConvexError, type Infer, v } from "convex/values";
 import { eventPhase } from "../lib/event-phase";
 import { dateInNewYork } from "../lib/read-only-schedule";
 import {
@@ -7,7 +7,7 @@ import {
 	timeslotsOverlap,
 } from "../lib/timeslots";
 import type { Id } from "./_generated/dataModel";
-import { mutation, query } from "./_generated/server";
+import { mutation, type QueryCtx, query } from "./_generated/server";
 import { assertTime } from "./dateTimeFormat";
 import { assertHasOpenSpot, syncOpenSpots } from "./eventCapacity";
 import {
@@ -17,31 +17,19 @@ import {
 	requireStudent,
 } from "./permissions";
 
-/**
- * Students can't sign up for, edit or cancel a signup on an event that has
- * already happened. Managers are exempt: they may still confirm, unconfirm and
- * remove signups afterwards, to correct attendance records.
- */
-function assertEventNotPast(event: { date: string }) {
-	// Events are dated in New York; the server clock is UTC.
+function assertStudentsCanStillChangeSignups(event: { date: string }) {
 	if (eventPhase(event, dateInNewYork()) === "past") {
 		throw new ConvexError("This event has already happened");
 	}
 }
 
-/** A signup holds one slot, or two for a student with a break between classes. */
 const MAX_TIMESLOTS = 2;
 
 const timeslotsArg = v.array(
 	v.object({ startTime: v.string(), endTime: v.string() }),
 );
 
-/**
- * Checks the slots a student picked for an event and returns them in time
- * order. Each slot must be a valid HH:MM range inside the event's hours, and
- * the slots must not overlap.
- */
-function validateTimeslots(
+function validTimeslotsInTimeOrder(
 	event: { startTime: string; endTime: string },
 	timeslots: Timeslot[],
 ) {
@@ -55,7 +43,6 @@ function validateTimeslots(
 		assertTime(slot.startTime);
 		assertTime(slot.endTime);
 
-		// Validate time slot is within event duration
 		if (slot.startTime < event.startTime || slot.endTime > event.endTime) {
 			throw new Error("Time slot must be within event duration");
 		}
@@ -72,7 +59,6 @@ function validateTimeslots(
 	return sortTimeslots(timeslots);
 }
 
-/** Sign up for an event */
 export const signupForEvent = mutation({
 	args: {
 		eventId: v.id("events"),
@@ -83,18 +69,16 @@ export const signupForEvent = mutation({
 		const { user } = await requireStudent(ctx);
 		const userId = user._id;
 
-		// Check if event exists
 		const event = await ctx.db.get("events", args.eventId);
 
 		if (!event) {
 			throw new Error("Event not found");
 		}
 
-		assertEventNotPast(event);
+		assertStudentsCanStillChangeSignups(event);
 
-		const timeslots = validateTimeslots(event, args.timeslots);
+		const timeslots = validTimeslotsInTimeOrder(event, args.timeslots);
 
-		// Check for existing signup for this event by this user
 		const existingSignup = await ctx.db
 			.query("signups")
 			.withIndex("by_event_and_student", (q) =>
@@ -106,7 +90,6 @@ export const signupForEvent = mutation({
 			throw new Error("You have already signed up for this event");
 		}
 
-		// Create the signup
 		return await ctx.db.insert("signups", {
 			eventId: args.eventId,
 			studentId: userId,
@@ -118,7 +101,6 @@ export const signupForEvent = mutation({
 	},
 });
 
-/** Replace a signup's time slots */
 export const editSignupEvent = mutation({
 	args: {
 		signupId: v.id("signups"),
@@ -129,43 +111,37 @@ export const editSignupEvent = mutation({
 		const { user } = await requireStudent(ctx);
 		const userId = user._id;
 
-		// Get the signup
 		const signup = await ctx.db.get("signups", args.signupId);
 
 		if (!signup) {
 			throw new Error("Signup not found");
 		}
 
-		// Check if user owns this signup
 		if (signup.studentId !== userId) {
 			throw new Error("You can only edit your own signups");
 		}
 
-		// Get the event to validate time slots
 		const event = await ctx.db.get("events", signup.eventId);
 
 		if (!event) {
 			throw new Error("Event not found");
 		}
 
-		assertEventNotPast(event);
+		assertStudentsCanStillChangeSignups(event);
 
-		const timeslots = validateTimeslots(event, args.timeslots);
+		const timeslots = validTimeslotsInTimeOrder(event, args.timeslots);
 
-		// Update the signup with new time slots; reset status to PENDING
 		await ctx.db.patch("signups", args.signupId, {
 			timeslots,
 			status: "PENDING",
 		});
 
-		// A confirmed signup going back to PENDING releases the spot it held.
 		await syncOpenSpots(ctx, event._id);
 
 		return null;
 	},
 });
 
-/** Cancel signup for an event */
 export const cancelSignup = mutation({
 	args: {
 		signupId: v.id("signups"),
@@ -175,23 +151,19 @@ export const cancelSignup = mutation({
 		const { user } = await requireStudent(ctx);
 		const userId = user._id;
 
-		// Get the signup
 		const signup = await ctx.db.get("signups", args.signupId);
 
 		if (!signup) {
 			throw new Error("Signup not found");
 		}
 
-		// Check if user owns this signup
 		if (signup.studentId !== userId) {
 			throw new Error("You can only cancel your own signups");
 		}
 
-		// A signup whose event is gone has nothing left to protect, so it can
-		// still be cancelled.
-		const event = await ctx.db.get("events", signup.eventId);
+		const eventStillExists = await ctx.db.get("events", signup.eventId);
 
-		if (event) assertEventNotPast(event);
+		if (eventStillExists) assertStudentsCanStillChangeSignups(eventStillExists);
 
 		await ctx.db.delete("signups", args.signupId);
 		await syncOpenSpots(ctx, signup.eventId);
@@ -200,31 +172,78 @@ export const cancelSignup = mutation({
 	},
 });
 
-/** Get signups for a specific event */
+const signupFields = {
+	_id: v.id("signups"),
+	_creationTime: v.number(),
+	eventId: v.id("events"),
+	studentId: v.id("users"),
+	studentName: v.string(),
+	status: v.union(v.literal("PENDING"), v.literal("SCHEDULED")),
+	timeslots: timeslotsArg,
+};
+
+const managedSignup = v.object({
+	...signupFields,
+	studentEmail: v.string(),
+	studentImageUrl: v.optional(v.string()),
+});
+
+const rosterSignup = v.object({
+	...signupFields,
+	studentImageUrl: v.optional(v.string()),
+});
+
+async function studentImageUrl(ctx: QueryCtx, studentId: Id<"users">) {
+	const student = await ctx.db.get("users", studentId);
+
+	if (student?.imageId) {
+		return (await ctx.storage.getUrl(student.imageId)) ?? undefined;
+	}
+
+	return student?.image || undefined;
+}
+
+async function signupsWithStudentImages(
+	ctx: QueryCtx,
+	eventId: Id<"events">,
+) {
+	const signups = await ctx.db
+		.query("signups")
+		.withIndex("by_event_id", (q) => q.eq("eventId", eventId))
+		.collect();
+
+	return await Promise.all(
+		signups.map(async (signup) => ({
+			...signup,
+			studentImageUrl: await studentImageUrl(ctx, signup.studentId),
+		})),
+	);
+}
+
+async function rosterOf(ctx: QueryCtx, eventId: Id<"events">) {
+	const signups = await signupsWithStudentImages(ctx, eventId);
+
+	return signups.map((signup) => ({
+		_id: signup._id,
+		_creationTime: signup._creationTime,
+		eventId: signup.eventId,
+		studentId: signup.studentId,
+		studentName: signup.studentName,
+		status: signup.status,
+		timeslots: signup.timeslots,
+		studentImageUrl: signup.studentImageUrl,
+	}));
+}
+
 export const getEventSignups = query({
 	args: {
 		eventId: v.id("events"),
 	},
-	returns: v.array(
-		v.object({
-			_id: v.id("signups"),
-			_creationTime: v.number(),
-			eventId: v.id("events"),
-			studentId: v.id("users"),
-			studentName: v.string(),
-			studentEmail: v.string(),
-			studentImageUrl: v.optional(v.string()),
-			status: v.union(v.literal("PENDING"), v.literal("SCHEDULED")),
-			timeslots: v.array(
-				v.object({ startTime: v.string(), endTime: v.string() }),
-			),
-		}),
-	),
+	returns: v.array(managedSignup),
 	handler: async (ctx, args) => {
 		const identity = await getActiveIdentity(ctx);
 
 		if (!identity) return [];
-		const userId = identity.user._id;
 
 		const event = await ctx.db.get("events", args.eventId);
 
@@ -232,281 +251,83 @@ export const getEventSignups = query({
 			throw new Error("Event not found");
 		}
 
-		// Only admins, event managers, and event creators can see all signups
-		const hasEventManagerAccess = await isEventManager(ctx);
+		const canSeeAllSignups =
+			(await isEventManager(ctx)) || event.createdBy === identity.user._id;
 
-		if (!hasEventManagerAccess && event.createdBy !== userId) {
+		if (!canSeeAllSignups) {
 			throw new Error("You are not authorized to view signups for this event");
 		}
 
-		// Get all signups for the event
-		const signups = await ctx.db
-			.query("signups")
-			.withIndex("by_event_id", (q) => q.eq("eventId", args.eventId))
-			.collect();
-
-		// this will collect all imageUrls for each user
-		const enrichedSignups = await Promise.all(
-			signups.map(async (signup) => {
-				const student = await ctx.db.get("users", signup.studentId);
-				let studentImageUrl: string | undefined;
-
-				if (student) {
-					if (student.imageId) {
-						studentImageUrl =
-							(await ctx.storage.getUrl(student.imageId)) ?? undefined;
-					} else if (student.image) {
-						studentImageUrl = student.image;
-					}
-				}
-
-				return {
-					...signup,
-					studentImageUrl,
-				};
-			}),
-		);
-
-		return enrichedSignups;
+		return await signupsWithStudentImages(ctx, args.eventId);
 	},
 });
 
-/** Get signups for multiple events (Admin or event creator only) - batch query */
 export const getEventSignupsBatch = query({
 	args: {
 		eventIds: v.array(v.id("events")),
 	},
-	returns: v.record(
-		v.id("events"),
-		v.array(
-			v.object({
-				_id: v.id("signups"),
-				_creationTime: v.number(),
-				eventId: v.id("events"),
-				studentId: v.id("users"),
-				studentName: v.string(),
-				studentEmail: v.string(),
-				studentImageUrl: v.optional(v.string()),
-				status: v.union(v.literal("PENDING"), v.literal("SCHEDULED")),
-				timeslots: v.array(
-					v.object({ startTime: v.string(), endTime: v.string() }),
-				),
-			}),
-		),
-	),
+	returns: v.record(v.id("events"), v.array(managedSignup)),
 	handler: async (ctx, args) => {
 		const identity = await getActiveIdentity(ctx);
 
 		if (!identity) return {};
-		const userId = identity.user._id;
 
-		const result: Record<
-			Id<"events">,
-			Array<{
-				_id: Id<"signups">;
-				_creationTime: number;
-				eventId: Id<"events">;
-				studentId: Id<"users">;
-				studentName: string;
-				studentEmail: string;
-				studentImageUrl?: string;
-				status: "PENDING" | "SCHEDULED";
-				timeslots: Array<{ startTime: string; endTime: string }>;
-			}>
-		> = {};
-
-		// Check if user has event manager access (admin or canManageEvents)
 		const hasEventManagerAccess = await isEventManager(ctx);
 
-		// Fetch signups for each event
+		const signupsByEvent: Record<
+			Id<"events">,
+			Infer<typeof managedSignup>[]
+		> = {};
+
 		for (const eventId of args.eventIds) {
 			const event = await ctx.db.get("events", eventId);
 
-			if (!event) {
-				continue;
+			const canSeeAllSignups =
+				event !== null &&
+				(hasEventManagerAccess || event.createdBy === identity.user._id);
+
+			if (canSeeAllSignups) {
+				signupsByEvent[eventId] = await signupsWithStudentImages(ctx, eventId);
 			}
-
-			// Only admins, event managers, and event creators can see all signups
-			if (!hasEventManagerAccess && event.createdBy !== userId) {
-				continue;
-			}
-
-			const signups = await ctx.db
-				.query("signups")
-				.withIndex("by_event_id", (q) => q.eq("eventId", eventId))
-				.collect();
-
-			// Enrich signups with image URLs
-			const enrichedSignups = await Promise.all(
-				signups.map(async (signup) => {
-					const student = await ctx.db.get("users", signup.studentId);
-					let studentImageUrl: string | undefined;
-
-					if (student) {
-						if (student.imageId) {
-							studentImageUrl =
-								(await ctx.storage.getUrl(student.imageId)) ?? undefined;
-						} else if (student.image) {
-							studentImageUrl = student.image;
-						}
-					}
-
-					return {
-						...signup,
-						studentImageUrl,
-					};
-				}),
-			);
-
-			result[eventId] = enrichedSignups;
 		}
 
-		return result;
+		return signupsByEvent;
 	},
 });
 
-/** Get public signups for a specific event (visible to any authenticated user) */
 export const getPublicEventSignups = query({
 	args: {
 		eventId: v.id("events"),
 	},
-	returns: v.array(
-		v.object({
-			_id: v.id("signups"),
-			_creationTime: v.number(),
-			eventId: v.id("events"),
-			studentId: v.id("users"),
-			studentName: v.string(),
-			studentImageUrl: v.optional(v.string()),
-			status: v.union(v.literal("PENDING"), v.literal("SCHEDULED")),
-			timeslots: v.array(
-				v.object({ startTime: v.string(), endTime: v.string() }),
-			),
-		}),
-	),
+	returns: v.array(rosterSignup),
 	handler: async (ctx, args) => {
 		if (!(await getActiveIdentity(ctx))) return [];
 
-		// Return minimal, non-sensitive signup details for roster display
-		const signups = await ctx.db
-			.query("signups")
-			.withIndex("by_event_id", (q) => q.eq("eventId", args.eventId))
-			.collect();
-
-		// this will collect all imageUrls for each user
-		const enrichedSignups = await Promise.all(
-			signups.map(async (signup) => {
-				const student = await ctx.db.get("users", signup.studentId);
-				let studentImageUrl: string | undefined;
-
-				if (student) {
-					if (student.imageId) {
-						studentImageUrl =
-							(await ctx.storage.getUrl(student.imageId)) ?? undefined;
-					} else if (student.image) {
-						studentImageUrl = student.image;
-					}
-				}
-
-				return {
-					_id: signup._id,
-					_creationTime: signup._creationTime,
-					eventId: signup.eventId,
-					studentId: signup.studentId,
-					studentName: signup.studentName,
-					status: signup.status,
-					timeslots: signup.timeslots,
-					studentImageUrl,
-				};
-			}),
-		);
-
-		return enrichedSignups;
+		return await rosterOf(ctx, args.eventId);
 	},
 });
 
-/** Get public signups for multiple events (batch query) */
 export const getPublicEventSignupsBatch = query({
 	args: {
 		eventIds: v.array(v.id("events")),
 	},
-	returns: v.record(
-		v.id("events"),
-		v.array(
-			v.object({
-				_id: v.id("signups"),
-				_creationTime: v.number(),
-				eventId: v.id("events"),
-				studentId: v.id("users"),
-				studentName: v.string(),
-				studentImageUrl: v.optional(v.string()),
-				status: v.union(v.literal("PENDING"), v.literal("SCHEDULED")),
-				timeslots: v.array(
-					v.object({ startTime: v.string(), endTime: v.string() }),
-				),
-			}),
-		),
-	),
+	returns: v.record(v.id("events"), v.array(rosterSignup)),
 	handler: async (ctx, args) => {
 		if (!(await getActiveIdentity(ctx))) return {};
 
-		const result: Record<
+		const rosterByEvent: Record<
 			Id<"events">,
-			Array<{
-				_id: Id<"signups">;
-				_creationTime: number;
-				eventId: Id<"events">;
-				studentId: Id<"users">;
-				studentName: string;
-				studentImageUrl?: string;
-				status: "PENDING" | "SCHEDULED";
-				timeslots: Array<{ startTime: string; endTime: string }>;
-			}>
+			Infer<typeof rosterSignup>[]
 		> = {};
 
-		// Fetch signups for each event
 		for (const eventId of args.eventIds) {
-			const signups = await ctx.db
-				.query("signups")
-				.withIndex("by_event_id", (q) => q.eq("eventId", eventId))
-				.collect();
-
-			// Enrich signups with image URLs
-			const enrichedSignups = await Promise.all(
-				signups.map(async (signup) => {
-					const student = await ctx.db.get("users", signup.studentId);
-					let studentImageUrl: string | undefined;
-
-					if (student) {
-						if (student.imageId) {
-							studentImageUrl =
-								(await ctx.storage.getUrl(student.imageId)) ?? undefined;
-						} else if (student.image) {
-							studentImageUrl = student.image;
-						}
-					}
-
-					return {
-						_id: signup._id,
-						_creationTime: signup._creationTime,
-						eventId: signup.eventId,
-						studentId: signup.studentId,
-						studentName: signup.studentName,
-						status: signup.status,
-						timeslots: signup.timeslots,
-						studentImageUrl,
-					};
-				}),
-			);
-
-			result[eventId] = enrichedSignups;
+			rosterByEvent[eventId] = await rosterOf(ctx, eventId);
 		}
 
-		return result;
+		return rosterByEvent;
 	},
 });
 
-/** Get user's signups */
 export const getUserSignups = query({
 	args: {},
 	returns: v.array(
@@ -533,21 +354,16 @@ export const getUserSignups = query({
 		if (!identity) return [];
 		const userId = identity.user._id;
 
-		// Get all signups for the user
 		const signups = await ctx.db
 			.query("signups")
 			.withIndex("by_student_id", (q) => q.eq("studentId", userId))
 			.collect();
 
-		// Get event details for each signup, filtering out signups for non-existent events
 		const signupsWithEvents = await Promise.all(
 			signups.map(async (signup) => {
 				const event = await ctx.db.get("events", signup.eventId);
 
-				if (!event) {
-					// Return null for signups with non-existent events
-					return null;
-				}
+				if (!event) return null;
 
 				return {
 					...signup,
@@ -559,12 +375,10 @@ export const getUserSignups = query({
 			}),
 		);
 
-		// Filter out null values (signups for non-existent events)
 		return signupsWithEvents.filter((signup) => signup !== null);
 	},
 });
 
-/** Get pending signup counts for a list of events (Admin or Event Manager) */
 export const getPendingCountsForEvents = query({
 	args: { eventIds: v.array(v.id("events")) },
 	returns: v.record(v.id("events"), v.number()),
@@ -592,7 +406,6 @@ export const getPendingCountsForEvents = query({
 	},
 });
 
-/** Check if user is signed up for an event */
 export const isSignedUpForEvent = query({
 	args: {
 		eventId: v.id("events"),
@@ -618,7 +431,6 @@ export const isSignedUpForEvent = query({
 		if (!identity) return null;
 		const userId = identity.user._id;
 
-		// Check if user has signed up for this event
 		const signup = await ctx.db
 			.query("signups")
 			.withIndex("by_event_and_student", (q) =>
@@ -630,7 +442,6 @@ export const isSignedUpForEvent = query({
 	},
 });
 
-/** Confirm signup (Admin or Event Manager) */
 export const confirmSignup = mutation({
 	args: {
 		signupId: v.id("signups"),
@@ -640,7 +451,6 @@ export const confirmSignup = mutation({
 	handler: async (ctx, args) => {
 		await requireEventManager(ctx);
 
-		// Check if signup exists
 		const signup = await ctx.db.get("signups", args.signupId);
 
 		if (!signup) {
@@ -653,7 +463,6 @@ export const confirmSignup = mutation({
 			throw new Error("Event not found");
 		}
 
-		// Managers may confirm or unconfirm after the event date has passed.
 		if (signup.status !== "SCHEDULED" && args.confirmed) {
 			await assertHasOpenSpot(ctx, event);
 		}
@@ -667,7 +476,6 @@ export const confirmSignup = mutation({
 	},
 });
 
-/** Delete signup (Admin or Event Manager) */
 export const deleteSignup = mutation({
 	args: {
 		signupId: v.id("signups"),
@@ -676,7 +484,6 @@ export const deleteSignup = mutation({
 	handler: async (ctx, args) => {
 		await requireEventManager(ctx);
 
-		// Check if signup exists
 		const signup = await ctx.db.get("signups", args.signupId);
 
 		if (!signup) {

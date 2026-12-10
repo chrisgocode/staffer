@@ -19,7 +19,6 @@ const demoAccounts = [
 	{ account: "eventManager", label: "Sign in as demo event manager" },
 ];
 
-/** One-click demo accounts. Shown only on previews that have them enabled. */
 export function DemoSignIn() {
 	const { signIn } = useAuthActions();
 	const enabled = useQuery(api.demoAccounts.isEnabled);
