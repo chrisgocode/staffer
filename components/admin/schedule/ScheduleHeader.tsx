@@ -1,5 +1,3 @@
-import { ChevronLeft, ChevronRight } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import {
 	Select,
 	SelectContent,
@@ -7,13 +5,14 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select";
+import type { ScheduleHeaderControl } from "@/lib/schedule-editor-view";
 
 interface ScheduleHeaderProps {
 	selectedSemester: string;
 	semesters: string[];
 	onSemesterChange: (semester: string) => void;
-	weekOffset: number;
-	onWeekOffsetChange: (offset: number) => void;
+	note: string;
+	controls: ScheduleHeaderControl[];
 	isLocked: boolean;
 }
 
@@ -21,8 +20,8 @@ export function ScheduleHeader({
 	selectedSemester,
 	semesters,
 	onSemesterChange,
-	weekOffset,
-	onWeekOffsetChange,
+	note,
+	controls,
 	isLocked,
 }: ScheduleHeaderProps) {
 	return (
@@ -32,50 +31,26 @@ export function ScheduleHeader({
 					<h2 className="text-xl font-semibold text-foreground">
 						Staff Schedule
 					</h2>
+					<p className="text-sm text-muted-foreground">{note}</p>
 				</div>
-				<Select
-					value={selectedSemester}
-					onValueChange={onSemesterChange}
-					disabled={semesters.length === 0 || isLocked}
-				>
-					<SelectTrigger aria-label="Semester" className="w-[180px]">
-						<SelectValue placeholder="Select semester" />
-					</SelectTrigger>
-					<SelectContent>
-						{semesters.map((semester) => (
-							<SelectItem key={semester} value={semester}>
-								{semester}
-							</SelectItem>
-						))}
-					</SelectContent>
-				</Select>
-			</div>
-			<div className="flex flex-wrap items-center gap-4">
-				<div className="flex items-center gap-2">
-					<Button
-						variant="outline"
-						size="icon"
-						aria-label="Previous week"
-						onClick={() => onWeekOffsetChange(weekOffset - 1)}
+				{controls.includes("semesterPicker") && (
+					<Select
+						value={selectedSemester}
+						onValueChange={onSemesterChange}
+						disabled={semesters.length === 0 || isLocked}
 					>
-						<ChevronLeft className="h-4 w-4" />
-					</Button>
-					<Button
-						variant="outline"
-						onClick={() => onWeekOffsetChange(0)}
-						className="min-w-20"
-					>
-						Today
-					</Button>
-					<Button
-						variant="outline"
-						size="icon"
-						aria-label="Next week"
-						onClick={() => onWeekOffsetChange(weekOffset + 1)}
-					>
-						<ChevronRight className="h-4 w-4" />
-					</Button>
-				</div>
+						<SelectTrigger aria-label="Semester" className="w-[180px]">
+							<SelectValue placeholder="Select semester" />
+						</SelectTrigger>
+						<SelectContent>
+							{semesters.map((semester) => (
+								<SelectItem key={semester} value={semester}>
+									{semester}
+								</SelectItem>
+							))}
+						</SelectContent>
+					</Select>
+				)}
 			</div>
 		</div>
 	);
