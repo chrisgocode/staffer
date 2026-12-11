@@ -530,6 +530,61 @@ describe("a seeded access grant", () => {
 	});
 });
 
+describe("a revoked access grant", () => {
+	for (const flag of [undefined, "0", "true", ""]) {
+		test(`cannot be made when E2E_TEST is ${JSON.stringify(flag)}`, async () => {
+			const t = newBackend();
+			const { as } = await signedInAccount(t, E2E_EMAIL);
+
+			if (flag === undefined) delete process.env.E2E_TEST;
+			else process.env.E2E_TEST = flag;
+
+			const message = await rejectionOf(
+				t.mutation(internal.e2e.revokeAccessGrant, { email: E2E_EMAIL }),
+			);
+
+			expect(message).toContain(REFUSAL);
+			expect((await as.query(api.users.getAccess, {}))?.accessStatus).toBe(
+				"ACTIVE",
+			);
+		});
+	}
+
+	test("turns a signed-in student's access off", async () => {
+		const t = newBackend();
+		const { as } = await signedInAccount(t, E2E_EMAIL);
+
+		await t.mutation(internal.e2e.revokeAccessGrant, { email: E2E_EMAIL });
+
+		expect(await as.query(api.users.getAccess, {})).toEqual({
+			accessStatus: "REVOKED",
+			role: "STUDENT",
+			canManageEvents: false,
+		});
+	});
+
+	test("is refused for an email outside the browser-test namespace", async () => {
+		const t = newBackend();
+		const student = await signIn(t, { name: "Sam Student", role: "STUDENT" });
+
+		const message = await rejectionOf(
+			t.mutation(internal.e2e.revokeAccessGrant, { email: student.email }),
+		);
+
+		expect(message).toContain("not a browser-test account");
+	});
+
+	test("needs an account that has a grant", async () => {
+		const t = newBackend();
+
+		const message = await rejectionOf(
+			t.mutation(internal.e2e.revokeAccessGrant, { email: E2E_EMAIL }),
+		);
+
+		expect(message).toContain(`${E2E_EMAIL} has no access grant`);
+	});
+});
+
 async function seedEverythingFor(t: Backend, ownerEmail: string) {
 	await t.mutation(internal.e2e.seedEvent, { ownerEmail });
 	await t.mutation(internal.e2e.seedSemester, { ownerEmail });

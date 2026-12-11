@@ -43,6 +43,10 @@ export async function seedAccessGrant(email: string, grant: AccessGrant) {
 	await convexRun("e2e:seedAccessGrant", { email, ...grant });
 }
 
+export async function revokeAccessGrant(email: string) {
+	await convexRun("e2e:revokeAccessGrant", { email });
+}
+
 export async function purgeAccount(email: string) {
 	await convexRun("e2e:purgeAccount", { email });
 }
