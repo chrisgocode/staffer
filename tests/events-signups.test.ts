@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bun:test";
-import { ConvexError } from "convex/values";
 import { api } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
 import { setNewYorkTime } from "./support/clock";
@@ -718,36 +717,42 @@ describe("event signups", () => {
 			timeslots: [{ startTime: "10:00", endTime: "11:00" }],
 		});
 
-		const rejection = await other.as
-			.mutation(api.events.removeStudentFromEvent, {
-				eventId,
-				studentId: student.userId,
-			})
-			.catch((error: unknown) => error);
-
-		expect(rejection).toBeInstanceOf(ConvexError);
-		expect((rejection as ConvexError<string>).data).toBe(
-			"Event management access required",
-		);
+		expect(
+			await rejectionOf(
+				other.as.mutation(api.events.removeStudentFromEvent, {
+					eventId,
+					studentId: student.userId,
+				}),
+			),
+		).toContain("Event management access required");
 		expect(
 			await student.as.query(api.signups.isSignedUpForEvent, { eventId }),
 		).toMatchObject({ status: "PENDING" });
 	});
 
+	test("a refused reject reaches the browser with its reason", async () => {
+		const { t, student, eventId } = await setup();
+		const other = await signIn(t, { name: "Olive Other", role: "STUDENT" });
+
+		return expect(
+			other.as.mutation(api.events.removeStudentFromEvent, {
+				eventId,
+				studentId: student.userId,
+			}),
+		).rejects.toMatchObject({ data: "Event management access required" });
+	});
+
 	test("rejecting a signup that is already gone tells the manager why", async () => {
 		const { admin, student, eventId } = await setup();
 
-		const rejection = await admin.as
-			.mutation(api.events.removeStudentFromEvent, {
+		return expect(
+			admin.as.mutation(api.events.removeStudentFromEvent, {
 				eventId,
 				studentId: student.userId,
-			})
-			.catch((error: unknown) => error);
-
-		expect(rejection).toBeInstanceOf(ConvexError);
-		expect((rejection as ConvexError<string>).data).toBe(
-			"Signup not found for this student and event",
-		);
+			}),
+		).rejects.toMatchObject({
+			data: "Signup not found for this student and event",
+		});
 	});
 
 	test("students can only edit or cancel their own signups", async () => {
