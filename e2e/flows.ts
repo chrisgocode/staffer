@@ -7,6 +7,10 @@ export function upcomingEvent(page: Page, title: string) {
 }
 
 export async function signUpForEvent(page: Page, title: string) {
+	await page
+		.getByRole("navigation", { name: "Main" })
+		.getByRole("link", { name: "Events", exact: true })
+		.click();
 	await upcomingEvent(page, title).click();
 
 	const dialog = page.getByRole("dialog", { name: title });
