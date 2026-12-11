@@ -67,15 +67,14 @@ export function useScheduleData(semester: string) {
 	}, [staffData]);
 
 	return {
+		scheduleData,
+		draftData,
+		staffData,
 		publishedShifts,
 		draft,
 		staffMembers,
 		saveDraft,
 		publishDraft,
 		discardDraft,
-		isLoading:
-			scheduleData === undefined ||
-			draftData === undefined ||
-			staffData === undefined,
 	};
 }

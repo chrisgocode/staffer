@@ -12,16 +12,17 @@ import { useShiftDragDrop } from "@/hooks/use-shift-drag-drop";
 import { useShiftResize } from "@/hooks/use-shift-resize";
 import { blockedRangesByWeekday } from "@/lib/schedule-conflict-utils";
 import { summarizeDraft } from "@/lib/schedule-draft";
+import { scheduleEditorView } from "@/lib/schedule-editor-view";
 import { gridViewOf } from "@/lib/schedule-interaction";
 import type { Shift } from "@/lib/types";
 import { DraftBar } from "./DraftBar";
+import { ScheduleEditorPlaceholder } from "./ScheduleEditorPlaceholder";
 import { ScheduleGrid } from "./ScheduleGrid";
 import { ScheduleHeader } from "./ScheduleHeader";
 import { ShiftDetailsDialog } from "./ShiftDetailsDialog";
 import { StaffSidebar } from "./StaffSidebar";
 
 export function StaffScheduleCalendar() {
-	const [weekOffset, setWeekOffset] = useState(0);
 	const semesterData = useQuery(api.schedule.schedule.listSemesters);
 	const [chosenSemester, setChosenSemester] = useState<string | null>(null);
 
@@ -40,14 +41,23 @@ export function StaffScheduleCalendar() {
 	);
 
 	const {
+		scheduleData,
+		draftData,
+		staffData,
 		publishedShifts,
 		draft,
 		staffMembers,
 		saveDraft,
 		publishDraft,
 		discardDraft,
-		isLoading,
 	} = useScheduleData(selectedSemester);
+
+	const editorView = scheduleEditorView({
+		semesters: semesterData?.semesters,
+		schedule: scheduleData,
+		draft: draftData,
+		staff: staffData,
+	});
 
 	const {
 		shifts: editedShifts,
@@ -132,12 +142,8 @@ export function StaffScheduleCalendar() {
 
 	const summary = summarizeDraft(shifts, publishedShifts);
 
-	if (isLoading) {
-		return (
-			<div className="w-full h-full bg-background p-6 flex items-center justify-center">
-				<div className="text-muted-foreground">Loading schedule...</div>
-			</div>
-		);
+	if (editorView.status !== "ready") {
+		return <ScheduleEditorPlaceholder view={editorView} />;
 	}
 
 	return (
@@ -150,8 +156,8 @@ export function StaffScheduleCalendar() {
 							semesterData?.semesters.map((item) => item.semester) ?? []
 						}
 						onSemesterChange={setChosenSemester}
-						weekOffset={weekOffset}
-						onWeekOffsetChange={setWeekOffset}
+						note={editorView.headerNote}
+						controls={editorView.headerControls}
 						isLocked={isPublishing || isSaving}
 					/>
 
