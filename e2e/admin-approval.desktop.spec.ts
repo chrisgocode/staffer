@@ -16,7 +16,7 @@ test("an admin approves a signup and the student sees it scheduled", async ({
 
 	await expect(
 		upcomingEvent(student.page, title).getByTestId(testIds.signupStatus),
-	).toHaveText("PENDING");
+	).toHaveText("Pending approval");
 
 	if (test.info().project.name === "phone") {
 		await expectMobileBasics(admin.page);
@@ -41,7 +41,7 @@ test("an admin approves a signup and the student sees it scheduled", async ({
 
 	await expect(
 		upcomingEvent(student.page, title).getByTestId(testIds.signupStatus),
-	).toHaveText("SCHEDULED");
+	).toHaveText("Scheduled");
 
 	if (test.info().project.name === "phone") {
 		await expectMobileBasics(student.page);

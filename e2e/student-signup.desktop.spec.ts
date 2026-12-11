@@ -17,7 +17,7 @@ test("a student signs up for an event and the signup shows as pending", async ({
 
 	await expect(
 		upcomingEvent(page, title).getByTestId(testIds.signupStatus),
-	).toHaveText("PENDING");
+	).toHaveText("Pending approval");
 
 	if (test.info().project.name === "phone") await expectMobileBasics(page);
 });
