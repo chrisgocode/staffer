@@ -1,3 +1,9 @@
+import type { Id } from "@/convex/_generated/dataModel";
+import {
+	doesShiftConflict,
+	getClassBlockedRanges,
+	type SemesterDates,
+} from "@/lib/schedule-conflict-utils";
 import {
 	calculateSnappedTime,
 	getShiftPosition,
@@ -9,7 +15,11 @@ const MIN_RESIZED_HEIGHT_PERCENT_OF_GRID = 3.85;
 
 const SIDEBAR_DROPPED_SHIFT_MINUTES = 60;
 
+const DRAG_THRESHOLD_PX = { mouse: 4, pen: 8, touch: 8 };
+
 export type ResizeEdge = "top" | "bottom";
+
+export type PointerKind = keyof typeof DRAG_THRESHOLD_PX;
 
 export type ScheduleInteraction =
 	| { kind: "idle"; staffMember: null }
@@ -17,6 +27,13 @@ export type ScheduleInteraction =
 			kind: "draggingNewStaff";
 			staffMember: StaffMember;
 			preview: DropPreview | null;
+	  }
+	| {
+			kind: "pressingShift";
+			staffMember: StaffMember | null;
+			shift: Shift;
+			origin: { x: number; y: number };
+			pointerType: PointerKind;
 	  }
 	| {
 			kind: "movingShift";
@@ -35,6 +52,21 @@ export type ScheduleInteractionAction =
 	| { type: "staffDragStart"; staffMember: StaffMember }
 	| { type: "shiftDragStart"; shift: Shift; staffMember: StaffMember | null }
 	| {
+			type: "shiftPress";
+			shift: Shift;
+			staffMember: StaffMember | null;
+			x: number;
+			y: number;
+			pointerType: PointerKind;
+	  }
+	| {
+			type: "pointerMove";
+			x: number;
+			y: number;
+			day: number | null;
+			percentY: number;
+	  }
+	| {
 			type: "resizeStart";
 			shift: Shift;
 			edge: ResizeEdge;
@@ -44,8 +76,8 @@ export type ScheduleInteractionAction =
 	| { type: "setPreview"; day: number; startTime: string; endTime: string }
 	| { type: "previewClear" }
 	| { type: "resizeTo"; percentY: number }
-	| { type: "dragEnd" }
-	| { type: "resizeEnd" };
+	| { type: "pointerUp" }
+	| { type: "pointerCancel" };
 
 export const idleInteraction: ScheduleInteraction = {
 	kind: "idle",
@@ -133,6 +165,40 @@ function resizeTemp(
 	return { ...state, temp: { ...temp, startTime, endTime } };
 }
 
+function pointerMoved(
+	state: ScheduleInteraction,
+	action: Extract<ScheduleInteractionAction, { type: "pointerMove" }>,
+): ScheduleInteraction {
+	if (state.kind === "pressingShift") {
+		const travelled = Math.hypot(
+			action.x - state.origin.x,
+			action.y - state.origin.y,
+		);
+
+		if (travelled <= DRAG_THRESHOLD_PX[state.pointerType]) return state;
+
+		return pointerMoved(
+			{
+				kind: "movingShift",
+				staffMember: state.staffMember,
+				shift: state.shift,
+				preview: null,
+			},
+			action,
+		);
+	}
+
+	if (state.kind === "resizing") {
+		return resizeTemp(state, action.percentY);
+	}
+
+	if (action.day === null) {
+		return isDragging(state) ? { ...state, preview: null } : state;
+	}
+
+	return previewAtPointer(state, action.day, action.percentY);
+}
+
 export function transition(
 	state: ScheduleInteraction,
 	action: ScheduleInteractionAction,
@@ -151,6 +217,16 @@ export function transition(
 				shift: action.shift,
 				preview: null,
 			};
+		case "shiftPress":
+			return {
+				kind: "pressingShift",
+				staffMember: action.staffMember,
+				shift: action.shift,
+				origin: { x: action.x, y: action.y },
+				pointerType: action.pointerType,
+			};
+		case "pointerMove":
+			return pointerMoved(state, action);
 		case "resizeStart":
 			return {
 				kind: "resizing",
@@ -168,13 +244,159 @@ export function transition(
 			return state.kind === "resizing"
 				? resizeTemp(state, action.percentY)
 				: state;
-		case "dragEnd":
-			return isDragging(state) ? idleInteraction : state;
-		case "resizeEnd":
-			return state.kind === "resizing" ? idleInteraction : state;
+		case "pointerUp":
+		case "pointerCancel":
+			return idleInteraction;
 		default:
 			return state;
 	}
+}
+
+export interface ReleaseContext {
+	shifts: Shift[];
+	semesterDates?: SemesterDates;
+	newShiftId: Id<"staffShifts">;
+}
+
+export type InteractionOutcome =
+	| { kind: "nothing" }
+	| { kind: "tapped"; shiftId: Id<"staffShifts"> }
+	| { kind: "changed"; shifts: Shift[] }
+	| { kind: "refused"; reason: string };
+
+const NOTHING: InteractionOutcome = { kind: "nothing" };
+
+type Placement = Pick<Shift, "userId" | "dayOfWeek" | "startTime" | "endTime">;
+
+function refusalOf(
+	placement: Placement,
+	staffMember: StaffMember | null,
+	movedShiftId: Id<"staffShifts"> | null,
+	context: ReleaseContext,
+): InteractionOutcome | null {
+	const classBlockedRanges = getClassBlockedRanges(
+		staffMember?.classSchedule ?? [],
+		placement.dayOfWeek,
+		context.semesterDates,
+	);
+
+	if (
+		doesShiftConflict(placement.startTime, placement.endTime, classBlockedRanges)
+	) {
+		return { kind: "refused", reason: "Cannot schedule shift during class time" };
+	}
+
+	const overlapsOwnShift = context.shifts.some(
+		(other) =>
+			other.userId === placement.userId &&
+			other.dayOfWeek === placement.dayOfWeek &&
+			other._id !== movedShiftId &&
+			doesShiftConflict(placement.startTime, placement.endTime, [other]),
+	);
+
+	return overlapsOwnShift
+		? { kind: "refused", reason: "This conflicts with an existing shift" }
+		: null;
+}
+
+function withChanges(
+	shiftId: Id<"staffShifts">,
+	changes: Pick<Shift, "dayOfWeek" | "startTime" | "endTime">,
+	context: ReleaseContext,
+): InteractionOutcome {
+	return {
+		kind: "changed",
+		shifts: context.shifts.map((shift) =>
+			shift._id === shiftId ? { ...shift, ...changes } : shift,
+		),
+	};
+}
+
+function placedShift(
+	state: Extract<ScheduleInteraction, { kind: "draggingNewStaff" }>,
+	preview: DropPreview,
+	context: ReleaseContext,
+): InteractionOutcome {
+	const placement = {
+		userId: state.staffMember._id,
+		dayOfWeek: preview.day,
+		startTime: preview.startTime,
+		endTime: preview.endTime,
+	};
+
+	const refusal = refusalOf(placement, state.staffMember, null, context);
+
+	if (refusal) return refusal;
+
+	const maxZ = Math.max(0, ...context.shifts.map((shift) => shift.zIndex ?? 0));
+
+	return {
+		kind: "changed",
+		shifts: [
+			...context.shifts,
+			{
+				...placement,
+				_id: context.newShiftId,
+				userName: state.staffMember.name,
+				color: state.staffMember.color,
+				zIndex: maxZ + 1,
+			},
+		],
+	};
+}
+
+function movedShift(
+	state: Extract<ScheduleInteraction, { kind: "movingShift" }>,
+	preview: DropPreview,
+	context: ReleaseContext,
+): InteractionOutcome {
+	const placement = {
+		userId: state.shift.userId,
+		dayOfWeek: preview.day,
+		startTime: preview.startTime,
+		endTime: preview.endTime,
+	};
+
+	return (
+		refusalOf(placement, state.staffMember, state.shift._id, context) ??
+		withChanges(state.shift._id, placement, context)
+	);
+}
+
+function resizedShift(
+	state: Extract<ScheduleInteraction, { kind: "resizing" }>,
+	context: ReleaseContext,
+): InteractionOutcome {
+	const { temp } = state;
+
+	return (
+		refusalOf(temp, state.staffMember, temp._id, context) ??
+		withChanges(temp._id, temp, context)
+	);
+}
+
+export function outcomeOf(
+	state: ScheduleInteraction,
+	event: "pointerUp" | "pointerCancel",
+	context: ReleaseContext,
+): InteractionOutcome {
+	if (event === "pointerCancel") return NOTHING;
+
+	if (state.kind === "pressingShift") {
+		return { kind: "tapped", shiftId: state.shift._id };
+	}
+
+	if (state.kind === "resizing") return resizedShift(state, context);
+
+	if (state.kind === "movingShift" && state.preview) {
+		return movedShift(state, state.preview, context);
+	}
+
+	if (state.kind === "draggingNewStaff" && state.preview) {
+		return placedShift(state, state.preview, context);
+	}
+
+	return NOTHING;
 }
 
 export function gridViewOf(interaction: ScheduleInteraction) {

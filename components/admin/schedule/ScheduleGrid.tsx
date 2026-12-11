@@ -1,5 +1,6 @@
 import type { Id } from "@/convex/_generated/dataModel";
 import type { BlockedTimeRange } from "@/lib/schedule-conflict-utils";
+import type { ResizeEdge } from "@/lib/schedule-interaction";
 import { daysOfWeek, timeSlots } from "@/lib/schedule-utils";
 import type { DropPreview, Shift } from "@/lib/types";
 import { DayColumn } from "./DayColumn";
@@ -13,22 +14,11 @@ interface ScheduleGridProps {
 	tempShift: Shift | null;
 	blockedRanges: Record<number, BlockedTimeRange[]> | null;
 	containerRef: React.RefObject<HTMLDivElement | null>;
-	onDeleteShift: (args: { shiftId: Id<"staffShifts"> }) => void;
-	onShiftClick: (shiftId: Id<"staffShifts">) => void;
-	onShiftDragStart: (e: React.DragEvent, shift: Shift) => void;
-	onShiftDragEnd: () => void;
-	onDayDragOver: (e: React.DragEvent, dayIndex: number) => void;
-	onDayDragLeave: () => void;
-	onDayDrop: (e: React.DragEvent, dayIndex: number) => void;
-	onMouseDownTop: (
-		e: React.MouseEvent,
+	onShiftPointerDown: (e: React.PointerEvent<HTMLElement>, shift: Shift) => void;
+	onResizePointerDown: (
+		e: React.PointerEvent<HTMLElement>,
 		shift: Shift,
-		edge: "top" | "bottom",
-	) => void;
-	onMouseDownBottom: (
-		e: React.MouseEvent,
-		shift: Shift,
-		edge: "top" | "bottom",
+		edge: ResizeEdge,
 	) => void;
 }
 
@@ -40,36 +30,16 @@ export function ScheduleGrid({
 	tempShift,
 	blockedRanges,
 	containerRef,
-	onDeleteShift,
-	onShiftClick,
-	onShiftDragStart,
-	onShiftDragEnd,
-	onDayDragOver,
-	onDayDragLeave,
-	onDayDrop,
-	onMouseDownTop,
-	onMouseDownBottom,
+	onShiftPointerDown,
+	onResizePointerDown,
 }: ScheduleGridProps) {
-	const handleShiftClick = (
-		e: React.MouseEvent,
-		shiftId: Id<"staffShifts">,
-	) => {
-		if (!draggingShift) {
-			e.stopPropagation();
-			onShiftClick(shiftId);
-		}
-	};
-
-	const handleShiftDelete = (
-		e: React.MouseEvent,
-		shiftId: Id<"staffShifts">,
-	) => {
-		e.stopPropagation();
-		onDeleteShift({ shiftId });
-	};
-
 	return (
-		<div className="border border-border rounded-lg overflow-x-auto">
+		// oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+		<section
+			aria-label="Weekly schedule"
+			tabIndex={0}
+			className="border border-border rounded-lg overflow-x-auto"
+		>
 			<div className="min-w-160">
 				<div className="grid grid-cols-[80px_repeat(5,1fr)] bg-muted/50 border-b border-border">
 					<div className="p-3 text-xs font-medium text-muted-foreground">
@@ -105,21 +75,12 @@ export function ScheduleGrid({
 							tempShift={tempShift}
 							blockedRanges={blockedRanges?.[dayIndex] || null}
 							containerRef={dayIndex === 0 ? containerRef : undefined}
-							onDragOver={(e) => onDayDragOver(e, dayIndex)}
-							onDragLeave={onDayDragLeave}
-							onDrop={(e) => onDayDrop(e, dayIndex)}
-							onShiftDragStart={onShiftDragStart}
-							onShiftDragEnd={onShiftDragEnd}
-							onShiftClick={handleShiftClick}
-							onShiftDelete={handleShiftDelete}
-							onMouseDownTop={(e, shift) => onMouseDownTop(e, shift, "top")}
-							onMouseDownBottom={(e, shift) =>
-								onMouseDownBottom(e, shift, "bottom")
-							}
+							onShiftPointerDown={onShiftPointerDown}
+							onResizePointerDown={onResizePointerDown}
 						/>
 					))}
 				</div>
 			</div>
-		</div>
+		</section>
 	);
 }
