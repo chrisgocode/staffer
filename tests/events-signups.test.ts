@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bun:test";
+import { ConvexError } from "convex/values";
 import { api } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
 import { setNewYorkTime } from "./support/clock";
@@ -665,6 +666,88 @@ describe("event signups", () => {
 				studentId: student.userId,
 			}),
 		)).toContain("Signup not found for this student and event");
+	});
+
+	test("rejecting a pending signup removes it and leaves the open spots unchanged", async () => {
+		const { t, admin, student, eventId } = await setup();
+
+		await student.as.mutation(api.signups.signupForEvent, {
+			eventId,
+			timeslots: [{ startTime: "10:00", endTime: "11:00" }],
+		});
+
+		await admin.as.mutation(api.events.removeStudentFromEvent, {
+			eventId,
+			studentId: student.userId,
+		});
+
+		expect(
+			await student.as.query(api.signups.isSignedUpForEvent, { eventId }),
+		).toBeNull();
+		expect(await spotsAvailable(t, eventId)).toBe(2);
+	});
+
+	test("a rejected student can sign up again while spots are open", async () => {
+		const { admin, student, eventId } = await setup();
+
+		await student.as.mutation(api.signups.signupForEvent, {
+			eventId,
+			timeslots: [{ startTime: "10:00", endTime: "11:00" }],
+		});
+		await admin.as.mutation(api.events.removeStudentFromEvent, {
+			eventId,
+			studentId: student.userId,
+		});
+
+		await student.as.mutation(api.signups.signupForEvent, {
+			eventId,
+			timeslots: [{ startTime: "12:00", endTime: "13:00" }],
+		});
+
+		expect(
+			await student.as.query(api.signups.isSignedUpForEvent, { eventId }),
+		).toMatchObject({ status: "PENDING" });
+	});
+
+	test("a student cannot reject another student's signup", async () => {
+		const { t, student, eventId } = await setup();
+		const other = await signIn(t, { name: "Olive Other", role: "STUDENT" });
+
+		await student.as.mutation(api.signups.signupForEvent, {
+			eventId,
+			timeslots: [{ startTime: "10:00", endTime: "11:00" }],
+		});
+
+		const rejection = await other.as
+			.mutation(api.events.removeStudentFromEvent, {
+				eventId,
+				studentId: student.userId,
+			})
+			.catch((error: unknown) => error);
+
+		expect(rejection).toBeInstanceOf(ConvexError);
+		expect((rejection as ConvexError<string>).data).toBe(
+			"Event management access required",
+		);
+		expect(
+			await student.as.query(api.signups.isSignedUpForEvent, { eventId }),
+		).toMatchObject({ status: "PENDING" });
+	});
+
+	test("rejecting a signup that is already gone tells the manager why", async () => {
+		const { admin, student, eventId } = await setup();
+
+		const rejection = await admin.as
+			.mutation(api.events.removeStudentFromEvent, {
+				eventId,
+				studentId: student.userId,
+			})
+			.catch((error: unknown) => error);
+
+		expect(rejection).toBeInstanceOf(ConvexError);
+		expect((rejection as ConvexError<string>).data).toBe(
+			"Signup not found for this student and event",
+		);
 	});
 
 	test("students can only edit or cancel their own signups", async () => {
