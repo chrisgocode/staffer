@@ -1,7 +1,6 @@
     <svg
       viewBox="0 0 100 100"
       xmlns="http://www.w3.org/2000/svg"
-      className="w-full h-full"
     >
       {/* Blueberry body */}
       <circle cx="50" cy="55" r="35" fill="#5B7BE9" />
@@ -35,9 +34,9 @@
       <path
         d="M 42 66 Q 50 72 58 66"
         stroke="#2C3E50"
-        strokeWidth="2.5"
+        stroke-width="2.5"
         fill="none"
-        strokeLinecap="round"
+        stroke-linecap="round"
       />
       
       {/* Rosy cheeks */}
