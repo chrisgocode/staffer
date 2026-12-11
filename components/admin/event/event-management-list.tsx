@@ -13,7 +13,7 @@ import {
 	Trash2,
 	Users,
 } from "lucide-react";
-import { useRouter } from "next/navigation";
+
 import { useState } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -22,11 +22,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-	Popover,
-	PopoverContent,
-	PopoverTrigger,
-} from "@/components/ui/popover";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { Id } from "@/convex/_generated/dataModel";
 import { useTodayInNewYork } from "@/hooks/use-today-in-new-york";
 import { formatTimeRange, parseLocalDate } from "@/lib/date-utils";
@@ -44,6 +40,7 @@ function formatEventDate(dateStr: string) {
 interface EventManagementListProps {
 	events: Event[];
 	onEventClick: (event: Event) => void;
+	onEditEvent: (id: Id<"events">) => void;
 	onDeleteEvent: (eventId: Id<"events">) => void;
 	getPendingCount: (eventId: Id<"events">) => number;
 	isEnlarged?: boolean;
@@ -53,10 +50,10 @@ export function EventManagementList({
 	events,
 	onEventClick,
 	onDeleteEvent,
+	onEditEvent,
 	getPendingCount,
 	isEnlarged = false,
 }: EventManagementListProps) {
-	const router = useRouter();
 	const [selectedMonths, setSelectedMonths] = useState<number[]>([]);
 	const [showNeedsStaff, setShowNeedsStaff] = useState(false);
 	const [currentPage, setCurrentPage] = useState(1);
@@ -85,8 +82,7 @@ export function EventManagementList({
 			return true;
 		})
 		.toSorted(
-			(a, b) =>
-				parseLocalDate(a.date).getTime() - parseLocalDate(b.date).getTime(),
+			(a, b) => parseLocalDate(a.date).getTime() - parseLocalDate(b.date).getTime(),
 		);
 
 	const monthNames = [
@@ -162,18 +158,11 @@ export function EventManagementList({
 					<CardTitle>Event Management</CardTitle>
 					<Popover>
 						<PopoverTrigger asChild>
-							<Button
-								variant="outline"
-								size="sm"
-								className="gap-2 bg-transparent"
-							>
+							<Button variant="outline" size="sm" className="gap-2 bg-transparent">
 								<SlidersHorizontal className="h-4 w-4" />
 								Filters
 								{activeFilterCount > 0 && (
-									<Badge
-										variant="secondary"
-										className="ml-1 px-1.5 py-0 text-xs"
-									>
+									<Badge variant="secondary" className="ml-1 px-1.5 py-0 text-xs">
 										{activeFilterCount}
 									</Badge>
 								)}
@@ -281,10 +270,10 @@ export function EventManagementList({
 											<Button
 												variant="ghost"
 												size="icon"
-												aria-label="Edit event"
+												aria-label={`Edit ${event.title}`}
 												onClick={(e) => {
 													e.stopPropagation();
-													router.push(`/admin/event/${event._id}?edit=1`);
+													onEditEvent(event._id);
 												}}
 											>
 												<Edit className="h-4 w-4" />
@@ -309,9 +298,7 @@ export function EventManagementList({
 										</div>
 										<div className="flex items-center gap-2 text-muted-foreground">
 											<Clock className="h-3.5 w-3.5" />
-											<span>
-												{formatTimeRange(event.startTime, event.endTime)}
-											</span>
+											<span>{formatTimeRange(event.startTime, event.endTime)}</span>
 										</div>
 										<div className="flex items-center gap-2 text-muted-foreground">
 											<MapPin className="h-3.5 w-3.5" />
@@ -362,10 +349,10 @@ export function EventManagementList({
 										<Button
 											variant="ghost"
 											size="icon"
-											aria-label="Edit event"
+											aria-label={`Edit ${event.title}`}
 											onClick={(e) => {
 												e.stopPropagation();
-												router.push(`/admin/event/${event._id}?edit=1`);
+												onEditEvent(event._id);
 											}}
 										>
 											<Edit className="h-4 w-4" />
@@ -390,9 +377,7 @@ export function EventManagementList({
 									</div>
 									<div className="flex items-center gap-2 text-muted-foreground">
 										<Clock className="h-3.5 w-3.5" />
-										<span>
-											{formatTimeRange(event.startTime, event.endTime)}
-										</span>
+										<span>{formatTimeRange(event.startTime, event.endTime)}</span>
 									</div>
 									<div className="flex items-center gap-2 text-muted-foreground">
 										<MapPin className="h-3.5 w-3.5" />
@@ -447,9 +432,7 @@ export function EventManagementList({
 								onKeyDown={handleKeyDown}
 								className="w-12 h-8 text-center"
 							/>
-							<span className="text-sm text-muted-foreground">
-								of {totalPages}
-							</span>
+							<span className="text-sm text-muted-foreground">of {totalPages}</span>
 						</div>
 
 						<Button

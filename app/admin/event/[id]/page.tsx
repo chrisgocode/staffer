@@ -2,8 +2,9 @@
 
 import { useQuery } from "convex/react";
 import { ArrowLeft } from "lucide-react";
-import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { EditEventDialog } from "@/components/admin/event/edit-event-dialog";
+import { useParams, useRouter } from "next/navigation";
+import { EventFormSheet } from "@/components/admin/event/event-form-sheet";
+import { useSheetUrl } from "@/hooks/use-sheet-url";
 import { EventInfoCard } from "@/components/admin/event/event-info-card";
 import { EventSignupsCard } from "@/components/admin/event/event-signups-card";
 import { EventStatisticsCard } from "@/components/admin/event/event-statistics-card";
@@ -33,14 +34,12 @@ export default function EventDetailPage() {
 	const event = events?.find((e) => e._id === routeParams.id);
 
 	const eventSignups =
-		useQuery(
-			api.signups.getEventSignups,
-			event ? { eventId: event._id } : "skip",
-		) ?? [];
+		useQuery(api.signups.getEventSignups, event ? { eventId: event._id } : "skip") ??
+		[];
 
-	const searchParams = useSearchParams();
+	const { value, openSheet, closeSheet } = useSheetUrl("edit");
 	const router = useRouter();
-	const editDialogOpen = searchParams.get("edit") === "1";
+	const editDialogOpen = value === "1";
 
 	const isLoading = user === undefined || events === undefined;
 
@@ -88,23 +87,9 @@ export default function EventDetailPage() {
 	const pendingSignups = signups.filter((s) => s.status === "PENDING");
 	const scheduledSignups = signups.filter((s) => s.status === "SCHEDULED");
 
-	const handleOpenEdit = () => {
-		router.push(`/admin/event/${routeParams.id}?edit=1`);
-	};
-
-	const handleCloseEdit = (open: boolean) => {
-		if (!open) {
-			router.push(`/admin/event/${routeParams.id}`);
-		}
-	};
-
 	return (
 		<div>
-			<Button
-				variant="ghost"
-				onClick={() => router.push("/admin")}
-				className="mb-6"
-			>
+			<Button variant="ghost" onClick={() => router.push("/admin")} className="mb-6">
 				<ArrowLeft className="h-4 w-4 mr-2" />
 				Back to Dashboard
 			</Button>
@@ -113,7 +98,7 @@ export default function EventDetailPage() {
 				<div className="lg:col-span-2 space-y-6">
 					<EventInfoCard
 						event={event}
-						onEdit={handleOpenEdit}
+						onEdit={() => openSheet("1")}
 						onDelete={() => setShowDeleteDialog(true)}
 					/>
 
@@ -135,11 +120,7 @@ export default function EventDetailPage() {
 					/>
 				</div>
 			</div>
-			<EditEventDialog
-				event={event}
-				open={editDialogOpen}
-				onOpenChange={handleCloseEdit}
-			/>
+			{editDialogOpen && <EventFormSheet event={event} onClose={closeSheet} />}
 			<RemoveSignupDialog
 				signup={signupToRemove}
 				onCancel={() => setSignupToRemove(null)}

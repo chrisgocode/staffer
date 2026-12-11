@@ -20,10 +20,7 @@ const careerFair: EventFormValues = {
 	spotsTotal: "15",
 };
 
-function run(
-	values: EventFormValues,
-	...actions: EventFormAction[]
-) {
+function run(values: EventFormValues, ...actions: EventFormAction[]) {
 	return actions.reduce(eventFormTransition, initialEventFormState(values));
 }
 
@@ -151,4 +148,19 @@ describe("an edit form", () => {
 			}),
 		).toEqual({ ...careerFair, description: "" });
 	});
+});
+
+test("time fields use quarter hours while keeping an existing off-grid time editable", () => {
+	expect(eventFormView(initialEventFormState(blankEventForm())).startStep).toBe(900);
+	const legacy = initialEventFormState({ ...careerFair, startTime: "09:05" });
+	expect(eventFormView(legacy).startStep).toBe(60);
+	expect(
+		eventFormView(
+			eventFormTransition(legacy, {
+				type: "fieldChanged",
+				field: "startTime",
+				value: "08:45",
+			}),
+		).startStep,
+	).toBe(900);
 });

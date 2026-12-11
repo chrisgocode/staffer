@@ -5,7 +5,8 @@ import { Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { CreateEventDialog } from "@/components/admin/event/create-event-dialog";
+import { EventFormSheet } from "./event-form-sheet";
+import { useSheetUrl } from "@/hooks/use-sheet-url";
 import { EventManagementList } from "@/components/admin/event/event-management-list";
 import { EventCalendar } from "@/components/event-calendar";
 import {
@@ -30,38 +31,31 @@ export function AdminEventDashboard() {
 
 	const user = useQuery(api.users.getCurrentUser);
 
-	const events =
-		useQuery(api.events.listEvents, {}) ?? [];
+	const events = useQuery(api.events.listEvents, {}) ?? [];
 
 	const deleteEvent = useMutation(api.events.deleteEvent);
 
 	const pendingCounts =
-		useQuery(
-			api.signups.getPendingCountsForEvents,
-			{ eventIds: events.map((e) => e._id) },
-		) ?? {};
+		useQuery(api.signups.getPendingCountsForEvents, {
+			eventIds: events.map((e) => e._id),
+		}) ?? {};
 
 	const eventSignupsData = useQuery(
 		api.signups.getEventSignupsBatch,
-		events.length > 0
-			? { eventIds: events.map((e) => e._id) }
-			: "skip",
+		events.length > 0 ? { eventIds: events.map((e) => e._id) } : "skip",
 	);
 
 	const eventSignups = useMemo(() => {
 		return eventSignupsData ?? {};
 	}, [eventSignupsData]);
 
-	const [createDialogOpen, setCreateDialogOpen] = useState(false);
+	const { value, openSheet, closeSheet } = useSheetUrl("eventForm");
+	const editing = events.find((item) => item._id === value);
 	const [eventToDelete, setEventToDelete] = useState<Id<"events"> | null>(null);
 	const isLoading = user === undefined;
 
-	const {
-		isCalendarEnlarged,
-		calendarView,
-		handleEnlargeToggle,
-		handleViewChange,
-	} = useCalendarPreferences(user?.preferences?.ui?.calendar);
+	const { isCalendarEnlarged, calendarView, handleEnlargeToggle, handleViewChange } =
+		useCalendarPreferences(user?.preferences?.ui?.calendar);
 
 	if (isLoading) {
 		return <div className="text-muted-foreground">Loading...</div>;
@@ -99,7 +93,7 @@ export function AdminEventDashboard() {
 					Manage Newbury Center events and review student staff signups
 				</p>
 				<Button
-					onClick={() => setCreateDialogOpen(true)}
+					onClick={() => openSheet("new")}
 					className="size-11 shrink-0 p-0 lg:w-auto lg:px-4"
 					aria-label="Create new event"
 				>
@@ -126,6 +120,7 @@ export function AdminEventDashboard() {
 							events={events}
 							onEventClick={handleEventClick}
 							onDeleteEvent={handleDeleteEvent}
+							onEditEvent={openSheet}
 							getPendingCount={getPendingCount}
 							isEnlarged={isCalendarEnlarged}
 						/>
@@ -150,16 +145,16 @@ export function AdminEventDashboard() {
 							events={events}
 							onEventClick={handleEventClick}
 							onDeleteEvent={handleDeleteEvent}
+							onEditEvent={openSheet}
 							getPendingCount={getPendingCount}
 							isEnlarged={isCalendarEnlarged}
 						/>
 					</div>
 				</div>
 			)}
-			<CreateEventDialog
-				open={createDialogOpen}
-				onOpenChange={setCreateDialogOpen}
-			/>
+			{(value === "new" || editing) && (
+				<EventFormSheet key={value} event={editing} onClose={closeSheet} />
+			)}
 			<AlertDialog
 				open={eventToDelete !== null}
 				onOpenChange={(open) => !open && setEventToDelete(null)}
