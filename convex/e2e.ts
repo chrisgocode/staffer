@@ -105,6 +105,7 @@ export const seedEvent = internalMutation({
 	args: {
 		ownerEmail: v.string(),
 		title: v.optional(v.string()),
+		description: v.optional(v.string()),
 		location: v.optional(v.string()),
 		startTime: v.optional(v.string()),
 		endTime: v.optional(v.string()),
@@ -118,6 +119,7 @@ export const seedEvent = internalMutation({
 
 		return await ctx.db.insert("events", {
 			title: args.title ?? "Open House",
+			description: args.description,
 			location: args.location ?? "Main Hall",
 			date: daysFromTodayInNewYork(args.daysFromToday ?? 7),
 			startTime: args.startTime ?? "10:00",
