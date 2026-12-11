@@ -952,3 +952,50 @@ describe("event signups", () => {
 		)).toContain("You are not authorized to view signups for this event");
 	});
 });
+
+describe("pending signup count", () => {
+	test("an admin's count covers every pending signup on upcoming events and ignores scheduled and past ones", async () => {
+		const { t, admin, student, eventId } = await setup();
+		const other = await signIn(t, { name: "Olive Other", role: "STUDENT" });
+		const secondEventId = await createEvent(t, admin.userId, { title: "Career Fair" });
+		const pastEventId = await createEvent(t, admin.userId, { date: "2026-02-20" });
+
+		await createSignup(t, { eventId, student, status: "PENDING" });
+		await createSignup(t, { eventId: secondEventId, student, status: "PENDING" });
+		await createSignup(t, { eventId: secondEventId, student: other, status: "SCHEDULED" });
+		await createSignup(t, { eventId: pastEventId, student, status: "PENDING" });
+
+		expect(await admin.as.query(api.signups.getPendingSignupCount, {})).toBe(2);
+	});
+
+	test("an event manager sees the same count as an admin", async () => {
+		const { t, student, eventId } = await setup();
+		const manager = await signIn(t, {
+			name: "Mia Manager",
+			role: "STUDENT",
+			canManageEvents: true,
+		});
+
+		await createSignup(t, { eventId, student, status: "PENDING" });
+
+		expect(await manager.as.query(api.signups.getPendingSignupCount, {})).toBe(1);
+	});
+
+	test("a plain student and a signed-out visitor see no pending count", async () => {
+		const { t, student, eventId } = await setup();
+
+		await createSignup(t, { eventId, student, status: "PENDING" });
+
+		expect(await student.as.query(api.signups.getPendingSignupCount, {})).toBe(0);
+		expect(await t.query(api.signups.getPendingSignupCount, {})).toBe(0);
+	});
+
+	test("approving the last pending signup brings the count to zero", async () => {
+		const { t, admin, student, eventId } = await setup();
+		const signupId = await createSignup(t, { eventId, student, status: "PENDING" });
+
+		await admin.as.mutation(api.signups.confirmSignup, { signupId, confirmed: true });
+
+		expect(await admin.as.query(api.signups.getPendingSignupCount, {})).toBe(0);
+	});
+});
