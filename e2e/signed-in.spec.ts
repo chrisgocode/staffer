@@ -65,7 +65,8 @@ test("a student's settings page meets the mobile basics", async ({
 	const { page } = await signIn("student");
 
 	await page.goto("/student/settings");
-	await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+	await expect(page.getByRole("heading", { name: "Me" })).toBeVisible();
+	await expect(page.getByRole("status", { name: "Loading" })).toBeHidden();
 
 	await expectMobileBasics(page);
 });
