@@ -185,22 +185,24 @@ type Fixtures = {
 };
 
 export const test = base.extend<Fixtures>({
-	signIn: async ({ browser }, provide, testInfo) => {
+	signIn: async (
+		{
+			browser,
+			baseURL,
+			viewport,
+			userAgent,
+			deviceScaleFactor,
+			isMobile,
+			hasTouch,
+		},
+		provide,
+	) => {
 		const emails: string[] = [];
 		const contexts: BrowserContext[] = [];
 
 		await provide(async (role) => {
 			const { slug, name, grant, home } = ACCOUNTS[role];
 			const email = `e2e-${slug}-${randomUUID().slice(0, 8)}@example.com`;
-
-			const {
-				baseURL,
-				viewport,
-				userAgent,
-				deviceScaleFactor,
-				isMobile,
-				hasTouch,
-			} = testInfo.project.use;
 
 			emails.push(email);
 			await seedAccessGrant(email, grant);
