@@ -4,6 +4,7 @@ import {
 	editedByLabel,
 	reviewLine,
 	summarizeDraft,
+	withShownIds,
 } from "../lib/schedule-draft";
 
 function shift(userName: string, dayOfWeek: number, startTime: string, endTime: string) {
@@ -195,5 +196,26 @@ describe("review lines", () => {
 	test("name the student, the weekday and the times", () => {
 		expect(reviewLine(samMonday)).toBe("Sam · Monday 9:00 AM - 11:00 AM");
 		expect(reviewLine(shift("Cara", 4, "13:00", "17:30"))).toBe("Cara · Friday 1:00 PM - 5:30 PM");
+	});
+});
+
+describe("a saved draft coming back from the server", () => {
+	const shown = { ...samMonday, _id: "temp-1" };
+	const saved = { ...samMonday, _id: "server-9" };
+
+	test("keeps the id the editor already shows, so a drag that started before the save still finds its shift", () => {
+		expect(withShownIds([saved], [shown])).toEqual([shown]);
+	});
+
+	test("keeps the server id for a shift the editor has never shown", () => {
+		const other = { ...caraTuesday, _id: "server-10" };
+
+		expect(withShownIds([saved, other], [shown])).toEqual([shown, other]);
+	});
+
+	test("gives each shown id to only one of two identical saved shifts", () => {
+		const twin = { ...samMonday, _id: "server-11" };
+
+		expect(withShownIds([saved, twin], [shown])).toEqual([shown, twin]);
 	});
 });

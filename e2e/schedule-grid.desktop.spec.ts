@@ -38,7 +38,9 @@ test("an admin places a staff member by touch, resizes the shift and deletes it 
 		await gridPoint(page, "Wednesday", 10),
 	);
 
-	await expectShiftTimes(page, shift, { start: "10:00", end: "11:00" });
+	await expect(page.getByText(/^Edited by/)).toBeVisible();
+
+	await expectShiftTimes(page, shift, { start: "10:00 AM", end: "11:00 AM" });
 
 	const endHandle = shift.getByTestId(testIds.shiftResizeEnd);
 	const handleBox = await endHandle.boundingBox();
@@ -51,7 +53,7 @@ test("an admin places a staff member by touch, resizes the shift and deletes it 
 		await gridPoint(page, "Wednesday", 12),
 	);
 
-	await expectShiftTimes(page, shift, { start: "10:00", end: "12:00" });
+	await expectShiftTimes(page, shift, { start: "10:00 AM", end: "12:00 PM" });
 
 	await touchDrag(
 		page,
@@ -59,7 +61,7 @@ test("an admin places a staff member by touch, resizes the shift and deletes it 
 		await gridPoint(page, "Wednesday", 9),
 	);
 
-	await expectShiftTimes(page, shift, { start: "09:00", end: "12:00" });
+	await expectShiftTimes(page, shift, { start: "9:00 AM", end: "12:00 PM" });
 
 	await touchTap(page, await centerOf(shift));
 
@@ -93,7 +95,7 @@ test("an admin moves a shift to another day with the mouse", async ({
 	const { page } = admin;
 	const shift = page.getByTestId(testIds.scheduleShift);
 
-	await expectShiftTimes(page, shift, { start: "10:00", end: "12:00" });
+	await expectShiftTimes(page, shift, { start: "10:00 AM", end: "12:00 PM" });
 
 	await mouseDrag(
 		page,
@@ -104,6 +106,6 @@ test("an admin moves a shift to another day with the mouse", async ({
 	await expectShiftTimes(
 		page,
 		page.getByRole("region", { name: "Thursday" }).getByTestId(testIds.scheduleShift),
-		{ start: "14:00", end: "16:00" },
+		{ start: "2:00 PM", end: "4:00 PM" },
 	);
 });

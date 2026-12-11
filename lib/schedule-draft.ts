@@ -113,3 +113,20 @@ export function editedByLabel({ name, updatedAt }: { name: string; updatedAt: nu
 export function reviewLine(shift: DraftShift) {
 	return `${shift.userName} · ${WEEKDAYS[shift.dayOfWeek]} ${formatTime(shift.startTime)} - ${formatTime(shift.endTime)}`;
 }
+
+export function withShownIds<T extends DraftShift & { _id: string }>(
+	saved: T[],
+	shown: T[],
+): T[] {
+	const shownIds = new Map<string, Array<T["_id"]>>();
+
+	for (const shift of shown) {
+		shownIds.set(placementKey(shift), [...(shownIds.get(placementKey(shift)) ?? []), shift._id]);
+	}
+
+	return saved.map((shift) => {
+		const shownId = shownIds.get(placementKey(shift))?.shift();
+
+		return shownId === undefined ? shift : { ...shift, _id: shownId };
+	});
+}

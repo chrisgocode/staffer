@@ -34,7 +34,12 @@ export function ScheduleGrid({
 	onResizePointerDown,
 }: ScheduleGridProps) {
 	return (
-		<div className="border border-border rounded-lg overflow-x-auto">
+		// oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+		<section
+			aria-label="Weekly schedule"
+			tabIndex={0}
+			className="border border-border rounded-lg overflow-x-auto"
+		>
 			<div className="min-w-160">
 				<div className="grid grid-cols-[80px_repeat(5,1fr)] bg-muted/50 border-b border-border">
 					<div className="p-3 text-xs font-medium text-muted-foreground">
@@ -76,6 +81,6 @@ export function ScheduleGrid({
 					))}
 				</div>
 			</div>
-		</div>
+		</section>
 	);
 }

@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import type { api } from "@/convex/_generated/api";
 import { getConvexErrorMessage } from "@/lib/convex-error";
-import { summarizeDraft } from "@/lib/schedule-draft";
+import { summarizeDraft, withShownIds } from "@/lib/schedule-draft";
 import type { Shift } from "@/lib/types";
 
 const SAVE_DEBOUNCE_MS = 600;
@@ -18,6 +18,14 @@ export function useScheduleDraft({
 	saveDraft: ReactMutation<typeof api.schedule.drafts.saveScheduleDraft>;
 }) {
 	const [pending, setPending] = useState<Shift[] | null>(null);
+	const [shown, setShown] = useState({ source: serverShifts, shifts: serverShifts });
+
+	if (shown.source !== serverShifts) {
+		setShown({
+			source: serverShifts,
+			shifts: withShownIds(serverShifts, pending ?? shown.shifts),
+		});
+	}
 
 	useEffect(() => {
 		if (!pending) return undefined;
@@ -33,6 +41,7 @@ export function useScheduleDraft({
 						endTime: shift.endTime,
 					})),
 				});
+				setShown((current) => ({ ...current, shifts: pending }));
 			} catch (error) {
 				console.error("Failed to save schedule draft:", error);
 				toast.error(getConvexErrorMessage(error, "Could not save your changes"));
@@ -46,11 +55,11 @@ export function useScheduleDraft({
 		return () => clearTimeout(timer);
 	}, [pending, semester, saveDraft]);
 
-	const shifts = pending ?? serverShifts;
+	const shifts = pending ?? shown.shifts;
 
 	const editShifts = (next: Shift[]) => {
 		setPending((current) => {
-			const base = current ?? serverShifts;
+			const base = current ?? shown.shifts;
 
 			return summarizeDraft(next, base).total === 0 ? current : next;
 		});
