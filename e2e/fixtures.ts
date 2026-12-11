@@ -130,7 +130,15 @@ function summarize({ rule, element }: FoundViolation): string {
 
 export async function expectMobileBasics(page: Page) {
 	await page.evaluate(() =>
-		Promise.all(document.getAnimations().map((animation) => animation.finished)),
+		Promise.allSettled(
+			document
+				.getAnimations()
+				.filter(
+					(animation) =>
+						animation.effect?.getComputedTiming().endTime !== Infinity,
+				)
+				.map((animation) => animation.finished),
+		),
 	);
 
 	expect(await overflowsHorizontally(page), "horizontal scroll").toBe(false);
