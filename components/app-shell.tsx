@@ -16,6 +16,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { type ReactNode, useState } from "react";
 import { AccountMenu } from "@/components/account-menu";
+import { InstallHint } from "@/components/install-hint";
 import { ModeToggle } from "@/components/ui/mode-toggle";
 import { api } from "@/convex/_generated/api";
 import { useOutOfView } from "@/hooks/use-out-of-view";
@@ -102,6 +103,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 				)}
 				{children}
 			</main>
+			<InstallHint />
 		</div>
 	);
 }
