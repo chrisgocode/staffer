@@ -14,9 +14,7 @@ interface ScheduleHeaderProps {
 	onSemesterChange: (semester: string) => void;
 	weekOffset: number;
 	onWeekOffsetChange: (offset: number) => void;
-	hasUnpublishedChanges: boolean;
-	onPublish: () => void;
-	isPublishing: boolean;
+	isLocked: boolean;
 }
 
 export function ScheduleHeader({
@@ -25,9 +23,7 @@ export function ScheduleHeader({
 	onSemesterChange,
 	weekOffset,
 	onWeekOffsetChange,
-	hasUnpublishedChanges,
-	onPublish,
-	isPublishing,
+	isLocked,
 }: ScheduleHeaderProps) {
 	return (
 		<div className="flex flex-wrap items-center justify-between gap-4">
@@ -40,7 +36,7 @@ export function ScheduleHeader({
 				<Select
 					value={selectedSemester}
 					onValueChange={onSemesterChange}
-					disabled={semesters.length === 0 || isPublishing}
+					disabled={semesters.length === 0 || isLocked}
 				>
 					<SelectTrigger aria-label="Semester" className="w-[180px]">
 						<SelectValue placeholder="Select semester" />
@@ -55,13 +51,6 @@ export function ScheduleHeader({
 				</Select>
 			</div>
 			<div className="flex flex-wrap items-center gap-4">
-				<Button
-					onClick={onPublish}
-					disabled={!hasUnpublishedChanges || isPublishing}
-					variant={hasUnpublishedChanges ? "default" : "outline"}
-				>
-					{isPublishing ? "Publishing..." : "Publish Schedule"}
-				</Button>
 				<div className="flex items-center gap-2">
 					<Button
 						variant="outline"
