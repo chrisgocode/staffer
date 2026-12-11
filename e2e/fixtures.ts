@@ -201,8 +201,10 @@ export const test = base.extend<Fixtures>({
 		const contexts: BrowserContext[] = [];
 
 		await provide(async (role) => {
-			const { slug, name, grant, home } = ACCOUNTS[role];
-			const email = `e2e-${slug}-${randomUUID().slice(0, 8)}@example.com`;
+			const { slug, grant, home } = ACCOUNTS[role];
+			const suffix = randomUUID().slice(0, 8);
+			const email = `e2e-${slug}-${suffix}@example.com`;
+			const name = `${ACCOUNTS[role].name} ${suffix}`;
 
 			emails.push(email);
 			await seedAccessGrant(email, grant);
