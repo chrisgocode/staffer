@@ -40,9 +40,10 @@ export function AdminProfileCard({
 			<div className="flex flex-col gap-8 sm:flex-row sm:gap-12">
 				<div className="flex-1 space-y-6">
 					<div className="space-y-2">
-						<Label>Name</Label>
+						<Label htmlFor="profile-name">Name</Label>
 						<div className="flex gap-2">
 							<Input
+								id="profile-name"
 								disabled={!nameEditor.isEditing}
 								value={nameEditor.value}
 								onChange={(event) => nameEditor.change(event.target.value)}
@@ -64,8 +65,8 @@ export function AdminProfileCard({
 						</div>
 					</div>
 					<div className="space-y-2">
-						<Label>Email</Label>
-						<Input value={user.email} disabled className="bg-muted" />
+						<Label htmlFor="profile-email">Email</Label>
+						<Input id="profile-email" value={user.email} disabled className="bg-muted" />
 					</div>
 				</div>
 				<div className="flex flex-col items-center gap-4">

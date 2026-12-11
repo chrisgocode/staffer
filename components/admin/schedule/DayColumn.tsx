@@ -5,6 +5,7 @@ import { calculateShiftLayout } from "@/lib/shift-layout-utils";
 import type { DropPreview, Shift } from "@/lib/types";
 import { BlockedTimeOverlay } from "./BlockedTimeOverlay";
 import { ShiftCard } from "./ShiftCard";
+import { formatTimeRange } from "@/lib/date-utils";
 
 interface DayColumnProps {
 	dayIndex: number;
@@ -81,7 +82,7 @@ export function DayColumn({
 					>
 						<div className="p-2">
 							<div className="text-xs font-semibold">
-								{dropPreview.startTime} - {dropPreview.endTime}
+								{formatTimeRange(dropPreview.startTime, dropPreview.endTime)}
 							</div>
 						</div>
 					</div>

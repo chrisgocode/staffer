@@ -30,10 +30,10 @@ export function ScheduleHeader({
 	isPublishing,
 }: ScheduleHeaderProps) {
 	return (
-		<div className="flex items-center justify-between">
-			<div className="flex items-center gap-4">
+		<div className="flex flex-wrap items-center justify-between gap-4">
+			<div className="flex flex-wrap items-center gap-4">
 				<div>
-					<h2 className="text-2xl font-semibold text-foreground">
+					<h2 className="text-xl font-semibold text-foreground">
 						Staff Schedule
 					</h2>
 				</div>
@@ -42,7 +42,7 @@ export function ScheduleHeader({
 					onValueChange={onSemesterChange}
 					disabled={semesters.length === 0 || isPublishing}
 				>
-					<SelectTrigger className="w-[180px]">
+					<SelectTrigger aria-label="Semester" className="w-[180px]">
 						<SelectValue placeholder="Select semester" />
 					</SelectTrigger>
 					<SelectContent>
@@ -54,7 +54,7 @@ export function ScheduleHeader({
 					</SelectContent>
 				</Select>
 			</div>
-			<div className="flex items-center gap-4">
+			<div className="flex flex-wrap items-center gap-4">
 				<Button
 					onClick={onPublish}
 					disabled={!hasUnpublishedChanges || isPublishing}
@@ -66,6 +66,7 @@ export function ScheduleHeader({
 					<Button
 						variant="outline"
 						size="icon"
+						aria-label="Previous week"
 						onClick={() => onWeekOffsetChange(weekOffset - 1)}
 					>
 						<ChevronLeft className="h-4 w-4" />
@@ -73,13 +74,14 @@ export function ScheduleHeader({
 					<Button
 						variant="outline"
 						onClick={() => onWeekOffsetChange(0)}
-						className="min-w-[80px]"
+						className="min-w-20"
 					>
 						Today
 					</Button>
 					<Button
 						variant="outline"
 						size="icon"
+						aria-label="Next week"
 						onClick={() => onWeekOffsetChange(weekOffset + 1)}
 					>
 						<ChevronRight className="h-4 w-4" />

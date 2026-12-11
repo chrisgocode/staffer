@@ -4,6 +4,7 @@ import type { Id } from "@/convex/_generated/dataModel";
 import { getShiftPosition } from "@/lib/schedule-utils";
 import type { ShiftLayout } from "@/lib/shift-layout-utils";
 import type { Shift } from "@/lib/types";
+import { formatTimeRange } from "@/lib/date-utils";
 
 const MAX_Z_INDEX_BELOW_DIALOGS = 40;
 
@@ -72,7 +73,7 @@ export function ShiftCard({
 			onClick={onClick}
 		>
 			<div
-				className="absolute top-0 left-0 right-0 h-2 cursor-ns-resize hover:bg-white/20 transition-colors"
+				className="absolute top-0 left-0 right-0 h-2 cursor-ns-resize hover:bg-surface/20 transition-colors"
 				onMouseDown={(e) => onMouseDownTop(e, shift)}
 				draggable={false}
 				onDragStart={(e) => e.preventDefault()}
@@ -80,12 +81,13 @@ export function ShiftCard({
 
 			<button
 				onClick={(e) => onDelete(e, shift._id)}
-				className="absolute top-1 right-1 p-0.5 rounded hover:bg-red-500/20 transition-colors"
+				className="absolute top-0 right-0 flex size-11 items-center justify-center rounded-sm hover:bg-danger/20 transition-colors"
+				aria-label="Remove shift"
 				style={{ opacity: 1 }}
 				draggable={false}
 				onDragStart={(e) => e.preventDefault()}
 			>
-				<X className="h-3 w-3 text-red-600" />
+				<X className="h-3 w-3 text-danger" />
 			</button>
 
 			<div className="text-xs font-semibold truncate pr-5">
@@ -94,12 +96,12 @@ export function ShiftCard({
 			<div className="text-xs opacity-80 truncate">Student Staff</div>
 			{!layout && (
 				<div className="text-xs opacity-70 mt-1">
-					{displayShift.startTime} - {displayShift.endTime}
+					{formatTimeRange(displayShift.startTime, displayShift.endTime)}
 				</div>
 			)}
 
 			<div
-				className="absolute bottom-0 left-0 right-0 h-2 cursor-ns-resize hover:bg-white/20 transition-colors"
+				className="absolute bottom-0 left-0 right-0 h-2 cursor-ns-resize hover:bg-surface/20 transition-colors"
 				onMouseDown={(e) => onMouseDownBottom(e, shift)}
 				draggable={false}
 				onDragStart={(e) => e.preventDefault()}

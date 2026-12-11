@@ -6,6 +6,7 @@ import {
 } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
 import type { Shift } from "@/lib/types";
+import { formatTime } from "@/lib/date-utils";
 
 interface ShiftDetailsDialogProps {
 	shift: Shift | null;
@@ -36,7 +37,7 @@ export function ShiftDetailsDialog({
 							<p className="text-sm font-medium text-muted-foreground">
 								Staff Member
 							</p>
-							<p className="text-lg font-semibold">{shift.userName}</p>
+							<p className="text-xl font-semibold">{shift.userName}</p>
 						</div>
 						<div>
 							<p className="text-sm font-medium text-muted-foreground">
@@ -55,13 +56,13 @@ export function ShiftDetailsDialog({
 								<p className="text-sm font-medium text-muted-foreground">
 									Start Time
 								</p>
-								<p className="text-base">{shift.startTime}</p>
+								<p className="text-base">{formatTime(shift.startTime)}</p>
 							</div>
 							<div>
 								<p className="text-sm font-medium text-muted-foreground">
 									End Time
 								</p>
-								<p className="text-base">{shift.endTime}</p>
+								<p className="text-base">{formatTime(shift.endTime)}</p>
 							</div>
 						</div>
 						<div>

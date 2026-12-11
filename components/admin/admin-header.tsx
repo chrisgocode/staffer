@@ -50,15 +50,19 @@ export function AdminHeader({ onCreateEvent }: AdminHeaderProps) {
 
 	return (
 		<header className="border-b border-border bg-card">
-			<div className="container mx-auto px-4 py-4">
-				<div className="grid grid-cols-[auto_1fr_auto] items-center gap-2">
+			<div className="container mx-auto px-3 py-3 sm:px-4 sm:py-4">
+				<div className="grid grid-cols-[auto_1fr_auto] items-center gap-1 sm:gap-2">
 					<div className="flex items-center gap-1">
-						<Link href="/admin">
+						<Link
+							href="/admin"
+							className="flex size-11 shrink-0 items-center justify-center sm:size-12"
+						>
 							<Image
 								src="/favicon.svg"
 								alt="NC Event Staffing"
 								width={48}
 								height={48}
+								className="size-9 sm:size-12"
 							/>
 						</Link>
 						<h1 className="hidden text-xl font-semibold xl:block">
@@ -99,7 +103,7 @@ export function AdminHeader({ onCreateEvent }: AdminHeaderProps) {
 						{onCreateEvent && (
 							<Button
 								onClick={onCreateEvent}
-								className="h-10 w-10 p-0 lg:w-auto lg:px-4"
+								className="size-11 p-0 lg:w-auto lg:px-4"
 								aria-label="Create new event"
 							>
 								<Plus className="h-4 w-4" />
@@ -111,17 +115,18 @@ export function AdminHeader({ onCreateEvent }: AdminHeaderProps) {
 								<DropdownMenuTrigger asChild>
 									<Button
 										variant="ghost"
-										className="relative h-10 w-10 rounded-full"
+										className="relative size-11 rounded-full"
 									>
 										<Avatar>
 											{user.imageUrl ? (
 												<AvatarImage src={user.imageUrl} />
 											) : (
-												<AvatarFallback>
+												<AvatarFallback aria-hidden="true">
 													{getInitialsFromName(user.name)}
 												</AvatarFallback>
 											)}
 										</Avatar>
+										<span className="sr-only">Account menu</span>
 									</Button>
 								</DropdownMenuTrigger>
 								<DropdownMenuContent align="end">

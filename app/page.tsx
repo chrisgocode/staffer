@@ -10,7 +10,7 @@ export default function HomePage() {
 				<h1 className="text-4xl font-bold tracking-tight text-foreground mb-2">
 					Newbury Center Portal
 				</h1>
-				<p className="text-lg text-muted-foreground">
+				<p className="text-base text-muted-foreground">
 					Event signups, scheduling, and more soon to come!
 				</p>
 			</div>

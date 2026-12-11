@@ -37,7 +37,7 @@ export function DemoSignIn() {
 	return (
 		<Card className="mt-4 w-full max-w-md">
 			<CardHeader className="space-y-1">
-				<CardTitle className="text-lg font-semibold">Demo accounts</CardTitle>
+				<CardTitle className="text-xl font-semibold">Demo accounts</CardTitle>
 				<CardDescription>
 					This preview has demo accounts. No Google account needed.
 				</CardDescription>

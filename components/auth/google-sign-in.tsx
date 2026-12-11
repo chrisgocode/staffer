@@ -26,7 +26,7 @@ export function GoogleSignIn() {
 	return (
 		<Card className="w-full max-w-md">
 			<CardHeader className="space-y-1">
-				<CardTitle className="text-2xl font-semibold">Sign In</CardTitle>
+				<CardTitle className="text-xl font-semibold">Sign In</CardTitle>
 				<CardDescription>
 					Use your @bu.edu email to access the platform
 				</CardDescription>

@@ -67,7 +67,7 @@ export default function EventDetailPage() {
 						<div className="scale-150 mb-4">
 							<Spinner />
 						</div>
-						<div className="text-center text-muted-foreground text-lg font-medium">
+						<div className="text-center text-muted-foreground text-xl font-medium">
 							Loading event details...
 						</div>
 					</div>
@@ -82,7 +82,7 @@ export default function EventDetailPage() {
 				<AdminHeader onCreateEvent={() => setCreateDialogOpen(true)} />
 				<main className="flex items-center justify-center min-h-[calc(100vh-4rem)]">
 					<div className="text-center">
-						<h2 className="text-2xl font-bold mb-2">Event Not Found</h2>
+						<h2 className="text-xl font-bold mb-2">Event Not Found</h2>
 						<p className="text-muted-foreground mb-4">
 							The event you&apos;re looking for doesn&apos;t exist.
 						</p>

@@ -23,19 +23,19 @@ export function EventStatisticsCard({
 					<div className="text-sm text-muted-foreground mb-1">
 						Total Signups
 					</div>
-					<div className="text-2xl font-bold">{totalSignups}</div>
+					<div className="text-xl font-bold">{totalSignups}</div>
 				</div>
 				<div>
 					<div className="text-sm text-muted-foreground mb-1">
 						Pending Review
 					</div>
-					<div className="text-2xl font-bold text-secondary-foreground">
+					<div className="text-xl font-bold text-secondary-foreground">
 						{pendingSignups}
 					</div>
 				</div>
 				<div>
 					<div className="text-sm text-muted-foreground mb-1">Scheduled</div>
-					<div className="text-2xl font-bold text-accent">
+					<div className="text-xl font-bold text-foreground">
 						{scheduledSignups}
 					</div>
 				</div>
@@ -43,7 +43,7 @@ export function EventStatisticsCard({
 					<div className="text-sm text-muted-foreground mb-1">
 						Spots Remaining
 					</div>
-					<div className="text-2xl font-bold">{spotsAvailable}</div>
+					<div className="text-xl font-bold">{spotsAvailable}</div>
 				</div>
 			</CardContent>
 		</Card>

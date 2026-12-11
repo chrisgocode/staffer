@@ -37,17 +37,22 @@ export function CalendarFeedSection({ calendarUrl }: { calendarUrl: string }) {
 	return (
 		<>
 			<div className="space-y-2">
-				<Label className="text-sm font-medium text-muted-foreground">
+				<Label
+					htmlFor="calendar-url"
+					className="text-sm font-medium text-muted-foreground"
+				>
 					Calendar URL
 				</Label>
 				<div className="flex flex-row gap-2">
 					<Input
+						id="calendar-url"
 						value={calendarUrl}
 						disabled
 						className="bg-muted cursor-not-allowed"
 					/>
 					<CopyButton
 						variant="outline"
+						aria-label="Copy calendar URL"
 						content={calendarUrl}
 						onCopy={() =>
 							toast.success("Calendar URL copied to clipboard!")
@@ -55,7 +60,7 @@ export function CalendarFeedSection({ calendarUrl }: { calendarUrl: string }) {
 					/>
 					<AlertDialog>
 						<AlertDialogTrigger asChild>
-							<Button variant="outline">
+							<Button variant="outline" size="icon" aria-label="Regenerate calendar URL">
 								<RefreshCcw className="h-4 w-4" />
 							</Button>
 						</AlertDialogTrigger>
@@ -73,7 +78,7 @@ export function CalendarFeedSection({ calendarUrl }: { calendarUrl: string }) {
 							<AlertDialogFooter>
 								<AlertDialogCancel>Cancel</AlertDialogCancel>
 								<AlertDialogAction
-									className="bg-red-800 hover:bg-red-600"
+									className="bg-danger text-surface hover:bg-danger/90"
 									onClick={() => void handleRegenerateToken()}
 								>
 									Regenerate Token

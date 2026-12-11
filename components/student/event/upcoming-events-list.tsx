@@ -11,21 +11,16 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Badge } from "@/components/ui/badge";
+import { StatusChip } from "@/components/status-chip";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import type { Id } from "@/convex/_generated/dataModel";
 import { useTodayInNewYork } from "@/hooks/use-today-in-new-york";
-import { formatTime, parseLocalDate } from "@/lib/date-utils";
+import { formatTimeRange, parseLocalDate } from "@/lib/date-utils";
 import { eventPhase } from "@/lib/event-phase";
 import { testIds } from "@/lib/test-ids";
 import type { Event, EventSignup } from "@/lib/types";
-
-const signupStatusVariant = {
-	SCHEDULED: "default",
-	PENDING: "destructive",
-} as const;
 
 function formatShortDate(dateStr: string) {
 	return parseLocalDate(dateStr).toLocaleDateString("en-US", {
@@ -121,13 +116,7 @@ export function UpcomingEventsList({
 									<div className="flex items-start justify-between gap-2 mb-2">
 										<h3 className="font-medium text-sm">{event.title}</h3>
 										{signup && (
-											<Badge
-												variant={signupStatusVariant[signup.status]}
-												className="text-xs"
-												data-testid={testIds.signupStatus}
-											>
-												{signup.status}
-											</Badge>
+											<StatusChip status={signup.status} />
 										)}
 									</div>
 									<div className="space-y-1">
@@ -138,8 +127,7 @@ export function UpcomingEventsList({
 										<div className="flex items-center gap-2 text-xs text-muted-foreground">
 											<Clock className="h-3 w-3" />
 											<span>
-												{formatTime(event.startTime)} -{" "}
-												{formatTime(event.endTime)}
+												{formatTimeRange(event.startTime, event.endTime)}
 											</span>
 										</div>
 										<div className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -170,13 +158,7 @@ export function UpcomingEventsList({
 								<div className="flex items-start justify-between gap-2 mb-2">
 									<h3 className="font-medium text-sm">{event.title}</h3>
 									{signup && (
-										<Badge
-											variant={signupStatusVariant[signup.status]}
-											className="text-xs"
-											data-testid={testIds.signupStatus}
-										>
-											{signup.status}
-										</Badge>
+										<StatusChip status={signup.status} />
 									)}
 								</div>
 								<div className="space-y-1">
@@ -187,8 +169,7 @@ export function UpcomingEventsList({
 									<div className="flex items-center gap-2 text-xs text-muted-foreground">
 										<Clock className="h-3 w-3" />
 										<span>
-											{formatTime(event.startTime)} -{" "}
-											{formatTime(event.endTime)}
+											{formatTimeRange(event.startTime, event.endTime)}
 										</span>
 									</div>
 									<div className="flex items-center gap-2 text-xs text-muted-foreground">

@@ -29,7 +29,7 @@ import {
 } from "@/components/ui/popover";
 import type { Id } from "@/convex/_generated/dataModel";
 import { useTodayInNewYork } from "@/hooks/use-today-in-new-york";
-import { formatTime, parseLocalDate } from "@/lib/date-utils";
+import { formatTimeRange, parseLocalDate } from "@/lib/date-utils";
 import { eventPhase } from "@/lib/event-phase";
 import type { Event } from "@/lib/types";
 
@@ -265,7 +265,7 @@ export function EventManagementList({
 												<button
 													type="button"
 													onClick={() => onEventClick(event)}
-													className="text-left after:absolute after:inset-0 after:content-['']"
+													className="inline-flex min-h-11 items-center text-left after:absolute after:inset-0 after:content-['']"
 												>
 													{event.title}
 												</button>
@@ -310,8 +310,7 @@ export function EventManagementList({
 										<div className="flex items-center gap-2 text-muted-foreground">
 											<Clock className="h-3.5 w-3.5" />
 											<span>
-												{formatTime(event.startTime)} -{" "}
-												{formatTime(event.endTime)}
+												{formatTimeRange(event.startTime, event.endTime)}
 											</span>
 										</div>
 										<div className="flex items-center gap-2 text-muted-foreground">
@@ -347,7 +346,7 @@ export function EventManagementList({
 											<button
 												type="button"
 												onClick={() => onEventClick(event)}
-												className="text-left after:absolute after:inset-0 after:content-['']"
+												className="inline-flex min-h-11 items-center text-left after:absolute after:inset-0 after:content-['']"
 											>
 												{event.title}
 											</button>
@@ -392,8 +391,7 @@ export function EventManagementList({
 									<div className="flex items-center gap-2 text-muted-foreground">
 										<Clock className="h-3.5 w-3.5" />
 										<span>
-											{formatTime(event.startTime)} -{" "}
-											{formatTime(event.endTime)}
+											{formatTimeRange(event.startTime, event.endTime)}
 										</span>
 									</div>
 									<div className="flex items-center gap-2 text-muted-foreground">

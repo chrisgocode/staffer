@@ -4,132 +4,144 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --background: #fdfdfd;
-  --foreground: #000000;
-  --card: #fdfdfd;
-  --card-foreground: #000000;
-  --popover: #fcfcfc;
-  --popover-foreground: #000000;
-  --primary: #7033ff;
-  --primary-foreground: #ffffff;
-  --secondary: #edf0f4;
-  --secondary-foreground: #080808;
-  --muted: #f5f5f5;
-  --muted-foreground: #525252;
-  --accent: #e2ebff;
-  --accent-foreground: #1e69dc;
-  --destructive: #e54b4f;
-  --destructive-foreground: #ffffff;
-  --border: #e7e7ee;
-  --input: #ebebeb;
-  --ring: #000000;
-  --chart-1: #4ac885;
-  --chart-2: #7033ff;
-  --chart-3: #fd822b;
-  --chart-4: #3276e4;
-  --chart-5: #747474;
-  --radius: 1.4rem;
-  --sidebar: #f5f8fb;
-  --sidebar-foreground: #000000;
-  --sidebar-primary: #000000;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #ebebeb;
-  --sidebar-accent-foreground: #000000;
-  --sidebar-border: #ebebeb;
-  --sidebar-ring: #000000;
-  --font-sans: "Plus Jakarta Sans", "Plus Jakarta Sans Fallback";
-  --font-mono: "IBM Plex Mono", "IBM Plex Mono Fallback";
-  --font-serif: "Lora", "Lora Fallback";
+  --bg: #f7f6fb;
+  --surface: #ffffff;
+  --fg: #17151f;
+  --muted: #5f5b70;
+  --line: #e4e1ee;
+  --accent: #5646c6;
+  --accent-soft: #ece9fb;
+  --on-accent: #ffffff;
+  --ok: #1b7a4a;
+  --ok-soft: #e2f4ea;
+  --warn: #955300;
+  --warn-soft: #fbefd9;
+  --danger: #b8303a;
+  --danger-soft: #fbe5e7;
+  --scrim: #17151f;
+  --tint: color-mix(in srgb, var(--fg) 6%, var(--bg));
+  --radius: 0.625rem;
   --shadow-x: 0px;
   --shadow-y: 2px;
   --shadow-blur: 3px;
   --shadow-spread: 0px;
-  --shadow-opacity: 0.2;
-  --shadow-color: #000000;
+  --shadow-opacity: 0.12;
+  --shadow-color: var(--fg);
+  --staff-1: #3b6fd8;
+  --staff-2: #1e8a5e;
+  --staff-3: #8a4fd1;
+  --staff-4: #b97a0a;
+  --staff-5: #d1385f;
+  --staff-6: #0e8ca6;
+  --staff-7: #4a52d1;
+  --staff-8: #128a80;
+  --staff-9: #d1621c;
+  --staff-10: #c93c95;
+  --staff-11: #6b8f0f;
+  --staff-12: #b23fc9;
+  --staff-13: #6e48d6;
+  --staff-14: #1f7fc4;
+  --staff-15: #c93c3c;
 }
 
 .dark {
-  --background: #1a1b1e;
-  --foreground: #f0f0f0;
-  --card: #222327;
-  --card-foreground: #f0f0f0;
-  --popover: #222327;
-  --popover-foreground: #f0f0f0;
-  --primary: #8c5cff;
-  --primary-foreground: #ffffff;
-  --secondary: #2a2c33;
-  --secondary-foreground: #f0f0f0;
-  --muted: #2a2c33;
-  --muted-foreground: #a0a0a0;
-  --accent: #1e293b;
-  --accent-foreground: #79c0ff;
-  --destructive: #f87171;
-  --destructive-foreground: #ffffff;
-  --border: #33353a;
-  --input: #33353a;
-  --ring: #8c5cff;
-  --chart-1: #4ade80;
-  --chart-2: #8c5cff;
-  --chart-3: #fca5a5;
-  --chart-4: #5993f4;
-  --chart-5: #a0a0a0;
-  --sidebar: #161618;
-  --sidebar-foreground: #f0f0f0;
-  --sidebar-primary: #8c5cff;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #2a2c33;
-  --sidebar-accent-foreground: #8c5cff;
-  --sidebar-border: #33353a;
-  --sidebar-ring: #8c5cff;
-  --shadow-x: 0px;
-  --shadow-y: 2px;
-  --shadow-blur: 3px;
-  --shadow-spread: 0px;
-  --shadow-opacity: 0.2;
-  --shadow-color: #000000;
+  --bg: #121118;
+  --surface: #1b1a24;
+  --fg: #f0eef8;
+  --muted: #a9a5bc;
+  --line: #2e2c3b;
+  --accent: #a194ff;
+  --accent-soft: #2b2754;
+  --on-accent: #17151f;
+  --ok: #5fd08f;
+  --ok-soft: #15301f;
+  --warn: #f2b24e;
+  --warn-soft: #3a2a10;
+  --danger: #ff8e95;
+  --danger-soft: #3e1b1f;
+  --scrim: #000000;
+  --shadow-opacity: 0.4;
+  --staff-1: #7da5ff;
+  --staff-2: #52d39b;
+  --staff-3: #c09bff;
+  --staff-4: #f0b648;
+  --staff-5: #ff86a3;
+  --staff-6: #4ccbe4;
+  --staff-7: #9aa0ff;
+  --staff-8: #4bd0c3;
+  --staff-9: #ff9a5c;
+  --staff-10: #ff8ccb;
+  --staff-11: #b1d94b;
+  --staff-12: #e48cff;
+  --staff-13: #a58bff;
+  --staff-14: #5fb6ff;
+  --staff-15: #ff8585;
 }
 
 @theme inline {
-  --font-sans: "Plus Jakarta Sans", "Plus Jakarta Sans Fallback";
-  --font-mono: "IBM Plex Mono", "IBM Plex Mono Fallback";
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-destructive-foreground: var(--destructive-foreground);
-  --color-border: var(--border);
-  --color-input: var(--input);
-  --color-ring: var(--ring);
-  --color-chart-1: var(--chart-1);
-  --color-chart-2: var(--chart-2);
-  --color-chart-3: var(--chart-3);
-  --color-chart-4: var(--chart-4);
-  --color-chart-5: var(--chart-5);
+  --font-sans: var(--font-plus-jakarta), system-ui, sans-serif;
+  --text-*: initial;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5rem;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.75rem;
+  --text-3xl: 1.75rem;
+  --text-3xl--line-height: 2.125rem;
+  --text-4xl: 2.125rem;
+  --text-4xl--line-height: 2.5rem;
+  --color-surface: var(--surface);
+  --color-accent-soft: var(--accent-soft);
+  --color-on-accent: var(--on-accent);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-scrim: var(--scrim);
+  --color-background: var(--bg);
+  --color-foreground: var(--fg);
+  --color-card: var(--surface);
+  --color-card-foreground: var(--fg);
+  --color-popover: var(--surface);
+  --color-popover-foreground: var(--fg);
+  --color-primary: var(--accent);
+  --color-primary-foreground: var(--on-accent);
+  --color-secondary: var(--tint);
+  --color-secondary-foreground: var(--fg);
+  --color-muted: var(--tint);
+  --color-muted-foreground: var(--muted);
+  --color-accent: var(--tint);
+  --color-accent-foreground: var(--fg);
+  --color-destructive: var(--danger);
+  --color-destructive-foreground: var(--on-accent);
+  --color-border: var(--line);
+  --color-input: var(--line);
+  --color-ring: var(--accent);
+  --radius-*: initial;
   --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
+  --radius-md: var(--radius);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
-  --color-sidebar: var(--sidebar);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --font-serif: "Lora", "Lora Fallback";
-  /* computed shadow variables below - do not modify */
+  --radius-xl: var(--radius);
+  --color-staff-1: var(--staff-1);
+  --color-staff-2: var(--staff-2);
+  --color-staff-3: var(--staff-3);
+  --color-staff-4: var(--staff-4);
+  --color-staff-5: var(--staff-5);
+  --color-staff-6: var(--staff-6);
+  --color-staff-7: var(--staff-7);
+  --color-staff-8: var(--staff-8);
+  --color-staff-9: var(--staff-9);
+  --color-staff-10: var(--staff-10);
+  --color-staff-11: var(--staff-11);
+  --color-staff-12: var(--staff-12);
+  --color-staff-13: var(--staff-13);
+  --color-staff-14: var(--staff-14);
+  --color-staff-15: var(--staff-15);
   --shadow-2xs: var(--shadow-x) var(--shadow-y)
     color-mix(
       in srgb,
@@ -192,13 +204,12 @@
   * {
     @apply border-border outline-ring/50;
   }
-  body {
-    @apply bg-background text-foreground;
+  html {
+    -webkit-text-size-adjust: 100%;
   }
-}
-
-[data-description] {
-  color: var(--text-secondary-foreground) !important;
+  body {
+    @apply bg-background text-foreground tabular-nums;
+  }
 }
 
 .bg-stripe-pattern {
@@ -206,7 +217,7 @@
     45deg,
     transparent,
     transparent 10px,
-    rgba(0, 0, 0, 0.1) 10px,
-    rgba(0, 0, 0, 0.1) 20px
+    color-mix(in srgb, var(--fg) 10%, transparent) 10px,
+    color-mix(in srgb, var(--fg) 10%, transparent) 20px
   );
 }

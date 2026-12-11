@@ -25,7 +25,7 @@ import {
 function dayButtonClass(isSelected: boolean, hasPreferences: boolean) {
 	if (isSelected) return "border-primary bg-primary/5";
 
-	if (hasPreferences) return "border-amber-500/50 bg-amber-500/5";
+	if (hasPreferences) return "border-warn/50 bg-warn-soft";
 
 	return "border-border hover:border-muted-foreground/50";
 }
@@ -100,7 +100,10 @@ export function SchedulePreferencesSection({
 					</p>
 				</div>
 				<div className="space-y-2">
-					<Label className="text-sm font-medium text-muted-foreground">
+					<Label
+						htmlFor="preferences-semester"
+						className="text-sm font-medium text-muted-foreground"
+					>
 						Semester
 					</Label>
 					<Select
@@ -108,7 +111,7 @@ export function SchedulePreferencesSection({
 						onValueChange={setChosenSemester}
 						disabled={semesters.length === 0}
 					>
-						<SelectTrigger className="w-[180px]">
+						<SelectTrigger id="preferences-semester" className="w-[180px]">
 							<SelectValue placeholder="Select semester" />
 						</SelectTrigger>
 						<SelectContent>
@@ -181,10 +184,10 @@ function DaySummaryButton({
 			<div className="text-sm font-medium mb-1">{shortLabel}</div>
 			<div className="text-xs text-muted-foreground">
 				{preference.isFullDayOff && (
-					<span className="text-amber-600 font-medium">Off</span>
+					<span className="text-warn font-medium">Off</span>
 				)}
 				{!preference.isFullDayOff && blockCount > 0 && (
-					<span className="text-amber-600 font-medium">
+					<span className="text-warn font-medium">
 						{blockCount} block
 						{blockCount > 1 ? "s" : ""}
 					</span>

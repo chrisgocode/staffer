@@ -19,7 +19,7 @@ export function useScheduleData(semester: string) {
 
 		return scheduleData.shifts.map((shift, index) => {
 			const staffIndex = staffData.findIndex((s) => s._id === shift.userId);
-			const fallbackColor = "bg-gray-500/20 border-gray-500/50 text-foreground";
+			const fallbackColor = "bg-muted-foreground/20 border-muted-foreground/50 text-foreground";
 
 			return {
 				...shift,

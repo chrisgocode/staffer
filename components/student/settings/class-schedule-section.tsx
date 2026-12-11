@@ -123,7 +123,7 @@ export function ClassScheduleSection({
 						)}
 						<AlertDialog>
 							<AlertDialogTrigger asChild>
-								<Button variant="outline" size="sm">
+								<Button variant="outline" size="icon" aria-label="Delete class schedule">
 									<Trash2 className="h-4 w-4" />
 								</Button>
 							</AlertDialogTrigger>
@@ -138,7 +138,7 @@ export function ClassScheduleSection({
 								<AlertDialogFooter>
 									<AlertDialogCancel>Cancel</AlertDialogCancel>
 									<AlertDialogAction
-										className="bg-red-800 hover:bg-red-600"
+										className="bg-danger text-surface hover:bg-danger/90"
 										onClick={() => void handleScheduleDelete()}
 									>
 										Delete

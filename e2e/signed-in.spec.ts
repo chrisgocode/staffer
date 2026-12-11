@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import { seedEvent, seedSemester, seedStaffSchedule } from "./convex";
 import { expect, expectMobileBasics, test } from "./fixtures";
 
 test("a signed-in student reaches the student home", async ({ signIn }) => {
@@ -32,3 +34,86 @@ test("a signed-in admin reaches the admin home", async ({ signIn }) => {
 
 	await expectMobileBasics(page);
 });
+
+test("a student's schedule page meets the mobile basics", async ({
+	signIn,
+}) => {
+	const { page, email } = await signIn("student");
+	const admin = await signIn("admin");
+	await seedSemester(admin.email);
+
+	await seedStaffSchedule(admin.email, {
+		shifts: [
+			{
+				staffEmail: email,
+				dayOfWeek: 1,
+				startTime: "09:00",
+				endTime: "13:00",
+			},
+		],
+	});
+
+	await page.goto("/student/schedule");
+	await expect(page.getByText("Loading")).toBeHidden();
+
+	await expectMobileBasics(page);
+});
+
+test("a student's settings page meets the mobile basics", async ({
+	signIn,
+}) => {
+	const { page } = await signIn("student");
+
+	await page.goto("/student/settings");
+	await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+
+	await expectMobileBasics(page);
+});
+
+test("an admin's schedule page meets the mobile basics", async ({
+	signIn,
+}) => {
+	const { page, email } = await signIn("admin");
+	const student = await signIn("student");
+	await seedSemester(email);
+
+	await seedStaffSchedule(email, {
+		shifts: [
+			{
+				staffEmail: student.email,
+				dayOfWeek: 1,
+				startTime: "09:00",
+				endTime: "13:00",
+			},
+		],
+	});
+
+	await page.goto("/admin/schedule");
+	await expect(page.getByText("Loading")).toBeHidden();
+
+	await expectMobileBasics(page);
+});
+
+test("an admin's settings page meets the mobile basics", async ({ signIn }) => {
+	const { page } = await signIn("admin");
+
+	await page.goto("/admin/settings");
+	await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+
+	await expectMobileBasics(page);
+});
+
+for (const role of ["eventManager", "admin"] as const) {
+	test(`an event's page meets the mobile basics for an ${role}`, async ({
+		signIn,
+	}) => {
+		const { page, email } = await signIn(role);
+		const title = `Open House ${randomUUID().slice(0, 8)}`;
+		const eventId = await seedEvent(email, { title });
+
+		await page.goto(`/admin/event/${eventId}`);
+		await expect(page.getByText(title, { exact: true })).toBeVisible();
+
+		await expectMobileBasics(page);
+	});
+}
