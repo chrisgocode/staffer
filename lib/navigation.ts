@@ -27,24 +27,21 @@ const ADMIN_TABS: readonly NavigationTab[] = [
 ];
 
 export function navigationTabs(kind: AccessKind): readonly NavigationTab[] {
-	switch (kind) {
-		case "student":
-			return Object.values(STUDENT_TABS);
-		case "eventManager":
-			return [
-				STUDENT_TABS.home,
-				STUDENT_TABS.events,
-				STUDENT_TABS.schedule,
-				MANAGE_TAB,
-				STUDENT_TABS.me,
-			];
-		case "admin":
-			return ADMIN_TABS;
-		case "loading":
-		case "signedOut":
-		case "revoked":
-			return [];
+	if (kind === "student") return Object.values(STUDENT_TABS);
+
+	if (kind === "eventManager") {
+		return [
+			STUDENT_TABS.home,
+			STUDENT_TABS.events,
+			STUDENT_TABS.schedule,
+			MANAGE_TAB,
+			STUDENT_TABS.me,
+		];
 	}
+
+	if (kind === "admin") return ADMIN_TABS;
+
+	return [];
 }
 
 export function currentTab(

@@ -1,138 +1,15 @@
-"use client";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
 
-import { useQuery } from "convex/react";
-import { useRouter, useSearchParams } from "next/navigation";
-import { useMemo } from "react";
-import { EventCalendar } from "@/components/event-calendar";
-import { EventDetailDialog } from "@/components/student/event/event-detail-dialog";
-import { UpcomingEventsList } from "@/components/student/event/upcoming-events-list";
-import { StudentHeader } from "@/components/student/student-header";
-import { api } from "@/convex/_generated/api";
-import { useCalendarPreferences } from "@/hooks/use-calendar-preferences";
-import type { Event } from "@/lib/types";
-
-export default function StudentDashboard() {
-	const router = useRouter();
-	const searchParams = useSearchParams();
-
-	const user = useQuery(api.users.getCurrentUser);
-
-	const rawEvents = useQuery(api.events.listEvents, {});
-
-	const events = useMemo(() => rawEvents ?? [], [rawEvents]);
-
-	const userSignups =
-		useQuery(api.signups.getUserSignups, {}) ?? [];
-
-	const eventSignupsData = useQuery(
-		api.signups.getPublicEventSignupsBatch,
-		events.length > 0
-			? { eventIds: events.map((e) => e._id) }
-			: "skip",
-	);
-
-	const eventSignups = useMemo(() => {
-		return eventSignupsData ?? {};
-	}, [eventSignupsData]);
-
-	const isLoading = user === undefined;
-
-	const {
-		isCalendarEnlarged,
-		calendarView,
-		handleEnlargeToggle,
-		handleViewChange,
-	} = useCalendarPreferences(user?.preferences?.ui?.calendar);
-
-	const eventId = searchParams.get("id");
-
-	const selectedEvent = useMemo(() => {
-		if (!eventId || events.length === 0) return null;
-
-		return events.find((e) => e._id === eventId) ?? null;
-	}, [eventId, events]);
-
-	const dialogOpen = !!selectedEvent;
-
-	if (isLoading) {
-		return (
-			<div className="flex min-h-screen items-center justify-center">
-				<div className="text-muted-foreground">Loading...</div>
-			</div>
-		);
-	}
-
-	const handleEventClick = (event: Event) => {
-		router.push(`/student?id=${event._id}`, { scroll: false });
-	};
-
-	const handleDialogClose = (open: boolean) => {
-		if (!open) {
-			router.push("/student", { scroll: false });
-		}
-	};
-
+export default function StudentHomePage() {
 	return (
-		<div className="min-h-screen bg-background">
-			<StudentHeader />
-			<main className="container mx-auto px-4 py-8">
-				<div className="mb-6">
-					<h2 className="text-3xl font-bold tracking-tight mb-2">Dashboard</h2>
-					<p className="text-muted-foreground">
-						Sign up for Newbury Center events!
-					</p>
-				</div>
-				{isCalendarEnlarged ? (
-					<div className="space-y-6">
-						<div className="w-full">
-							<EventCalendar
-								events={events}
-								onEventClick={handleEventClick}
-								isEnlarged={isCalendarEnlarged}
-								onEnlargeToggle={handleEnlargeToggle}
-								eventSignups={eventSignups}
-								view={calendarView}
-								onViewChange={handleViewChange}
-							/>
-						</div>
-						<div className="w-full">
-							<UpcomingEventsList
-								events={events}
-								signups={userSignups}
-								onEventClick={handleEventClick}
-								isEnlarged={isCalendarEnlarged}
-							/>
-						</div>
-					</div>
-				) : (
-					<div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-						<div className="lg:col-span-2">
-							<EventCalendar
-								events={events}
-								onEventClick={handleEventClick}
-								isEnlarged={isCalendarEnlarged}
-								onEnlargeToggle={handleEnlargeToggle}
-								eventSignups={eventSignups}
-								view={calendarView}
-								onViewChange={handleViewChange}
-							/>
-						</div>
-						<div>
-							<UpcomingEventsList
-								events={events}
-								signups={userSignups}
-								onEventClick={handleEventClick}
-								isEnlarged={isCalendarEnlarged}
-							/>
-						</div>
-					</div>
-				)}
-			</main>
-			<EventDetailDialog
-				event={selectedEvent}
-				open={dialogOpen}
-				onOpenChange={handleDialogClose}
-			/>
+		<div className="space-y-4">
+			<p className="text-muted-foreground">
+				Your next shift and signups will show up here.
+			</p>
+			<Button asChild>
+				<Link href="/student/events">Browse events</Link>
+			</Button>
 		</div>
 	);
 }

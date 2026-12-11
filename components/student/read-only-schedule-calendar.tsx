@@ -172,7 +172,6 @@ export function ReadOnlyScheduleCalendar() {
 					<div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
 						<div className="flex flex-col gap-3 sm:flex-row sm:items-center">
 							<div>
-								<h1 className="text-3xl font-semibold">Schedule</h1>
 								<p className="text-sm text-muted-foreground">
 									Published weekly staffing coverage
 								</p>
