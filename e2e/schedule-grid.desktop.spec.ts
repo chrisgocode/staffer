@@ -6,6 +6,7 @@ import {
 	expectShiftTimes,
 	gridPoint,
 	mouseDrag,
+	openOwnSchedule,
 	touchDrag,
 	touchTap,
 } from "./flows";
@@ -24,19 +25,26 @@ test("an admin places a staff member by touch, resizes the shift and deletes it 
 }) => {
 	const admin = await signIn("admin");
 	const staff = await signIn("student");
-	await seedSemester(admin.email);
-	await admin.page.goto("/admin/schedule");
+	const semester = await seedSemester(admin.email);
+	await openOwnSchedule(admin.page, semester);
 
 	const { page } = admin;
-	const shift = page.getByTestId(testIds.scheduleShift);
 
-	await touchDrag(
-		page,
-		await centerOf(
-			page.getByTestId(testIds.staffMember).filter({ hasText: staff.name }).first(),
-		),
-		await gridPoint(page, "Wednesday", 10),
-	);
+	const shift = page
+		.getByTestId(testIds.scheduleShift)
+		.filter({ hasText: staff.name });
+
+	await expect(async () => {
+		await touchDrag(
+			page,
+			await centerOf(
+				page.getByTestId(testIds.staffMember).filter({ hasText: staff.name }),
+			),
+			await gridPoint(page, "Wednesday", 10),
+		);
+
+		await expect(shift).toHaveCount(1, { timeout: 2000 });
+	}).toPass();
 
 	await expect(page.getByText(/^Edited by/)).toBeVisible();
 
@@ -77,7 +85,7 @@ test("an admin moves a shift to another day with the mouse", async ({
 }) => {
 	const admin = await signIn("admin");
 	const staff = await signIn("student");
-	await seedSemester(admin.email);
+	const semester = await seedSemester(admin.email);
 
 	await seedStaffSchedule(admin.email, {
 		shifts: [
@@ -90,10 +98,13 @@ test("an admin moves a shift to another day with the mouse", async ({
 		],
 	});
 
-	await admin.page.goto("/admin/schedule");
+	await openOwnSchedule(admin.page, semester);
 
 	const { page } = admin;
-	const shift = page.getByTestId(testIds.scheduleShift);
+
+	const shift = page
+		.getByTestId(testIds.scheduleShift)
+		.filter({ hasText: staff.name });
 
 	await expectShiftTimes(page, shift, { start: "10:00 AM", end: "12:00 PM" });
 
@@ -105,7 +116,10 @@ test("an admin moves a shift to another day with the mouse", async ({
 
 	await expectShiftTimes(
 		page,
-		page.getByRole("region", { name: "Thursday" }).getByTestId(testIds.scheduleShift),
+		page
+			.getByRole("region", { name: "Thursday" })
+			.getByTestId(testIds.scheduleShift)
+			.filter({ hasText: staff.name }),
 		{ start: "2:00 PM", end: "4:00 PM" },
 	);
 });
