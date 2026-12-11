@@ -1,6 +1,7 @@
 import type { Id } from "@/convex/_generated/dataModel";
 import type { BlockedTimeRange } from "@/lib/schedule-conflict-utils";
-import { getShiftPosition, timeSlots } from "@/lib/schedule-utils";
+import type { ResizeEdge } from "@/lib/schedule-interaction";
+import { daysOfWeek, getShiftPosition, timeSlots } from "@/lib/schedule-utils";
 import { calculateShiftLayout } from "@/lib/shift-layout-utils";
 import type { DropPreview, Shift } from "@/lib/types";
 import { BlockedTimeOverlay } from "./BlockedTimeOverlay";
@@ -16,15 +17,12 @@ interface DayColumnProps {
 	tempShift: Shift | null;
 	blockedRanges: BlockedTimeRange[] | null;
 	containerRef?: React.RefObject<HTMLDivElement | null>;
-	onDragOver: (e: React.DragEvent) => void;
-	onDragLeave: () => void;
-	onDrop: (e: React.DragEvent) => void;
-	onShiftDragStart: (e: React.DragEvent, shift: Shift) => void;
-	onShiftDragEnd: () => void;
-	onShiftClick: (e: React.MouseEvent, shiftId: Id<"staffShifts">) => void;
-	onShiftDelete: (e: React.MouseEvent, shiftId: Id<"staffShifts">) => void;
-	onMouseDownTop: (e: React.MouseEvent, shift: Shift) => void;
-	onMouseDownBottom: (e: React.MouseEvent, shift: Shift) => void;
+	onShiftPointerDown: (e: React.PointerEvent<HTMLElement>, shift: Shift) => void;
+	onResizePointerDown: (
+		e: React.PointerEvent<HTMLElement>,
+		shift: Shift,
+		edge: ResizeEdge,
+	) => void;
 }
 
 export function DayColumn({
@@ -36,26 +34,18 @@ export function DayColumn({
 	tempShift,
 	blockedRanges,
 	containerRef,
-	onDragOver,
-	onDragLeave,
-	onDrop,
-	onShiftDragStart,
-	onShiftDragEnd,
-	onShiftClick,
-	onShiftDelete,
-	onMouseDownTop,
-	onMouseDownBottom,
+	onShiftPointerDown,
+	onResizePointerDown,
 }: DayColumnProps) {
 	const dayShifts = shifts.filter((shift) => shift.dayOfWeek === dayIndex);
 
 	const shiftLayouts = calculateShiftLayout(shifts, dayIndex);
 
 	return (
-		<div
+		<section
+			aria-label={daysOfWeek[dayIndex]}
+			data-day-index={dayIndex}
 			className="relative border-l border-border"
-			onDragOver={onDragOver}
-			onDragLeave={onDragLeave}
-			onDrop={onDrop}
 		>
 			{timeSlots.map((time, index) => (
 				<div
@@ -110,16 +100,14 @@ export function DayColumn({
 								isDragging={isDragging}
 								isMoving={isMoving}
 								layout={shiftLayouts.get(shift._id)}
-								onDragStart={onShiftDragStart}
-								onDragEnd={onShiftDragEnd}
-								onClick={(e) => onShiftClick(e, shift._id)}
-								onDelete={onShiftDelete}
-								onMouseDownTop={onMouseDownTop}
-								onMouseDownBottom={onMouseDownBottom}
+								onPointerDown={(e) => onShiftPointerDown(e, shift)}
+								onResizePointerDown={(e, edge) =>
+									onResizePointerDown(e, shift, edge)
+								}
 							/>
 						);
 					})}
 			</div>
-		</div>
+		</section>
 	);
 }

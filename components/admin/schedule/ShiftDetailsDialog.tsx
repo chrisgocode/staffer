@@ -1,6 +1,8 @@
+import { Button } from "@/components/ui/button";
 import {
 	Dialog,
 	DialogContent,
+	DialogFooter,
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/dialog";
@@ -12,6 +14,7 @@ interface ShiftDetailsDialogProps {
 	shift: Shift | null;
 	isOpen: boolean;
 	onClose: () => void;
+	onDelete?: (shift: Shift) => void;
 }
 
 const dayNames = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
@@ -20,6 +23,7 @@ export function ShiftDetailsDialog({
 	shift,
 	isOpen,
 	onClose,
+	onDelete,
 }: ShiftDetailsDialogProps) {
 	return (
 		<Dialog open={isOpen} onOpenChange={onClose}>
@@ -73,6 +77,13 @@ export function ShiftDetailsDialog({
 								{calculateDuration(shift.startTime, shift.endTime)}
 							</p>
 						</div>
+						{onDelete && (
+							<DialogFooter>
+								<Button variant="destructive" onClick={() => onDelete(shift)}>
+									Delete shift
+								</Button>
+							</DialogFooter>
+						)}
 					</div>
 				)}
 			</DialogContent>

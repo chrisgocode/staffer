@@ -8,8 +8,7 @@ import { useDraftActions } from "@/hooks/use-draft-actions";
 import { useScheduleData } from "@/hooks/use-schedule-data";
 import { useScheduleDraft } from "@/hooks/use-schedule-draft";
 import { useScheduleInteraction } from "@/hooks/use-schedule-interaction";
-import { useShiftDragDrop } from "@/hooks/use-shift-drag-drop";
-import { useShiftResize } from "@/hooks/use-shift-resize";
+import { useSchedulePointer } from "@/hooks/use-schedule-pointer";
 import { blockedRangesByWeekday } from "@/lib/schedule-conflict-utils";
 import { summarizeDraft } from "@/lib/schedule-draft";
 import { scheduleEditorView } from "@/lib/schedule-editor-view";
@@ -83,22 +82,21 @@ export function StaffScheduleCalendar() {
 		discardDraft,
 	});
 
-	const { interaction, dispatch, getInteraction } = useScheduleInteraction();
+	const store = useScheduleInteraction();
+	const { interaction } = store;
 
-	const dragDropHandlers = useShiftDragDrop({
-		interaction,
-		dispatch,
+	const handleShiftTap = (shiftId: string) => {
+		setRaisedShiftId(shiftId);
+		const shift = shifts.find((s) => s._id === shiftId);
+
+		if (shift) setSelectedShift(shift);
+	};
+
+	const pointer = useSchedulePointer({
+		store,
 		shifts,
 		onShiftsChange: setShifts,
-		staffMembers,
-		semesterDates,
-	});
-
-	const resizeHandlers = useShiftResize({
-		getInteraction,
-		dispatch,
-		shifts,
-		onShiftsChange: setShifts,
+		onShiftTap: handleShiftTap,
 		staffMembers,
 		semesterDates,
 	});
@@ -115,29 +113,9 @@ export function StaffScheduleCalendar() {
 		[staffMember, selectedSemester, semesterDates],
 	);
 
-	const handleShiftClick = (shiftId: string) => {
-		setRaisedShiftId(shiftId);
-		const shift = shifts.find((s) => s._id === shiftId);
-
-		if (shift) setSelectedShift(shift);
-	};
-
-	const handleDayDragOver = (e: React.DragEvent, dayIndex: number) => {
-		e.preventDefault();
-		e.dataTransfer.dropEffect =
-			interaction.kind === "movingShift" ? "move" : "copy";
-
-		const rect = e.currentTarget.getBoundingClientRect();
-		dragDropHandlers.handleDayDragOver(e, dayIndex, rect);
-	};
-
-	const handleDayDrop = (e: React.DragEvent, dayIndex: number) => {
-		e.preventDefault();
-		dragDropHandlers.handleDayDrop(dayIndex);
-	};
-
-	const handleDeleteShift = (shiftId: string) => {
-		setShifts(shifts.filter((s) => s._id !== shiftId));
+	const handleDeleteShift = (shift: Shift) => {
+		setShifts(shifts.filter((s) => s._id !== shift._id));
+		setSelectedShift(null);
 	};
 
 	const summary = summarizeDraft(shifts, publishedShifts);
@@ -170,34 +148,23 @@ export function StaffScheduleCalendar() {
 						onDiscard={() => void discard()}
 					/>
 
-					<div className="grid grid-cols-1 gap-6 lg:grid-cols-[280px_1fr]">
+					<div
+						className="grid grid-cols-1 gap-6 lg:grid-cols-[280px_1fr]"
+						{...pointer.trackerProps}
+					>
 						<StaffSidebar
 							staffMembers={staffMembers}
 							shifts={shifts}
-							onDragStart={dragDropHandlers.handleStaffDragStart}
-							onDragEnd={dragDropHandlers.handleStaffDragEnd}
+							onPointerDown={pointer.startStaffDrag}
 						/>
 
 						<ScheduleGrid
 							shifts={shifts}
 							{...gridViewOf(interaction)}
 							blockedRanges={blockedRangesOfInteractingStaffMember}
-							containerRef={resizeHandlers.containerRef}
-							onDeleteShift={({ shiftId }) => handleDeleteShift(shiftId)}
-							onShiftClick={handleShiftClick}
-							onShiftDragStart={(e, shift) =>
-								dragDropHandlers.handleShiftDragStart(shift)
-							}
-							onShiftDragEnd={dragDropHandlers.handleShiftDragEnd}
-							onDayDragOver={handleDayDragOver}
-							onDayDragLeave={dragDropHandlers.handleDayDragLeave}
-							onDayDrop={handleDayDrop}
-							onMouseDownTop={(e, shift, edge) =>
-								resizeHandlers.handleMouseDown(e, shift, edge)
-							}
-							onMouseDownBottom={(e, shift, edge) =>
-								resizeHandlers.handleMouseDown(e, shift, edge)
-							}
+							containerRef={pointer.containerRef}
+							onShiftPointerDown={pointer.startShiftPress}
+							onResizePointerDown={pointer.startResize}
 						/>
 					</div>
 				</div>
@@ -207,6 +174,7 @@ export function StaffScheduleCalendar() {
 				shift={selectedShift}
 				isOpen={selectedShift !== null}
 				onClose={() => setSelectedShift(null)}
+				onDelete={handleDeleteShift}
 			/>
 		</div>
 	);

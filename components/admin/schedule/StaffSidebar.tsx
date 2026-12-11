@@ -1,11 +1,11 @@
 import { GripVertical } from "lucide-react";
+import { testIds } from "@/lib/test-ids";
 import type { Shift, StaffMember } from "@/lib/types";
 
 interface StaffSidebarProps {
 	staffMembers: StaffMember[];
 	shifts: Shift[];
-	onDragStart: (staff: StaffMember) => void;
-	onDragEnd: () => void;
+	onPointerDown: (e: React.PointerEvent<HTMLElement>, staff: StaffMember) => void;
 }
 
 function calculateStaffHours(userId: string, shifts: Shift[]): number {
@@ -61,8 +61,7 @@ function calculateStaffHours(userId: string, shifts: Shift[]): number {
 export function StaffSidebar({
 	staffMembers,
 	shifts,
-	onDragStart,
-	onDragEnd,
+	onPointerDown,
 }: StaffSidebarProps) {
 	return (
 		<div className="space-y-2">
@@ -76,13 +75,9 @@ export function StaffSidebar({
 					return (
 						<div
 							key={staff._id}
-							draggable
-							onDragStart={(e) => {
-								onDragStart(staff);
-								e.dataTransfer.effectAllowed = "copy";
-							}}
-							onDragEnd={onDragEnd}
-							className={`flex items-center gap-2 p-3 rounded-lg border ${staff.color} cursor-grab active:cursor-grabbing hover:scale-[1.02] transition-transform`}
+							data-testid={testIds.staffMember}
+							onPointerDown={(e) => onPointerDown(e, staff)}
+							className={`flex touch-none select-none items-center gap-2 p-3 rounded-lg border ${staff.color} cursor-grab active:cursor-grabbing hover:scale-[1.02] transition-transform`}
 						>
 							<GripVertical className="h-4 w-4 text-muted-foreground" />
 							<div className="flex-1">
