@@ -10,6 +10,19 @@ import {
 
 const student = { isStudent: true, hasSignup: false };
 const studentWithSignup = { isStudent: true, hasSignup: true };
+
+const studentWithScheduledSignup = {
+	isStudent: true,
+	hasSignup: true,
+	signupStatus: "SCHEDULED",
+} as const;
+
+const studentWithPendingSignup = {
+	isStudent: true,
+	hasSignup: true,
+	signupStatus: "PENDING",
+} as const;
+
 const staffMember = { isStudent: false, hasSignup: true };
 
 const openEvent = { startTime: "10:00", endTime: "14:00", spotsAvailable: 3 };
@@ -134,6 +147,38 @@ describe("what the dialog shows in each mode", () => {
 			submitLabel: "Update Signup",
 			submitEnabled: true,
 		});
+	});
+
+	test("editing a scheduled signup warns that saving requests approval again", () => {
+		expect(
+			eventDialogView(editedWithTwoSlots, studentWithScheduledSignup, openEvent),
+		).toMatchObject({
+			reapprovalWarning:
+				"You are scheduled for this event. Changing your times sends your signup back for approval and gives up your spot until an admin confirms it again.",
+			submitLabel: "Update and Request Approval",
+		});
+	});
+
+	test("editing a pending signup has no warning and keeps the plain update button", () => {
+		expect(
+			eventDialogView(editedWithTwoSlots, studentWithPendingSignup, openEvent),
+		).toMatchObject({
+			reapprovalWarning: null,
+			submitLabel: "Update Signup",
+		});
+	});
+
+	test("a scheduled signup shows no warning until the student starts editing", () => {
+		for (const state of [run(), run({ type: "cancelSignupPressed" })]) {
+			expect(
+				eventDialogView(state, studentWithScheduledSignup, openEvent)
+					.reapprovalWarning,
+			).toBeNull();
+		}
+	});
+
+	test("signing up shows no warning", () => {
+		expect(eventDialogView(run(), student, openEvent).reapprovalWarning).toBeNull();
 	});
 
 	test("confirming a cancellation keeps the summary and asks 'Are you sure?'", () => {
