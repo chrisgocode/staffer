@@ -32,19 +32,19 @@ const ZERO_PADDED_SHIFT_TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 function assertValidShift(dayOfWeek: number, startTime: string, endTime: string) {
 	if (!Number.isInteger(dayOfWeek) || dayOfWeek < 0 || dayOfWeek > 4) {
-		throw new Error(
+		throw new ConvexError(
 			`Invalid dayOfWeek: ${dayOfWeek}. Must be an integer between 0 (Monday) and 4 (Friday).`,
 		);
 	}
 
 	for (const time of [startTime, endTime]) {
 		if (!ZERO_PADDED_SHIFT_TIME.test(time)) {
-			throw new Error(`Invalid shift time: ${time}. Expected HH:MM.`);
+			throw new ConvexError(`Invalid shift time: ${time}. Expected HH:MM.`);
 		}
 	}
 
 	if (startTime >= endTime) {
-		throw new Error("Shift must end after it starts");
+		throw new ConvexError("Shift must end after it starts");
 	}
 }
 
@@ -443,13 +443,13 @@ export const publishSchedule = mutation({
 			const user = await ctx.db.get("users", shift.userId);
 
 			if (!user) {
-				throw new Error(`User not found: ${shift.userId}`);
+				throw new ConvexError(`User not found: ${shift.userId}`);
 			}
 
 			const access = await getUserAccess(ctx, user);
 
 			if (access?.status !== "ACTIVE" || access.role !== "STUDENT") {
-				throw new Error("Shifts can only be assigned to active students");
+				throw new ConvexError("Shifts can only be assigned to active students");
 			}
 
 			const classBlockedRanges = getClassBlockedRanges(
@@ -459,7 +459,7 @@ export const publishSchedule = mutation({
 			);
 
 			if (doesShiftConflict(shift.startTime, shift.endTime, classBlockedRanges)) {
-				throw new Error(
+				throw new ConvexError(
 					`Shift conflicts with class time for ${user.name} on ${weekdayNamesForErrors[dayOfWeek]} ${shift.startTime}-${shift.endTime}`,
 				);
 			}

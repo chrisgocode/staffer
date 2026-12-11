@@ -44,11 +44,11 @@ function validTimeslotsInTimeOrder(
 		assertTime(slot.endTime);
 
 		if (slot.startTime < event.startTime || slot.endTime > event.endTime) {
-			throw new Error("Time slot must be within event duration");
+			throw new ConvexError("Time slot must be within event duration");
 		}
 
 		if (slot.startTime >= slot.endTime) {
-			throw new Error("Time slot start must be before end time");
+			throw new ConvexError("Time slot start must be before end time");
 		}
 	}
 
@@ -72,7 +72,7 @@ export const signupForEvent = mutation({
 		const event = await ctx.db.get("events", args.eventId);
 
 		if (!event) {
-			throw new Error("Event not found");
+			throw new ConvexError("Event not found");
 		}
 
 		assertStudentsCanStillChangeSignups(event);
@@ -87,7 +87,7 @@ export const signupForEvent = mutation({
 			.unique();
 
 		if (existingSignup) {
-			throw new Error("You have already signed up for this event");
+			throw new ConvexError("You have already signed up for this event");
 		}
 
 		return await ctx.db.insert("signups", {
@@ -114,17 +114,17 @@ export const editSignupEvent = mutation({
 		const signup = await ctx.db.get("signups", args.signupId);
 
 		if (!signup) {
-			throw new Error("Signup not found");
+			throw new ConvexError("Signup not found");
 		}
 
 		if (signup.studentId !== userId) {
-			throw new Error("You can only edit your own signups");
+			throw new ConvexError("You can only edit your own signups");
 		}
 
 		const event = await ctx.db.get("events", signup.eventId);
 
 		if (!event) {
-			throw new Error("Event not found");
+			throw new ConvexError("Event not found");
 		}
 
 		assertStudentsCanStillChangeSignups(event);
@@ -154,11 +154,11 @@ export const cancelSignup = mutation({
 		const signup = await ctx.db.get("signups", args.signupId);
 
 		if (!signup) {
-			throw new Error("Signup not found");
+			throw new ConvexError("Signup not found");
 		}
 
 		if (signup.studentId !== userId) {
-			throw new Error("You can only cancel your own signups");
+			throw new ConvexError("You can only cancel your own signups");
 		}
 
 		const eventStillExists = await ctx.db.get("events", signup.eventId);
@@ -248,14 +248,14 @@ export const getEventSignups = query({
 		const event = await ctx.db.get("events", args.eventId);
 
 		if (!event) {
-			throw new Error("Event not found");
+			throw new ConvexError("Event not found");
 		}
 
 		const canSeeAllSignups =
 			(await isEventManager(ctx)) || event.createdBy === identity.user._id;
 
 		if (!canSeeAllSignups) {
-			throw new Error("You are not authorized to view signups for this event");
+			throw new ConvexError("You are not authorized to view signups for this event");
 		}
 
 		return await signupsWithStudentImages(ctx, args.eventId);
@@ -454,13 +454,13 @@ export const confirmSignup = mutation({
 		const signup = await ctx.db.get("signups", args.signupId);
 
 		if (!signup) {
-			throw new Error("Signup not found");
+			throw new ConvexError("Signup not found");
 		}
 
 		const event = await ctx.db.get("events", signup.eventId);
 
 		if (!event) {
-			throw new Error("Event not found");
+			throw new ConvexError("Event not found");
 		}
 
 		if (signup.status !== "SCHEDULED" && args.confirmed) {
@@ -487,7 +487,7 @@ export const deleteSignup = mutation({
 		const signup = await ctx.db.get("signups", args.signupId);
 
 		if (!signup) {
-			throw new Error("Signup not found");
+			throw new ConvexError("Signup not found");
 		}
 
 		await ctx.db.delete("signups", args.signupId);

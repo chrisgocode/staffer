@@ -66,7 +66,7 @@ export async function getActiveIdentity(
 export async function requireActiveUser(ctx: Ctx): Promise<ActiveIdentity> {
 	const identity = await getActiveIdentity(ctx);
 
-	if (!identity) throw new Error("Active access required");
+	if (!identity) throw new ConvexError("Active access required");
 
 	return identity;
 }
@@ -75,7 +75,7 @@ export async function requireStudent(ctx: Ctx): Promise<ActiveIdentity> {
 	const identity = await requireActiveUser(ctx);
 
 	if (identity.access.role !== "STUDENT") {
-		throw new Error("Student access required");
+		throw new ConvexError("Student access required");
 	}
 
 	return identity;
@@ -85,7 +85,7 @@ export async function requireAdmin(ctx: Ctx): Promise<ActiveIdentity> {
 	const identity = await requireActiveUser(ctx);
 
 	if (identity.access.role !== "ADMIN") {
-		throw new Error("Admin access required");
+		throw new ConvexError("Admin access required");
 	}
 
 	return identity;
