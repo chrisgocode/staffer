@@ -11,15 +11,13 @@ test("a signed-in student reaches the student home", async ({ signIn }) => {
 	await expectMobileBasics(page);
 });
 
-test("a signed-in event manager reaches the event management home", async ({
+test("a signed-in event manager reaches the student home", async ({
 	signIn,
 }) => {
 	const { page } = await signIn("eventManager");
 
-	await expect(page).toHaveURL("/admin");
-	await expect(
-		page.getByRole("button", { name: "Create new event" }),
-	).toBeVisible();
+	await expect(page).toHaveURL("/student");
+	await expect(page.getByRole("link", { name: "Manage" })).toBeVisible();
 
 	await expectMobileBasics(page);
 });

@@ -171,7 +171,7 @@ const ACCOUNTS = {
 		slug: "event-manager",
 		name: "E2E Event Manager",
 		grant: { role: "STUDENT", canManageEvents: true },
-		home: "/admin",
+		home: "/student",
 	},
 	admin: {
 		slug: "admin",
