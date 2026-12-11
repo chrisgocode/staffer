@@ -970,6 +970,7 @@ describe("pending signup count", () => {
 
 	test("an event manager sees the same count as an admin", async () => {
 		const { t, student, eventId } = await setup();
+
 		const manager = await signIn(t, {
 			name: "Mia Manager",
 			role: "STUDENT",
