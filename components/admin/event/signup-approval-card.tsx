@@ -41,13 +41,13 @@ export function SignupApprovalCard({
 						)}
 					</Avatar>
 					<div className="flex-1 min-w-0">
-						<div className="flex items-start justify-between gap-2 mb-2">
-							<div className="min-w-0">
+						<div className="mb-2 flex flex-col items-start gap-2">
+							<div className="min-w-0 max-w-full">
 								<h3 className="font-semibold text-base">
 									{signup.studentName}
 								</h3>
 								<div className="flex items-center gap-1.5 text-sm text-muted-foreground">
-									<Mail className="h-3.5 w-3.5" />
+									<Mail className="h-3.5 w-3.5 shrink-0" />
 									<span className="truncate">{signup.studentEmail}</span>
 								</div>
 							</div>
@@ -60,7 +60,7 @@ export function SignupApprovalCard({
 										key={`${slot.startTime}-${slot.endTime}`}
 										className="flex items-center gap-1.5 text-sm"
 									>
-										<Clock className="h-3.5 w-3.5 text-muted-foreground" />
+										<Clock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
 										<span className="text-muted-foreground">
 											{timeslots.length > 1 ? `Timeslot ${index + 1}: ` : ""}
 											{formatTimeRange(slot.startTime, slot.endTime)}
@@ -70,7 +70,7 @@ export function SignupApprovalCard({
 							</div>
 						) : (
 							<div className="flex items-center gap-1.5 text-sm mb-3">
-								<Clock className="h-3.5 w-3.5 text-muted-foreground" />
+								<Clock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
 								<span className="text-muted-foreground">
 									Full event: {formatTimeRange(eventStartTime, eventEndTime)}
 								</span>
