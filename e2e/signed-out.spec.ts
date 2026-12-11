@@ -33,9 +33,7 @@ test("the sign-in page meets the mobile basics", async ({ page }) => {
 
 test("the access denied page meets the mobile basics", async ({ page }) => {
 	await page.goto("/unauthorized");
-	await expect(
-		page.getByRole("button", { name: "Sign out and try again" }),
-	).toBeVisible();
+	await expect(page.getByRole("link", { name: "Go to sign in" })).toBeVisible();
 
 	await expectMobileBasics(page);
 });

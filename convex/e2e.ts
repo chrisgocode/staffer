@@ -80,6 +80,27 @@ export const seedAccessGrant = internalMutation({
 	},
 });
 
+export const revokeAccessGrant = internalMutation({
+	args: { email: v.string() },
+	returns: v.null(),
+	handler: async (ctx, args) => {
+		assertBrowserTestAccount(args.email);
+
+		const email = normalizeEmail(args.email);
+
+		const grant = await ctx.db
+			.query("accessGrants")
+			.withIndex("by_email", (q) => q.eq("email", email))
+			.unique();
+
+		if (!grant) throw new ConvexError(`${email} has no access grant`);
+
+		await saveGrant(ctx.db, { email, grant, state: { status: "REVOKED" } });
+
+		return null;
+	},
+});
+
 export const seedEvent = internalMutation({
 	args: {
 		ownerEmail: v.string(),

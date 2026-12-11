@@ -4,14 +4,17 @@ import { useAuthActions } from "@convex-dev/auth/react";
 import { useQuery } from "convex/react";
 import { LogOut } from "lucide-react";
 import Image from "next/image";
+import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { api } from "@/convex/_generated/api";
+import { unauthorizedView } from "@/lib/unauthorized-page";
 
 export default function Unauthorized() {
 	const { signOut } = useAuthActions();
 	const user = useQuery(api.users.getCurrentUser);
 	const [isSigningOut, setIsSigningOut] = useState(false);
+	const view = unauthorizedView(user);
 
 	const handleSignOut = async () => {
 		setIsSigningOut(true);
@@ -35,38 +38,46 @@ export default function Unauthorized() {
 			</header>
 
 			<main className="container mx-auto px-4 py-16 sm:py-24">
-				<div className="max-w-2xl">
-					<p className="mb-3 text-sm font-semibold text-destructive">
-						Access denied
-					</p>
-					<h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
-						This account doesn&apos;t have active access.
-					</h1>
-					<p className="mt-4 max-w-xl text-base leading-7 text-muted-foreground">
-						Ask Newbury Center staff to add or restore your account before
-						trying again.
-					</p>
-
-					<div className="my-8 border-y border-border py-5 text-sm">
-						{user?.email && (
-							<p>
-								Signed in as <span className="font-medium">{user.email}</span>
+				{view.kind !== "loading" && (
+					<div className="max-w-2xl">
+						<h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
+							{view.heading}
+						</h1>
+						<p className="mt-4 max-w-xl text-base leading-7 text-muted-foreground">
+							{view.explanation}
+						</p>
+						{view.howToAsk && (
+							<p className="mt-2 max-w-xl text-base leading-7">
+								{view.howToAsk}
 							</p>
 						)}
-						<p className="mt-1 text-muted-foreground">
-							Wrong Google account? Sign out and try another one.
-						</p>
-					</div>
 
-					<Button
-						type="button"
-						onClick={() => void handleSignOut()}
-						disabled={isSigningOut}
-					>
-						<LogOut />
-						{isSigningOut ? "Signing out…" : "Sign out and try again"}
-					</Button>
-				</div>
+						{view.signedInAs && (
+							<div className="mt-8 border-y border-border py-5 text-sm">
+								<p>
+									Signed in as{" "}
+									<span className="font-medium">{view.signedInAs}</span>
+								</p>
+							</div>
+						)}
+
+						{view.action.kind === "signOut" ? (
+							<Button
+								type="button"
+								className="mt-8 h-11"
+								onClick={() => void handleSignOut()}
+								disabled={isSigningOut}
+							>
+								<LogOut />
+								{isSigningOut ? "Signing out…" : view.action.label}
+							</Button>
+						) : (
+							<Button asChild className="mt-8 h-11">
+								<Link href="/">{view.action.label}</Link>
+							</Button>
+						)}
+					</div>
+				)}
 			</main>
 		</div>
 	);
