@@ -3,6 +3,7 @@ import { eventPhase } from "../lib/event-phase";
 import { dateInNewYork } from "../lib/read-only-schedule";
 import {
 	type Timeslot,
+	sameTimeslots,
 	sortTimeslots,
 	timeslotsOverlap,
 } from "../lib/timeslots";
@@ -130,6 +131,8 @@ export const editSignupEvent = mutation({
 		assertStudentsCanStillChangeSignups(event);
 
 		const timeslots = validTimeslotsInTimeOrder(event, args.timeslots);
+
+		if (sameTimeslots(timeslots, signup.timeslots)) return null;
 
 		await ctx.db.patch("signups", args.signupId, {
 			timeslots,
