@@ -802,6 +802,66 @@ describe("event signups", () => {
 		expect(await spotsAvailable(t, eventId)).toBe(1);
 	});
 
+	test("saving the same times again keeps a confirmed signup confirmed and its spot taken", async () => {
+		const { t, admin, student, eventId } = await setup();
+
+		const signupId = await student.as.mutation(api.signups.signupForEvent, {
+			eventId,
+			timeslots: [
+				{ startTime: "10:00", endTime: "11:00" },
+				{ startTime: "12:00", endTime: "13:00" },
+			],
+		});
+
+		await admin.as.mutation(api.signups.confirmSignup, { signupId, confirmed: true });
+
+		await student.as.mutation(api.signups.editSignupEvent, {
+			signupId,
+			timeslots: [
+				{ startTime: "12:00", endTime: "13:00" },
+				{ startTime: "10:00", endTime: "11:00" },
+			],
+		});
+
+		expect(
+			await student.as.query(api.signups.isSignedUpForEvent, { eventId }),
+		).toMatchObject({
+			status: "SCHEDULED",
+			timeslots: [
+				{ startTime: "10:00", endTime: "11:00" },
+				{ startTime: "12:00", endTime: "13:00" },
+			],
+		});
+		expect(await spotsAvailable(t, eventId)).toBe(1);
+	});
+
+	test("changing only one of two slots sends a confirmed signup back for approval", async () => {
+		const { t, admin, student, eventId } = await setup();
+
+		const signupId = await student.as.mutation(api.signups.signupForEvent, {
+			eventId,
+			timeslots: [
+				{ startTime: "10:00", endTime: "11:00" },
+				{ startTime: "12:00", endTime: "13:00" },
+			],
+		});
+
+		await admin.as.mutation(api.signups.confirmSignup, { signupId, confirmed: true });
+
+		await student.as.mutation(api.signups.editSignupEvent, {
+			signupId,
+			timeslots: [
+				{ startTime: "10:00", endTime: "11:00" },
+				{ startTime: "12:00", endTime: "13:30" },
+			],
+		});
+
+		expect(
+			await student.as.query(api.signups.isSignedUpForEvent, { eventId }),
+		).toMatchObject({ status: "PENDING" });
+		expect(await spotsAvailable(t, eventId)).toBe(2);
+	});
+
 	test("editing replaces every slot and validates the new ones", async () => {
 		const { student, eventId } = await setup();
 

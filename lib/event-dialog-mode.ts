@@ -33,6 +33,9 @@ export type DraftTimeslot = {
 
 const MAX_TIMESLOTS = 2;
 
+const REAPPROVAL_WARNING =
+	"You are scheduled for this event. Changing your times sends your signup back for approval and gives up your spot until an admin confirms it again.";
+
 export type EventDialogState = {
 	signupAction: SignupAction | null;
 	timeslots: DraftTimeslot[];
@@ -148,7 +151,11 @@ export function eventDialogTransition(
 	}
 }
 
-export type EventDialogViewer = { isStudent: boolean; hasSignup: boolean };
+export type EventDialogViewer = {
+	isStudent: boolean;
+	hasSignup: boolean;
+	signupStatus?: "PENDING" | "SCHEDULED";
+};
 
 export type EventDialogEvent = {
 	startTime: string;
@@ -163,6 +170,7 @@ export type EventDialogView = {
 	showsSignupSummary: boolean;
 	showsBack: boolean;
 	submitLabel: string;
+	reapprovalWarning: string | null;
 	submitEnabled: boolean;
 	cancelSignupLabel: string;
 	confirmingCancel: boolean;
@@ -178,10 +186,12 @@ export function eventDialogView(
 	const mode = eventDialogMode({ ...viewer, signupAction: state.signupAction });
 	const editing = mode === "edit";
 	const isFull = event.spotsAvailable <= 0;
+	const needsReapproval = editing && viewer.signupStatus === "SCHEDULED";
 
 	let submitLabel = "Sign Up for Event";
 
-	if (editing) submitLabel = "Update Signup";
+	if (needsReapproval) submitLabel = "Update and Request Approval";
+	else if (editing) submitLabel = "Update Signup";
 	else if (isFull) submitLabel = "Event Full";
 
 	return {
@@ -193,6 +203,7 @@ export function eventDialogView(
 		showsSignupSummary: mode === "viewSignup" || mode === "confirmCancel",
 		showsBack: editing,
 		submitLabel,
+		reapprovalWarning: needsReapproval ? REAPPROVAL_WARNING : null,
 		submitEnabled: !(mode === "signUp" && isFull),
 		cancelSignupLabel:
 			mode === "confirmCancel" ? "Are you sure?" : "Cancel Signup",

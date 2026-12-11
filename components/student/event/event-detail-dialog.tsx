@@ -96,6 +96,7 @@ export function EventDetailDialog({
 	const viewer = {
 		isStudent: user?.role === "STUDENT",
 		hasSignup: existingSignup !== undefined,
+		signupStatus: existingSignup?.status,
 	};
 
 	const view = eventDialogView(dialog, viewer, event);
@@ -184,7 +185,7 @@ export function EventDetailDialog({
 				onOpenChange(newOpen);
 			}}
 		>
-			<DialogContent className="max-w-2xl">
+			<DialogContent className="max-h-[calc(100dvh-2rem)] max-w-2xl overflow-y-auto">
 				<DialogHeader>
 					<DialogTitle className="text-xl">{event.title}</DialogTitle>
 					<DialogDescription>{event.description}</DialogDescription>
