@@ -131,6 +131,12 @@ export function EventDetailDialog({ event, open, onOpenChange }: EventDetailDial
 							return toast.success("Pending approval", {
 								description: event.title,
 								duration: 8000,
+								position: "top-center",
+								style: {
+									background: "var(--surface)",
+									color: "var(--fg)",
+									borderColor: "var(--line)",
+								},
 								actionButtonStyle: { minHeight: 44, minWidth: 44 },
 								action: {
 									label: "Undo",

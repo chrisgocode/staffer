@@ -46,7 +46,19 @@ test("an event link closes with Back and a whole-event request can be undone", a
 
 	if (test.info().project.name === "phone") await expectMobileBasics(page);
 	await signup.click();
-	await page.getByRole("button", { name: "Undo" }).click();
+	const undo = page.getByRole("button", { name: "Undo" });
+	await expect(undo).toBeVisible();
+
+	if (test.info().project.name === "phone") {
+		const tabs = page.getByRole("navigation", { name: "Main" });
+		const top = await tabs.evaluate((element) => element.getBoundingClientRect().top);
+
+		await expect
+			.poll(() => undo.evaluate((element) => element.getBoundingClientRect().bottom))
+			.toBeLessThanOrEqual(top);
+	}
+
+	await undo.click();
 	await expect(page.getByText("Signup cancelled", { exact: true })).toBeVisible();
 	await expect(upcomingEvent(page, title).getByTestId(testIds.signupStatus)).toHaveCount(
 		0,
