@@ -83,15 +83,25 @@ export function eventFormTransition(
 	return state.status === "saving" ? state : { ...state, status: "saving" };
 }
 
+function timeStep(current: string, initial: string) {
+	const legacy = current !== "" && current === initial && Number(current.slice(3)) % 15 !== 0;
+
+	return legacy ? 60 : 900;
+}
+
 export function eventFormView(state: EventFormState) {
 	const isSaving = state.status === "saving";
 
-	return { isSaving, canSubmit: !isSaving, canDismiss: !isSaving };
+	return {
+		startStep: timeStep(state.values.startTime, state.startingValues.startTime),
+		endStep: timeStep(state.values.endTime, state.startingValues.endTime),
+		isSaving,
+		canSubmit: !isSaving,
+		canDismiss: !isSaving,
+	};
 }
 
-export function eventFormSubmission(
-	values: EventFormValues,
-): EventFormSubmission {
+export function eventFormSubmission(values: EventFormValues): EventFormSubmission {
 	if (values.startTime >= values.endTime) {
 		return {
 			kind: "invalid",

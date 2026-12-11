@@ -2,67 +2,39 @@
 
 import { useMutation } from "convex/react";
 import type React from "react";
-import { useReducer } from "react";
+import { useReducer, useId } from "react";
 import { getConvexErrorMessage } from "@/lib/convex-error";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import {
-	Dialog,
-	DialogContent,
-	DialogDescription,
-	DialogHeader,
-	DialogTitle,
-} from "@/components/ui/dialog";
+import { ResponsiveSheet } from "@/components/ui/responsive-sheet";
+import type { Event } from "@/lib/types";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/convex/_generated/api";
 import {
+	blankEventForm,
+	eventFormValuesOf,
 	eventFormSubmission,
 	eventFormTransition,
-	eventFormValuesOf,
 	eventFormView,
 	initialEventFormState,
 } from "@/lib/event-form";
-import type { Event } from "@/lib/types";
 
-interface EditEventDialogProps {
-	event: Event | null;
-	open: boolean;
-	onOpenChange: (open: boolean) => void;
-}
-
-export function EditEventDialog({
+export function EventFormSheet({
 	event,
-	open,
-	onOpenChange,
-}: EditEventDialogProps) {
-	if (!event) return null;
-
-	return (
-		<EditEventSession
-			key={open ? event._id : "closed"}
-			event={event}
-			open={open}
-			onOpenChange={onOpenChange}
-		/>
-	);
-}
-
-function EditEventSession({
-	event,
-	open,
-	onOpenChange,
+	onClose,
 }: {
-	event: Event;
-	open: boolean;
-	onOpenChange: (open: boolean) => void;
+	event?: Event;
+	onClose: () => void;
 }) {
-	const updateEvent = useMutation(api.events.updateEvent);
+	const create = useMutation(api.events.createEvent);
+	const update = useMutation(api.events.updateEvent);
+	const id = useId();
 
 	const [form, dispatch] = useReducer(
 		eventFormTransition,
-		eventFormValuesOf(event),
+		event ? eventFormValuesOf(event) : blankEventForm(),
 		initialEventFormState,
 	);
 
@@ -83,38 +55,55 @@ function EditEventSession({
 
 		dispatch({ type: "saveStarted" });
 
-		updateEvent({ eventId: event._id, ...submission.event }).then(
+		const request = event
+			? update({ eventId: event._id, ...submission.event })
+			: create(submission.event);
+
+		request.then(
 			() => {
-				toast.success("Event Updated", {
-					description: "The event has been successfully updated",
-				});
+				toast.success(event ? "Event Updated" : "Event Created");
 				dispatch({ type: "saveAccepted" });
-				onOpenChange(false);
+				onClose();
 			},
 			(cause: unknown) => {
-				toast.error(getConvexErrorMessage(cause, "Failed to update event"));
+				toast.error(getConvexErrorMessage(cause, "Failed to save event"));
 				dispatch({ type: "saveRejected" });
 			},
 		);
 	};
 
+	const label = event ? "Save Changes" : "Create Event";
+
 	return (
-		<Dialog
-			open={open}
+		<ResponsiveSheet
+			fullHeight
+			open
+			title={event ? "Edit Event" : "Create New Event"}
 			onOpenChange={(next) => {
-				if (view.canDismiss) onOpenChange(next);
+				if (!next && view.canDismiss) onClose();
 			}}
+			footer={
+				<div className="flex gap-3">
+					<Button type="submit" form={id} className="flex-1" disabled={!view.canSubmit}>
+						{view.isSaving ? "Saving…" : label}
+					</Button>
+					<Button
+						type="button"
+						variant="outline"
+						disabled={!view.canDismiss}
+						onClick={onClose}
+					>
+						Cancel
+					</Button>
+				</div>
+			}
 		>
-			<DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-				<DialogHeader>
-					<DialogTitle>Edit Event</DialogTitle>
-					<DialogDescription>Update event details</DialogDescription>
-				</DialogHeader>
-				<form onSubmit={handleSubmit} className="space-y-4 mt-4">
+			<form id={id} onSubmit={handleSubmit}>
+				<fieldset disabled={view.isSaving} className="min-w-0 space-y-4">
 					<div className="space-y-2">
-						<Label htmlFor="edit-title">Event Title</Label>
+						<Label htmlFor="title">Event Title</Label>
 						<Input
-							id="edit-title"
+							id="title"
 							placeholder="Fall Career Fair"
 							value={form.values.title}
 							onChange={(e) =>
@@ -128,10 +117,10 @@ function EditEventSession({
 						/>
 					</div>
 					<div className="space-y-2">
-						<Label htmlFor="edit-description">Description</Label>
+						<Label htmlFor="description">Description</Label>
 						<Textarea
-							id="edit-description"
-							placeholder="Describe the event and what volunteers will do..."
+							id="description"
+							placeholder="Describe the event and what students will do..."
 							value={form.values.description}
 							onChange={(e) =>
 								dispatch({
@@ -141,14 +130,13 @@ function EditEventSession({
 								})
 							}
 							rows={4}
-							required
 						/>
 					</div>
 					<div className="grid grid-cols-1 md:grid-cols-2 gap-4">
 						<div className="space-y-2">
-							<Label htmlFor="edit-date">Date</Label>
+							<Label htmlFor="date">Date</Label>
 							<Input
-								id="edit-date"
+								id="date"
 								type="date"
 								value={form.values.date}
 								onChange={(e) =>
@@ -162,10 +150,10 @@ function EditEventSession({
 							/>
 						</div>
 						<div className="space-y-2">
-							<Label htmlFor="edit-location">Location</Label>
+							<Label htmlFor="location">Location</Label>
 							<Input
-								id="edit-location"
-								placeholder="Student Union Ballroom"
+								id="location"
+								placeholder="NC Multipurpose Room"
 								value={form.values.location}
 								onChange={(e) =>
 									dispatch({
@@ -178,11 +166,13 @@ function EditEventSession({
 							/>
 						</div>
 					</div>
-					<div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+					<div className="grid grid-cols-2 md:grid-cols-3 gap-4">
 						<div className="space-y-2">
-							<Label htmlFor="edit-startTime">Start Time</Label>
+							<Label htmlFor="startTime">Start Time</Label>
 							<Input
-								id="edit-startTime"
+								id="startTime"
+								min="00:00"
+								step={view.startStep}
 								type="time"
 								value={form.values.startTime}
 								onChange={(e) =>
@@ -196,9 +186,11 @@ function EditEventSession({
 							/>
 						</div>
 						<div className="space-y-2">
-							<Label htmlFor="edit-endTime">End Time</Label>
+							<Label htmlFor="endTime">End Time</Label>
 							<Input
-								id="edit-endTime"
+								id="endTime"
+								min="00:00"
+								step={view.endStep}
 								type="time"
 								value={form.values.endTime}
 								onChange={(e) =>
@@ -212,9 +204,9 @@ function EditEventSession({
 							/>
 						</div>
 						<div className="space-y-2">
-							<Label htmlFor="edit-spotsTotal">Total Spots</Label>
+							<Label htmlFor="spotsTotal">Total Spots</Label>
 							<Input
-								id="edit-spotsTotal"
+								id="spotsTotal"
 								type="number"
 								min="1"
 								placeholder="15"
@@ -230,21 +222,8 @@ function EditEventSession({
 							/>
 						</div>
 					</div>
-					<div className="flex gap-3 pt-4">
-						<Button type="submit" className="flex-1" disabled={!view.canSubmit}>
-							{view.isSaving ? "Saving…" : "Save Changes"}
-						</Button>
-						<Button
-							type="button"
-							variant="outline"
-							disabled={!view.canDismiss}
-							onClick={() => onOpenChange(false)}
-						>
-							Cancel
-						</Button>
-					</div>
-				</form>
-			</DialogContent>
-		</Dialog>
+				</fieldset>
+			</form>
+		</ResponsiveSheet>
 	);
 }
