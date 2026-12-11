@@ -155,7 +155,7 @@ async function addSampleData(
 		semester: demoSemester,
 		createdAt: now,
 		createdBy: users.admin,
-		isActive: true,
+		status: "PUBLISHED",
 	});
 
 	const shifts = [

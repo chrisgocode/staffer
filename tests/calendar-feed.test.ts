@@ -1,7 +1,14 @@
 import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bun:test";
 import { api } from "../convex/_generated/api";
 import { setNewYorkTime } from "./support/clock";
-import { createEvent, createSemester, newBackend, signIn, rejectionOf } from "./support/convex";
+import {
+	createEvent,
+	createSemester,
+	newBackend,
+	publishSchedule,
+	signIn,
+	rejectionOf,
+} from "./support/convex";
 
 const BEFORE_THE_MARCH_10_FIXTURE_EVENTS = "2026-03-01 12:00 New York";
 
@@ -246,9 +253,7 @@ describe("calendar ICS feed", () => {
 			);
 		});
 
-		const scheduleId = await admin.as.mutation(
-			api.schedule.schedule.publishSchedule,
-			{
+		const scheduleId = await publishSchedule(admin, {
 				semester: "Spring 2026",
 				shifts: [
 					{ userId: student.userId, dayOfWeek: 0, startTime: "09:00", endTime: "11:00" },
@@ -299,7 +304,7 @@ describe("calendar ICS feed", () => {
 			startDate: "2026-09-02",
 			endDate: "2026-12-10",
 		});
-		await admin.as.mutation(api.schedule.schedule.publishSchedule, {
+		await publishSchedule(admin, {
 			semester: "Fall 2026",
 			shifts: [
 				{ userId: student.userId, dayOfWeek: 3, startTime: "09:00", endTime: "11:00" },

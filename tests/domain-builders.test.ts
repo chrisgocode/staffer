@@ -6,6 +6,7 @@ import {
 	createSemester,
 	createSignup,
 	newBackend,
+	publishSchedule,
 	publishStaffSchedule,
 	rejectionOf,
 	signIn,
@@ -63,7 +64,7 @@ describe("a student with a class schedule", () => {
 
 		expect(
 			await rejectionOf(
-				admin.as.mutation(api.schedule.schedule.publishSchedule, {
+				publishSchedule(admin, {
 					semester: "Spring 2026",
 					shifts: [
 						{ userId: student.userId, dayOfWeek: 2, startTime: "13:00", endTime: "15:00" },
@@ -82,7 +83,7 @@ describe("a student with a class schedule", () => {
 		]);
 
 		const publish = (dayOfWeek: number) =>
-			admin.as.mutation(api.schedule.schedule.publishSchedule, {
+			publishSchedule(admin, {
 				semester: "Spring 2026",
 				shifts: [{ userId: student.userId, dayOfWeek, startTime: "09:00", endTime: "10:00" }],
 			});

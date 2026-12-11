@@ -186,25 +186,3 @@ export function gridViewOf(interaction: ScheduleInteraction) {
 		tempShift: interaction.kind === "resizing" ? interaction.temp : null,
 	};
 }
-
-type PublishableShift = Pick<
-	Shift,
-	"userId" | "dayOfWeek" | "startTime" | "endTime"
->;
-
-function publishedFieldsKey(shift: PublishableShift) {
-	return `${shift.userId}-${shift.dayOfWeek}-${shift.startTime}-${shift.endTime}`;
-}
-
-export function hasUnpublishedChanges(
-	shifts: PublishableShift[],
-	publishedShifts: PublishableShift[],
-): boolean {
-	const draftKeys = shifts.map(publishedFieldsKey).toSorted();
-	const publishedKeys = publishedShifts.map(publishedFieldsKey).toSorted();
-
-	return (
-		draftKeys.length !== publishedKeys.length ||
-		draftKeys.some((key, index) => key !== publishedKeys[index])
-	);
-}

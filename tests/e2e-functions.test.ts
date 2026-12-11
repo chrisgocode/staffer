@@ -359,7 +359,7 @@ async function seedSpringWithShift(t: Backend) {
 }
 
 describe("a seeded staff schedule", () => {
-	test("is the active schedule for Spring 2026, with the shifts the caller gives", async () => {
+	test("is the published schedule for Spring 2026, with the shifts the caller gives", async () => {
 		const t = newBackend();
 		const { admin } = await seedSpringWithShift(t);
 
@@ -367,8 +367,6 @@ describe("a seeded staff schedule", () => {
 			api.schedule.schedule.getScheduleForSemester,
 			{ semester: `Spring 2026 (${OTHER_E2E_EMAIL})` },
 		);
-
-		expect(schedule?.isActive).toBe(true);
 
 		expect(
 			schedule?.shifts.map((shift) => [

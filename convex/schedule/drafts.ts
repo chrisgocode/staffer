@@ -1,0 +1,181 @@
+import { ConvexError, v } from "convex/values";
+import type { Doc, Id } from "../_generated/dataModel";
+import { mutation, query } from "../_generated/server";
+import type { MutationCtx } from "../_generated/server";
+import { getActiveIdentity, requireAdmin } from "../permissions";
+import {
+	assertAssignableShifts,
+	listScheduleShifts,
+	shiftInputValidator,
+	shiftValidator,
+} from "./shifts";
+import {
+	effectiveStatus,
+	findScheduleWithStatus,
+	schedulesOfSemester,
+} from "./status";
+
+type ShiftInput = typeof shiftInputValidator.type;
+
+function shiftKey(shift: ShiftInput) {
+	return `${shift.userId}-${shift.dayOfWeek}-${shift.startTime}-${shift.endTime}`;
+}
+
+async function replaceShifts(
+	ctx: MutationCtx,
+	scheduleId: Id<"staffSchedules">,
+	snapshot: ShiftInput[],
+) {
+	const stored = await ctx.db
+		.query("staffShifts")
+		.withIndex("by_schedule_and_day", (q) => q.eq("scheduleId", scheduleId))
+		.collect();
+
+	const unmatched = new Map<string, Doc<"staffShifts">[]>();
+
+	for (const shift of stored) {
+		unmatched.set(shiftKey(shift), [...(unmatched.get(shiftKey(shift)) ?? []), shift]);
+	}
+
+	const added: ShiftInput[] = [];
+
+	for (const shift of snapshot) {
+		const match = unmatched.get(shiftKey(shift))?.pop();
+
+		if (!match) added.push(shift);
+	}
+
+	const leftovers = [...unmatched.values()].flat();
+
+	await Promise.all(leftovers.map((shift) => ctx.db.delete("staffShifts", shift._id)));
+
+	for (const shift of added) {
+		await ctx.db.insert("staffShifts", {
+			scheduleId,
+			userId: shift.userId,
+			dayOfWeek: shift.dayOfWeek,
+			startTime: shift.startTime,
+			endTime: shift.endTime,
+		});
+	}
+}
+
+export const getScheduleDraft = query({
+	args: { semester: v.string() },
+	returns: v.union(
+		v.object({
+			_id: v.id("staffSchedules"),
+			semester: v.string(),
+			updatedAt: v.number(),
+			updatedBy: v.id("users"),
+			updatedByName: v.string(),
+			shifts: v.array(shiftValidator),
+		}),
+		v.null(),
+	),
+	handler: async (ctx, args) => {
+		const identity = await getActiveIdentity(ctx);
+
+		if (!identity || identity.access.role !== "ADMIN") return null;
+
+		const draft = await findScheduleWithStatus(ctx, args.semester, "DRAFT");
+
+		if (!draft) return null;
+
+		const updatedBy = draft.updatedBy ?? draft.createdBy;
+		const editor = await ctx.db.get("users", updatedBy);
+
+		return {
+			_id: draft._id,
+			semester: draft.semester,
+			updatedAt: draft.updatedAt ?? draft.createdAt,
+			updatedBy,
+			updatedByName: editor?.name ?? "Unknown",
+			shifts: await listScheduleShifts(ctx, draft._id),
+		};
+	},
+});
+
+export const saveScheduleDraft = mutation({
+	args: { semester: v.string(), shifts: v.array(shiftInputValidator) },
+	returns: v.id("staffSchedules"),
+	handler: async (ctx, args) => {
+		const { user: admin } = await requireAdmin(ctx);
+
+		await assertAssignableShifts(ctx, args.semester, args.shifts);
+
+		const now = Date.now();
+		const draft = await findScheduleWithStatus(ctx, args.semester, "DRAFT");
+
+		const scheduleId =
+			draft?._id ??
+			(await ctx.db.insert("staffSchedules", {
+				semester: args.semester,
+				createdAt: now,
+				createdBy: admin._id,
+				status: "DRAFT",
+			}));
+
+		await ctx.db.patch("staffSchedules", scheduleId, {
+			updatedAt: now,
+			updatedBy: admin._id,
+		});
+		await replaceShifts(ctx, scheduleId, args.shifts);
+
+		return scheduleId;
+	},
+});
+
+export const publishScheduleDraft = mutation({
+	args: { semester: v.string() },
+	returns: v.id("staffSchedules"),
+	handler: async (ctx, args) => {
+		const { user: admin } = await requireAdmin(ctx);
+		const schedules = await schedulesOfSemester(ctx, args.semester);
+		const draft = schedules.find((schedule) => effectiveStatus(schedule) === "DRAFT");
+
+		if (!draft) {
+			throw new ConvexError("There is no draft to publish for this semester");
+		}
+
+		await assertAssignableShifts(
+			ctx,
+			args.semester,
+			await listScheduleShifts(ctx, draft._id),
+		);
+
+		for (const schedule of schedules) {
+			if (effectiveStatus(schedule) === "PUBLISHED") {
+				await ctx.db.patch("staffSchedules", schedule._id, {
+					status: "SUPERSEDED",
+					isActive: undefined,
+				});
+			}
+		}
+
+		await ctx.db.patch("staffSchedules", draft._id, {
+			status: "PUBLISHED",
+			createdAt: Date.now(),
+			createdBy: admin._id,
+		});
+
+		return draft._id;
+	},
+});
+
+export const discardScheduleDraft = mutation({
+	args: { semester: v.string() },
+	returns: v.null(),
+	handler: async (ctx, args) => {
+		await requireAdmin(ctx);
+
+		const draft = await findScheduleWithStatus(ctx, args.semester, "DRAFT");
+
+		if (!draft) return null;
+
+		await replaceShifts(ctx, draft._id, []);
+		await ctx.db.delete("staffSchedules", draft._id);
+
+		return null;
+	},
+});

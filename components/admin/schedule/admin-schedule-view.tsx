@@ -2,19 +2,19 @@
 
 import { useQuery } from "convex/react";
 import { useMemo, useState } from "react";
-import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
 import { api } from "@/convex/_generated/api";
+import { useDraftActions } from "@/hooks/use-draft-actions";
 import { useScheduleData } from "@/hooks/use-schedule-data";
+import { useScheduleDraft } from "@/hooks/use-schedule-draft";
 import { useScheduleInteraction } from "@/hooks/use-schedule-interaction";
 import { useShiftDragDrop } from "@/hooks/use-shift-drag-drop";
 import { useShiftResize } from "@/hooks/use-shift-resize";
 import { blockedRangesByWeekday } from "@/lib/schedule-conflict-utils";
-import {
-	gridViewOf,
-	hasUnpublishedChanges,
-} from "@/lib/schedule-interaction";
+import { summarizeDraft } from "@/lib/schedule-draft";
+import { gridViewOf } from "@/lib/schedule-interaction";
 import type { Shift } from "@/lib/types";
+import { DraftBar } from "./DraftBar";
 import { ScheduleGrid } from "./ScheduleGrid";
 import { ScheduleHeader } from "./ScheduleHeader";
 import { ShiftDetailsDialog } from "./ShiftDetailsDialog";
@@ -25,14 +25,9 @@ export function StaffScheduleCalendar() {
 	const semesterData = useQuery(api.schedule.schedule.listSemesters);
 	const [chosenSemester, setChosenSemester] = useState<string | null>(null);
 
-	const [editor, setEditor] = useState<
-		| { kind: "published" }
-		| { kind: "editing"; semester: string; shifts: Shift[] }
-		| { kind: "publishing"; semester: string; shifts: Shift[] }
-	>({ kind: "published" });
+	const [raisedShiftId, setRaisedShiftId] = useState<string | null>(null);
 
 	const [selectedShift, setSelectedShift] = useState<Shift | null>(null);
-	const isPublishing = editor.kind === "publishing";
 
 	const selectedSemester =
 		chosenSemester ??
@@ -44,30 +39,39 @@ export function StaffScheduleCalendar() {
 		(item) => item.semester === selectedSemester,
 	);
 
-	const { publishedShifts, staffMembers, publishSchedule, isLoading } =
-		useScheduleData(selectedSemester);
+	const {
+		publishedShifts,
+		draft,
+		staffMembers,
+		saveDraft,
+		publishDraft,
+		discardDraft,
+		isLoading,
+	} = useScheduleData(selectedSemester);
 
-	const shifts =
-		editor.kind !== "published" && editor.semester === selectedSemester
-			? editor.shifts
-			: publishedShifts;
+	const {
+		shifts: editedShifts,
+		editShifts: setShifts,
+		isSaving,
+	} = useScheduleDraft({
+		semester: selectedSemester,
+		serverShifts: draft?.shifts ?? publishedShifts,
+		saveDraft,
+	});
 
-	const setShifts = (update: Shift[] | ((prev: Shift[]) => Shift[])) => {
-		setEditor((prev) => {
-			if (prev.kind === "publishing") return prev;
+	const shifts = useMemo(() => {
+		const maxZ = Math.max(0, ...editedShifts.map((s) => s.zIndex));
 
-			const current =
-				prev.kind === "editing" && prev.semester === selectedSemester
-					? prev.shifts
-					: publishedShifts;
+		return editedShifts.map((s) =>
+			s._id === raisedShiftId ? { ...s, zIndex: maxZ + 1 } : s,
+		);
+	}, [editedShifts, raisedShiftId]);
 
-			return {
-				kind: "editing",
-				semester: selectedSemester,
-				shifts: Array.isArray(update) ? update : update(current),
-			};
-		});
-	};
+	const { isPublishing, publish, discard } = useDraftActions({
+		semester: selectedSemester,
+		publishDraft,
+		discardDraft,
+	});
 
 	const { interaction, dispatch, getInteraction } = useScheduleInteraction();
 
@@ -101,18 +105,8 @@ export function StaffScheduleCalendar() {
 		[staffMember, selectedSemester, semesterDates],
 	);
 
-	const bringToFront = (shiftId: string) => {
-		setShifts((prev) => {
-			const maxZ = Math.max(...prev.map((s) => s.zIndex));
-
-			return prev.map((s) =>
-				s._id === shiftId ? { ...s, zIndex: maxZ + 1 } : s,
-			);
-		});
-	};
-
 	const handleShiftClick = (shiftId: string) => {
-		bringToFront(shiftId);
+		setRaisedShiftId(shiftId);
 		const shift = shifts.find((s) => s._id === shiftId);
 
 		if (shift) setSelectedShift(shift);
@@ -133,38 +127,10 @@ export function StaffScheduleCalendar() {
 	};
 
 	const handleDeleteShift = (shiftId: string) => {
-		setShifts((prev) => prev.filter((s) => s._id !== shiftId));
+		setShifts(shifts.filter((s) => s._id !== shiftId));
 	};
 
-	const handlePublish = async () => {
-		if (isPublishing) return;
-
-		const draft = { semester: selectedSemester, shifts };
-		setEditor({ kind: "publishing", ...draft });
-
-		try {
-			await publishSchedule({
-				semester: draft.semester,
-				shifts: draft.shifts.map((s) => ({
-					userId: s.userId,
-					dayOfWeek: s.dayOfWeek,
-					startTime: s.startTime,
-					endTime: s.endTime,
-				})),
-			});
-			setEditor({ kind: "published" });
-			toast.success("Schedule published successfully!");
-		} catch (error) {
-			console.error("Failed to publish schedule:", error);
-			setEditor({ kind: "editing", ...draft });
-			toast.error("Failed to publish schedule");
-		}
-	};
-
-	const draftDiffersFromPublished = useMemo(
-		() => hasUnpublishedChanges(shifts, publishedShifts),
-		[shifts, publishedShifts],
-	);
+	const summary = summarizeDraft(shifts, publishedShifts);
 
 	if (isLoading) {
 		return (
@@ -186,9 +152,16 @@ export function StaffScheduleCalendar() {
 						onSemesterChange={setChosenSemester}
 						weekOffset={weekOffset}
 						onWeekOffsetChange={setWeekOffset}
-						hasUnpublishedChanges={draftDiffersFromPublished}
-						onPublish={() => void handlePublish()}
+						isLocked={isPublishing || isSaving}
+					/>
+
+					<DraftBar
+						summary={summary}
+						draft={draft}
+						isSaving={isSaving}
 						isPublishing={isPublishing}
+						onPublish={() => void publish()}
+						onDiscard={() => void discard()}
 					/>
 
 					<div className="grid grid-cols-1 gap-6 lg:grid-cols-[280px_1fr]">

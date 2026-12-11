@@ -12,6 +12,7 @@ import {
 	getUserAccess,
 	requireStudent,
 } from "./permissions";
+import { listPublishedSchedules } from "./schedule/status";
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -179,11 +180,7 @@ export const getScheduledEventsForToken = internalQuery({
 			...scheduledEvents.filter((e) => e !== null),
 		);
 
-		const allSchedules = await ctx.db.query("staffSchedules").collect();
-
-		const activeSchedules = allSchedules.filter((s) => s.isActive);
-
-		for (const schedule of activeSchedules) {
+		for (const schedule of await listPublishedSchedules(ctx)) {
 			const semesterData = await ctx.db
 				.query("semesters")
 				.withIndex("by_semester", (q) => q.eq("semester", schedule.semester))

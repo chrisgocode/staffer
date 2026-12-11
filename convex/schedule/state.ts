@@ -26,3 +26,9 @@ export const scheduleValidator = v.object({
 		),
 	),
 });
+
+export const scheduleStatusValidator = v.union(
+	v.literal("DRAFT"),
+	v.literal("PUBLISHED"),
+	v.literal("SUPERSEDED"),
+);

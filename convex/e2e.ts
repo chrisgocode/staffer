@@ -167,7 +167,7 @@ export const seedStaffSchedule = internalMutation({
 			),
 			createdAt: Date.now(),
 			createdBy: owner._id,
-			isActive: true,
+			status: "PUBLISHED",
 		});
 
 		await Promise.all(
