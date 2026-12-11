@@ -46,10 +46,10 @@ export function StudentHeader() {
 
 	return (
 		<header className="border-b border-border bg-card">
-			<div className="container mx-auto px-4 py-4">
+			<div className="container mx-auto px-3 py-3 sm:px-4 sm:py-4">
 				<div className="grid grid-cols-[auto_1fr_auto] items-center gap-2">
 					<div className="flex items-center gap-1">
-						<Link href="/student">
+						<Link href="/student" className="hidden sm:block">
 							<Image
 								src="/favicon.svg"
 								alt="NC Event Staffing"
@@ -84,17 +84,18 @@ export function StudentHeader() {
 							<DropdownMenuTrigger asChild>
 								<Button
 									variant="ghost"
-									className="relative h-10 w-10 rounded-full"
+									className="relative size-11 rounded-full"
 								>
 									<Avatar>
 										{user.imageUrl ? (
 											<AvatarImage src={user.imageUrl} />
 										) : (
-											<AvatarFallback>
+											<AvatarFallback aria-hidden="true">
 												{getInitialsFromName(user.name)}
 											</AvatarFallback>
 										)}
 									</Avatar>
+									<span className="sr-only">Account menu</span>
 								</Button>
 							</DropdownMenuTrigger>
 							<DropdownMenuContent align="end">

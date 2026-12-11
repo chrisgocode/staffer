@@ -191,7 +191,7 @@ export function StaffScheduleCalendar() {
 						isPublishing={isPublishing}
 					/>
 
-					<div className="grid grid-cols-[280px_1fr] gap-6">
+					<div className="grid grid-cols-1 gap-6 lg:grid-cols-[280px_1fr]">
 						<StaffSidebar
 							staffMembers={staffMembers}
 							shifts={shifts}

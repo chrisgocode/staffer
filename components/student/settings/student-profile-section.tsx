@@ -48,11 +48,15 @@ export function StudentProfileSection({
 		<div className="flex flex-row gap-12">
 			<div className="flex-1 space-y-6">
 				<div className="space-y-2">
-					<Label className="text-sm font-medium text-muted-foreground">
+					<Label
+						htmlFor="profile-name"
+						className="text-sm font-medium text-muted-foreground"
+					>
 						Name
 					</Label>
 					<div className="flex flex-row gap-2">
 						<Input
+							id="profile-name"
 							className="flex-1"
 							disabled={!nameEditor.isEditing}
 							value={nameEditor.value}
@@ -62,6 +66,7 @@ export function StudentProfileSection({
 							<Button
 								size="icon"
 								variant="outline"
+								aria-label="Edit name"
 								onClick={handleEditClick}
 							>
 								<Pen className="h-4 w-4" />
@@ -69,7 +74,8 @@ export function StudentProfileSection({
 						) : (
 							<Button
 								size="icon"
-								className="bg-green-600 hover:bg-green-700"
+								aria-label="Save name"
+								className="bg-ok text-surface hover:bg-ok/90"
 								onClick={handleSubmit}
 							>
 								<Check className="h-4 w-4" />
@@ -78,10 +84,14 @@ export function StudentProfileSection({
 					</div>
 				</div>
 				<div className="space-y-2">
-					<Label className="text-sm font-medium text-muted-foreground">
+					<Label
+						htmlFor="profile-email"
+						className="text-sm font-medium text-muted-foreground"
+					>
 						Email
 					</Label>
 					<Input
+						id="profile-email"
 						value={user.email}
 						disabled
 						className="bg-muted cursor-not-allowed"

@@ -1,7 +1,7 @@
 import { Calendar, Clock, Edit, MapPin, Trash2, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { formatDate, formatTime } from "@/lib/date-utils";
+import { formatDate, formatTimeRange } from "@/lib/date-utils";
 
 interface EventInfoCardProps {
 	event: {
@@ -24,7 +24,7 @@ export function EventInfoCard({ event, onEdit, onDelete }: EventInfoCardProps) {
 			<CardHeader>
 				<div className="flex items-start justify-between">
 					<div>
-						<CardTitle className="text-2xl mb-2">{event.title}</CardTitle>
+						<CardTitle className="text-xl mb-2">{event.title}</CardTitle>
 						<p className="text-muted-foreground">{event.description}</p>
 					</div>
 					<div className="flex gap-2">
@@ -55,7 +55,7 @@ export function EventInfoCard({ event, onEdit, onDelete }: EventInfoCardProps) {
 				<div className="flex items-center gap-2 text-sm">
 					<Clock className="h-4 w-4 text-muted-foreground" />
 					<span>
-						{formatTime(event.startTime)} - {formatTime(event.endTime)}
+						{formatTimeRange(event.startTime, event.endTime)}
 					</span>
 				</div>
 				<div className="flex items-center gap-2 text-sm">

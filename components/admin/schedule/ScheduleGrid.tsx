@@ -3,6 +3,7 @@ import type { BlockedTimeRange } from "@/lib/schedule-conflict-utils";
 import { daysOfWeek, timeSlots } from "@/lib/schedule-utils";
 import type { DropPreview, Shift } from "@/lib/types";
 import { DayColumn } from "./DayColumn";
+import { formatTime } from "@/lib/date-utils";
 
 interface ScheduleGridProps {
 	shifts: Shift[];
@@ -68,54 +69,56 @@ export function ScheduleGrid({
 	};
 
 	return (
-		<div className="border border-border rounded-lg overflow-hidden">
-			<div className="grid grid-cols-[80px_repeat(5,1fr)] bg-muted/50 border-b border-border">
-				<div className="p-3 text-xs font-medium text-muted-foreground">
-					Time
-				</div>
-				{daysOfWeek.map((day) => (
-					<div key={day} className="p-3 text-center border-l border-border">
-						<div className="text-sm font-semibold text-foreground">{day}</div>
+		<div className="border border-border rounded-lg overflow-x-auto">
+			<div className="min-w-160">
+				<div className="grid grid-cols-[80px_repeat(5,1fr)] bg-muted/50 border-b border-border">
+					<div className="p-3 text-xs font-medium text-muted-foreground">
+						Time
 					</div>
-				))}
-			</div>
-
-			<div className="grid grid-cols-[80px_repeat(5,1fr)] relative">
-				<div className="border-r border-border">
-					{timeSlots.map((time) => (
-						<div
-							key={time}
-							className="h-16 px-3 py-2 text-xs text-muted-foreground border-b border-border last:border-b-0"
-						>
-							{time}
+					{daysOfWeek.map((day) => (
+						<div key={day} className="p-3 text-center border-l border-border">
+							<div className="text-sm font-semibold text-foreground">{day}</div>
 						</div>
 					))}
 				</div>
 
-				{[0, 1, 2, 3, 4].map((dayIndex) => (
-					<DayColumn
-						key={dayIndex}
-						dayIndex={dayIndex}
-						shifts={shifts}
-						dropPreview={dropPreview}
-						movingShift={movingShift}
-						draggingShift={draggingShift}
-						tempShift={tempShift}
-						blockedRanges={blockedRanges?.[dayIndex] || null}
-						containerRef={dayIndex === 0 ? containerRef : undefined}
-						onDragOver={(e) => onDayDragOver(e, dayIndex)}
-						onDragLeave={onDayDragLeave}
-						onDrop={(e) => onDayDrop(e, dayIndex)}
-						onShiftDragStart={onShiftDragStart}
-						onShiftDragEnd={onShiftDragEnd}
-						onShiftClick={handleShiftClick}
-						onShiftDelete={handleShiftDelete}
-						onMouseDownTop={(e, shift) => onMouseDownTop(e, shift, "top")}
-						onMouseDownBottom={(e, shift) =>
-							onMouseDownBottom(e, shift, "bottom")
-						}
-					/>
-				))}
+				<div className="grid grid-cols-[80px_repeat(5,1fr)] relative">
+					<div className="border-r border-border">
+						{timeSlots.map((time) => (
+							<div
+								key={time}
+								className="h-16 px-3 py-2 text-xs text-muted-foreground border-b border-border last:border-b-0"
+							>
+								{formatTime(time)}
+							</div>
+						))}
+					</div>
+
+					{[0, 1, 2, 3, 4].map((dayIndex) => (
+						<DayColumn
+							key={dayIndex}
+							dayIndex={dayIndex}
+							shifts={shifts}
+							dropPreview={dropPreview}
+							movingShift={movingShift}
+							draggingShift={draggingShift}
+							tempShift={tempShift}
+							blockedRanges={blockedRanges?.[dayIndex] || null}
+							containerRef={dayIndex === 0 ? containerRef : undefined}
+							onDragOver={(e) => onDayDragOver(e, dayIndex)}
+							onDragLeave={onDayDragLeave}
+							onDrop={(e) => onDayDrop(e, dayIndex)}
+							onShiftDragStart={onShiftDragStart}
+							onShiftDragEnd={onShiftDragEnd}
+							onShiftClick={handleShiftClick}
+							onShiftDelete={handleShiftDelete}
+							onMouseDownTop={(e, shift) => onMouseDownTop(e, shift, "top")}
+							onMouseDownBottom={(e, shift) =>
+								onMouseDownBottom(e, shift, "bottom")
+							}
+						/>
+					))}
+				</div>
 			</div>
 		</div>
 	);

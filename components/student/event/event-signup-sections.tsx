@@ -2,10 +2,11 @@
 
 import { Edit2, Plus, Trash2, X } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
+import { StatusChip } from "@/components/status-chip";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { formatTime } from "@/lib/date-utils";
+import { formatTimeRange } from "@/lib/date-utils";
+import type { SignupStatus } from "@/lib/signup-status";
 import type {
 	DraftTimeslot,
 	EventDialogAction,
@@ -14,17 +15,8 @@ import type {
 import { getInitialsFromName } from "@/lib/name-util";
 import type { Event } from "@/lib/types";
 
-const signupStatusVariant = {
-	SCHEDULED: "default",
-	PENDING: "destructive",
-} as const;
-
-function statusLabel(status: string) {
-	return status.charAt(0).toUpperCase() + status.slice(1);
-}
-
 function timeRange(slot: { startTime: string; endTime: string }) {
-	return `${formatTime(slot.startTime)} - ${formatTime(slot.endTime)}`;
+	return formatTimeRange(slot.startTime, slot.endTime);
 }
 
 type RosterSignup = {
@@ -32,7 +24,7 @@ type RosterSignup = {
 	studentId: string;
 	studentName: string;
 	studentImageUrl?: string;
-	status: keyof typeof signupStatusVariant;
+	status: SignupStatus;
 	timeslots: Array<{ startTime: string; endTime: string }>;
 };
 
@@ -84,9 +76,7 @@ export function EventRoster({
 									)}
 								</div>
 							</div>
-							<Badge variant={signupStatusVariant[s.status]}>
-								{statusLabel(s.status)}
-							</Badge>
+							<StatusChip status={s.status} />
 						</li>
 					))}
 				</ul>
@@ -133,7 +123,7 @@ export function AvailabilityForm({
 									<Button
 										variant="ghost"
 										size="icon"
-										className="h-6 w-6"
+										aria-label={`Remove timeslot ${index + 1}`}
 										onClick={() => dispatch({ type: "timeslotRemoved", index })}
 									>
 										<Trash2 className="h-3 w-3" />
@@ -208,9 +198,7 @@ export function YourSignup({
 		<div className="pt-4 border-t space-y-3">
 			<div className="flex items-center gap-2">
 				<span className="text-sm font-medium">Your Status:</span>
-				<Badge variant={signupStatusVariant[signup.status]}>
-					{statusLabel(signup.status)}
-				</Badge>
+				<StatusChip status={signup.status} />
 			</div>
 			{signup.timeslots.length > 0 && (
 				<div className="text-sm space-y-1">
@@ -220,8 +208,7 @@ export function YourSignup({
 							key={`${slot.startTime}-${slot.endTime}`}
 							className="text-muted-foreground pl-4"
 						>
-							Timeslot {index + 1}: {formatTime(slot.startTime)} -{" "}
-							{formatTime(slot.endTime)}
+							Timeslot {index + 1}: {formatTimeRange(slot.startTime, slot.endTime)}
 						</div>
 					))}
 				</div>

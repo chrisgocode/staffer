@@ -14,7 +14,7 @@ import {
 	DialogTitle,
 } from "@/components/ui/dialog";
 import { api } from "@/convex/_generated/api";
-import { formatDate, formatTime } from "@/lib/date-utils";
+import { formatDate, formatTimeRange } from "@/lib/date-utils";
 import {
 	eventDialogSubmission,
 	eventDialogTransition,
@@ -188,7 +188,7 @@ export function EventDetailDialog({
 		>
 			<DialogContent className="max-w-2xl">
 				<DialogHeader>
-					<DialogTitle className="text-2xl">{event.title}</DialogTitle>
+					<DialogTitle className="text-xl">{event.title}</DialogTitle>
 					<DialogDescription>{event.description}</DialogDescription>
 				</DialogHeader>
 				<div className="space-y-4 mt-4">
@@ -199,7 +199,7 @@ export function EventDetailDialog({
 					<div className="flex items-center gap-2 text-sm">
 						<Clock className="h-4 w-4 text-muted-foreground" />
 						<span>
-							{formatTime(event.startTime)} - {formatTime(event.endTime)}
+							{formatTimeRange(event.startTime, event.endTime)}
 						</span>
 					</div>
 					<div className="flex items-center gap-2 text-sm">

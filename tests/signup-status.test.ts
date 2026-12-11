@@ -5,7 +5,7 @@ describe("signup status", () => {
 	test("a pending signup reads Pending approval with a dashed clock in the warn role", () => {
 		expect(signupStatusView("PENDING")).toEqual({
 			word: "Pending approval",
-			shape: "dashedClock",
+			glyph: "dashedClock",
 			role: "warn",
 		});
 	});
@@ -13,7 +13,7 @@ describe("signup status", () => {
 	test("a scheduled signup reads Scheduled with a filled check in the ok role", () => {
 		expect(signupStatusView("SCHEDULED")).toEqual({
 			word: "Scheduled",
-			shape: "filledCheck",
+			glyph: "filledCheck",
 			role: "ok",
 		});
 	});

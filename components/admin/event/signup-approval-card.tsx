@@ -2,13 +2,12 @@
 
 import { Check, Clock, Mail, X } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
+import { StatusChip } from "@/components/status-chip";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import type { Id } from "@/convex/_generated/dataModel";
-import { formatTime } from "@/lib/date-utils";
+import { formatTimeRange } from "@/lib/date-utils";
 import { getInitialsFromName } from "@/lib/name-util";
-import { testIds } from "@/lib/test-ids";
 import type { EventSignup } from "@/lib/types";
 
 interface SignupApprovalCardProps {
@@ -52,14 +51,7 @@ export function SignupApprovalCard({
 									<span className="truncate">{signup.studentEmail}</span>
 								</div>
 							</div>
-							<Badge
-								variant={
-									signup.status === "SCHEDULED" ? "default" : "secondary"
-								}
-								data-testid={testIds.signupStatus}
-							>
-								{signup.status === "SCHEDULED" ? "Scheduled" : "Pending"}
-							</Badge>
+							<StatusChip status={signup.status} />
 						</div>
 						{timeslots.length > 0 ? (
 							<div className="space-y-1 mb-3">
@@ -71,7 +63,7 @@ export function SignupApprovalCard({
 										<Clock className="h-3.5 w-3.5 text-muted-foreground" />
 										<span className="text-muted-foreground">
 											{timeslots.length > 1 ? `Timeslot ${index + 1}: ` : ""}
-											{formatTime(slot.startTime)} - {formatTime(slot.endTime)}
+											{formatTimeRange(slot.startTime, slot.endTime)}
 										</span>
 									</div>
 								))}
@@ -80,8 +72,7 @@ export function SignupApprovalCard({
 							<div className="flex items-center gap-1.5 text-sm mb-3">
 								<Clock className="h-3.5 w-3.5 text-muted-foreground" />
 								<span className="text-muted-foreground">
-									Full event: {formatTime(eventStartTime)} -{" "}
-									{formatTime(eventEndTime)}
+									Full event: {formatTimeRange(eventStartTime, eventEndTime)}
 								</span>
 							</div>
 						)}

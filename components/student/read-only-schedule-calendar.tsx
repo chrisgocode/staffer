@@ -27,6 +27,7 @@ import { getStaffColor } from "@/lib/schedule-colors";
 import { daysOfWeek, getShiftPosition, timeSlots } from "@/lib/schedule-utils";
 import { calculateShiftLayout } from "@/lib/shift-layout-utils";
 import type { Shift } from "@/lib/types";
+import { formatTime, formatTimeRange } from "@/lib/date-utils";
 
 type ReadOnlyShift = {
 	_id: Id<"staffShifts">;
@@ -171,7 +172,7 @@ export function ReadOnlyScheduleCalendar() {
 					<div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
 						<div className="flex flex-col gap-3 sm:flex-row sm:items-center">
 							<div>
-								<h1 className="text-2xl font-semibold">Schedule</h1>
+								<h1 className="text-3xl font-semibold">Schedule</h1>
 								<p className="text-sm text-muted-foreground">
 									Published weekly staffing coverage
 								</p>
@@ -181,7 +182,7 @@ export function ReadOnlyScheduleCalendar() {
 									value={data.selectedSemester}
 									onValueChange={setChosenSemester}
 								>
-									<SelectTrigger className="w-full sm:w-48">
+									<SelectTrigger aria-label="Semester" className="w-full sm:w-48">
 										<SelectValue />
 									</SelectTrigger>
 									<SelectContent>
@@ -442,7 +443,7 @@ function TimeLabels() {
 					key={time}
 					className="h-16 border-b px-2 py-2 text-xs text-muted-foreground last:border-b-0"
 				>
-					{time}
+					{formatTime(time)}
 				</div>
 			))}
 		</div>
@@ -504,18 +505,18 @@ function ScheduleDay({
 								width: layout?.width ?? "calc(100% - 8px)",
 							}}
 							onClick={() => onShiftClick(shift)}
-							aria-label={`${shift.userName}, ${shift.startTime} to ${shift.endTime}`}
+							aria-label={`${shift.userName}, ${formatTime(shift.startTime)} to ${formatTime(shift.endTime)}`}
 						>
 							<div className="flex min-w-0 items-center gap-1">
 								<span className="truncate text-xs font-semibold">
 									{shift.userName}
 								</span>
 								{shift.isCurrentUser && (
-									<Badge className="px-1 py-0 text-[10px]">You</Badge>
+									<Badge className="px-1 py-0 text-xs">You</Badge>
 								)}
 							</div>
 							<div className="truncate text-xs opacity-75">
-								{shift.startTime}–{shift.endTime}
+								{formatTimeRange(shift.startTime, shift.endTime)}
 							</div>
 						</button>
 					);

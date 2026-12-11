@@ -21,6 +21,7 @@ import {
 } from "@/lib/event-calendar";
 import type { Event } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { formatTime, formatTimeRange } from "@/lib/date-utils";
 
 type CalendarEventSignup = {
 	_id: Id<"signups">;
@@ -305,7 +306,7 @@ export function EventCalendar({
 							period={mobileView}
 						/>
 					</div>
-					<h2 className="text-lg font-semibold">{mobileTitle}</h2>
+					<h2 className="text-xl font-semibold">{mobileTitle}</h2>
 				</div>
 				{mobileView === "day" ? (
 					renderDayView()
@@ -378,8 +379,8 @@ function EventCard({
 		<button
 			type="button"
 			onClick={onClick}
-			className="w-full rounded border bg-card px-2 py-1.5 text-left text-xs transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-			aria-label={`${event.title}, ${event.startTime} to ${event.endTime}`}
+			className="w-full rounded-md border bg-card px-2 py-1.5 text-left text-xs transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+			aria-label={`${event.title}, ${formatTime(event.startTime)} to ${formatTime(event.endTime)}`}
 		>
 			<div className="flex items-center justify-between gap-2">
 				<div className="min-w-0 flex-1 truncate font-medium">{event.title}</div>
@@ -391,7 +392,7 @@ function EventCard({
 					{pendingCount > 0 && (
 						<Badge
 							variant="secondary"
-							className="bg-yellow-500 px-1 py-0 text-xs"
+							className="bg-warn-soft px-1 py-0 text-xs text-warn"
 						>
 							{pendingCount}
 						</Badge>
@@ -401,7 +402,7 @@ function EventCard({
 			{detailed && (
 				<>
 					<div className="mt-1 truncate text-muted-foreground">
-						{event.startTime}–{event.endTime} · {event.location}
+						{formatTimeRange(event.startTime, event.endTime)} · {event.location}
 					</div>
 					{studentNames && (
 						<div className="truncate text-muted-foreground">{studentNames}</div>
