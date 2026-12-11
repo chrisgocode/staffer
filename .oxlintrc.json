@@ -214,6 +214,7 @@
     "oxc/no-map-spread": "off",
     "staffer/no-comments": "error",
     "staffer/no-trivial-function": "error",
+    "staffer/no-literal-style": "error",
     "slop/no-em-dash": "error",
     "slop/no-jargon": "error",
     "slop/no-static-only-class": "error",
@@ -276,7 +277,8 @@
         "jest/no-conditional-in-test": "error",
         "jest/no-done-callback": "error",
         "jest/no-test-return-statement": "error",
-        "max-lines": "off"
+        "max-lines": "off",
+        "staffer/no-literal-style": "off"
       }
     }
   ]
