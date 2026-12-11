@@ -10,6 +10,7 @@ import { EditEventDialog } from "@/components/admin/event/edit-event-dialog";
 import { EventInfoCard } from "@/components/admin/event/event-info-card";
 import { EventSignupsCard } from "@/components/admin/event/event-signups-card";
 import { EventStatisticsCard } from "@/components/admin/event/event-statistics-card";
+import { RemoveSignupDialog } from "@/components/admin/event/remove-signup-dialog";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -53,7 +54,6 @@ export default function EventDetailPage() {
 		showDeleteDialog,
 		setShowDeleteDialog,
 		handleApprove,
-		handleRemove,
 		confirmRemoveStudent,
 		handleDeleteEvent,
 	} = useEventManagement(event?._id);
@@ -136,7 +136,7 @@ export default function EventDetailPage() {
 							eventStartTime={event.startTime}
 							eventEndTime={event.endTime}
 							onApprove={handleApprove}
-							onRemove={handleRemove}
+							onRemove={setSignupToRemove}
 						/>
 					</div>
 
@@ -159,29 +159,11 @@ export default function EventDetailPage() {
 				open={editDialogOpen}
 				onOpenChange={handleCloseEdit}
 			/>
-			<AlertDialog
-				open={signupToRemove !== null}
-				onOpenChange={(open) => !open && setSignupToRemove(null)}
-			>
-				<AlertDialogContent>
-					<AlertDialogHeader>
-						<AlertDialogTitle>Remove Student</AlertDialogTitle>
-						<AlertDialogDescription>
-							Are you sure you want to remove this student from the event? This
-							action cannot be undone.
-						</AlertDialogDescription>
-					</AlertDialogHeader>
-					<AlertDialogFooter>
-						<AlertDialogCancel>Cancel</AlertDialogCancel>
-						<AlertDialogAction
-							onClick={() => confirmRemoveStudent(signups)}
-							className="bg-destructive hover:bg-destructive/90"
-						>
-							Remove Student
-						</AlertDialogAction>
-					</AlertDialogFooter>
-				</AlertDialogContent>
-			</AlertDialog>
+			<RemoveSignupDialog
+				signup={signupToRemove}
+				onCancel={() => setSignupToRemove(null)}
+				onConfirm={confirmRemoveStudent}
+			/>
 			<AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
 				<AlertDialogContent>
 					<AlertDialogHeader>

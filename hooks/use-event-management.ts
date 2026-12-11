@@ -5,12 +5,13 @@ import { toast } from "sonner";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { getConvexErrorMessage } from "@/lib/convex-error";
+import { removalWording } from "@/lib/signup-removal";
 import type { EventSignup } from "@/lib/types";
 
 export function useEventManagement(eventId: Id<"events"> | undefined) {
 	const router = useRouter();
 
-	const [signupToRemove, setSignupToRemove] = useState<Id<"signups"> | null>(
+	const [signupToRemove, setSignupToRemove] = useState<EventSignup | null>(
 		null,
 	);
 
@@ -31,24 +32,20 @@ export function useEventManagement(eventId: Id<"events"> | undefined) {
 		);
 	};
 
-	const handleRemove = (signupId: Id<"signups">) => {
-		setSignupToRemove(signupId);
-	};
-
-	const confirmRemoveStudent = (signups: EventSignup[]) => {
+	const confirmRemoveStudent = () => {
 		if (!eventId || !signupToRemove) return;
-		const s = signups.find((u) => u._id === signupToRemove);
+		const wording = removalWording(signupToRemove.status);
 
-		if (!s) return;
 		removeStudentFromEvent({
 			eventId,
-			studentId: s.studentId,
+			studentId: signupToRemove.studentId,
 		}).then(
 			() =>
-				toast.success("Student Removed", {
-					description: "The student has been removed from this event",
+				toast.success(wording.successTitle, {
+					description: wording.successDescription,
 				}),
-			() => toast.error("Failed to remove student"),
+			(cause: unknown) =>
+				toast.error(getConvexErrorMessage(cause, wording.failureFallback)),
 		);
 		setSignupToRemove(null);
 	};
@@ -74,7 +71,6 @@ export function useEventManagement(eventId: Id<"events"> | undefined) {
 		showDeleteDialog,
 		setShowDeleteDialog,
 		handleApprove,
-		handleRemove,
 		confirmRemoveStudent,
 		handleDeleteEvent,
 	};

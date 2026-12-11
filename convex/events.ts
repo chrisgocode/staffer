@@ -265,7 +265,7 @@ export const removeStudentFromEvent = mutation({
 		const event = await ctx.db.get("events", args.eventId);
 
 		if (!event) {
-			throw new Error("Event not found");
+			throw new ConvexError("Event not found");
 		}
 
 		const signup = await ctx.db
@@ -276,7 +276,7 @@ export const removeStudentFromEvent = mutation({
 			.unique();
 
 		if (!signup) {
-			throw new Error("Signup not found for this student and event");
+			throw new ConvexError("Signup not found for this student and event");
 		}
 
 		await ctx.db.delete("signups", signup._id);

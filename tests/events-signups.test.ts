@@ -667,6 +667,94 @@ describe("event signups", () => {
 		)).toContain("Signup not found for this student and event");
 	});
 
+	test("rejecting a pending signup removes it and leaves the open spots unchanged", async () => {
+		const { t, admin, student, eventId } = await setup();
+
+		await student.as.mutation(api.signups.signupForEvent, {
+			eventId,
+			timeslots: [{ startTime: "10:00", endTime: "11:00" }],
+		});
+
+		await admin.as.mutation(api.events.removeStudentFromEvent, {
+			eventId,
+			studentId: student.userId,
+		});
+
+		expect(
+			await student.as.query(api.signups.isSignedUpForEvent, { eventId }),
+		).toBeNull();
+		expect(await spotsAvailable(t, eventId)).toBe(2);
+	});
+
+	test("a rejected student can sign up again while spots are open", async () => {
+		const { admin, student, eventId } = await setup();
+
+		await student.as.mutation(api.signups.signupForEvent, {
+			eventId,
+			timeslots: [{ startTime: "10:00", endTime: "11:00" }],
+		});
+		await admin.as.mutation(api.events.removeStudentFromEvent, {
+			eventId,
+			studentId: student.userId,
+		});
+
+		await student.as.mutation(api.signups.signupForEvent, {
+			eventId,
+			timeslots: [{ startTime: "12:00", endTime: "13:00" }],
+		});
+
+		expect(
+			await student.as.query(api.signups.isSignedUpForEvent, { eventId }),
+		).toMatchObject({ status: "PENDING" });
+	});
+
+	test("a student cannot reject another student's signup", async () => {
+		const { t, student, eventId } = await setup();
+		const other = await signIn(t, { name: "Olive Other", role: "STUDENT" });
+
+		await student.as.mutation(api.signups.signupForEvent, {
+			eventId,
+			timeslots: [{ startTime: "10:00", endTime: "11:00" }],
+		});
+
+		expect(
+			await rejectionOf(
+				other.as.mutation(api.events.removeStudentFromEvent, {
+					eventId,
+					studentId: student.userId,
+				}),
+			),
+		).toContain("Event management access required");
+		expect(
+			await student.as.query(api.signups.isSignedUpForEvent, { eventId }),
+		).toMatchObject({ status: "PENDING" });
+	});
+
+	test("a refused reject reaches the browser with its reason", async () => {
+		const { t, student, eventId } = await setup();
+		const other = await signIn(t, { name: "Olive Other", role: "STUDENT" });
+
+		return expect(
+			other.as.mutation(api.events.removeStudentFromEvent, {
+				eventId,
+				studentId: student.userId,
+			}),
+		).rejects.toMatchObject({ data: "Event management access required" });
+	});
+
+	test("rejecting a signup that is already gone tells the manager why", async () => {
+		const { admin, student, eventId } = await setup();
+
+		return expect(
+			admin.as.mutation(api.events.removeStudentFromEvent, {
+				eventId,
+				studentId: student.userId,
+			}),
+		).rejects.toMatchObject({
+			data: "Signup not found for this student and event",
+		});
+	});
+
 	test("students can only edit or cancel their own signups", async () => {
 		const { t, student, eventId } = await setup();
 		const other = await signIn(t, { name: "Olive Other", role: "STUDENT" });

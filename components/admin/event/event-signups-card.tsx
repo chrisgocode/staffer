@@ -10,7 +10,7 @@ interface EventSignupsCardProps {
 	eventStartTime: string;
 	eventEndTime: string;
 	onApprove: (signupId: Id<"signups">) => void;
-	onRemove: (signupId: Id<"signups">) => void;
+	onRemove: (signup: EventSignup) => void;
 }
 
 export function EventSignupsCard({

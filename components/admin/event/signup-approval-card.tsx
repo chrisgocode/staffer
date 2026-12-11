@@ -8,12 +8,13 @@ import { Card, CardContent } from "@/components/ui/card";
 import type { Id } from "@/convex/_generated/dataModel";
 import { formatTimeRange } from "@/lib/date-utils";
 import { getInitialsFromName } from "@/lib/name-util";
+import { signupActions } from "@/lib/signup-removal";
 import type { EventSignup } from "@/lib/types";
 
 interface SignupApprovalCardProps {
 	signup: EventSignup;
 	onApprove: (signupId: Id<"signups">) => void;
-	onRemove: (signupId: Id<"signups">) => void;
+	onRemove: (signup: EventSignup) => void;
 	eventStartTime: string;
 	eventEndTime: string;
 }
@@ -76,28 +77,28 @@ export function SignupApprovalCard({
 								</span>
 							</div>
 						)}
-						{signup.status === "PENDING" ? (
-							<div className="flex gap-2">
+						<div className="flex gap-2">
+							{signupActions(signup.status).map((action) => (
 								<Button
+									key={action.kind}
 									size="sm"
-									onClick={() => onApprove(signup._id)}
+									variant={action.kind === "approve" ? "default" : "destructive"}
+									onClick={() =>
+										action.kind === "approve"
+											? onApprove(signup._id)
+											: onRemove(signup)
+									}
 									className="flex-1"
 								>
-									<Check className="h-4 w-4 mr-1" />
-									Approve
+									{action.kind === "approve" ? (
+										<Check className="h-4 w-4 mr-1" />
+									) : (
+										<X className="h-4 w-4 mr-1" />
+									)}
+									{action.label}
 								</Button>
-							</div>
-						) : (
-							<Button
-								size="sm"
-								variant="destructive"
-								onClick={() => onRemove(signup._id)}
-								className="w-full"
-							>
-								<X className="h-4 w-4 mr-1" />
-								Remove from Event
-							</Button>
-						)}
+							))}
+						</div>
 					</div>
 				</div>
 			</CardContent>

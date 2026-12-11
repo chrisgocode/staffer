@@ -1,4 +1,5 @@
 import { getAuthUserId } from "@convex-dev/auth/server";
+import { ConvexError } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { normalizeEmail } from "./accessControl";
@@ -94,7 +95,7 @@ export async function requireEventManager(ctx: Ctx): Promise<ActiveIdentity> {
 	const identity = await requireActiveUser(ctx);
 
 	if (identity.access.role !== "ADMIN" && !identity.access.canManageEvents) {
-		throw new Error("Event management access required");
+		throw new ConvexError("Event management access required");
 	}
 
 	return identity;
