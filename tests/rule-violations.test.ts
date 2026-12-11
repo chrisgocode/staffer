@@ -61,12 +61,12 @@ describe("permission rejections tell the caller what access they lack", () => {
 		).toBe("Student access required");
 	});
 
-	test("a student who tries to publish a schedule is told admin access is required", async () => {
+	test("a student who tries to save a schedule draft is told admin access is required", async () => {
 		const { student } = await setup();
 
 		expect(
 			await ruleViolationOf(
-				student.as.mutation(api.schedule.schedule.publishSchedule, {
+				student.as.mutation(api.schedule.drafts.saveScheduleDraft, {
 					semester: "Spring 2026",
 					shifts: [],
 				}),
@@ -297,7 +297,7 @@ async function publishing() {
 		startTime: string;
 		endTime: string;
 	}) =>
-		admin.as.mutation(api.schedule.schedule.publishSchedule, {
+		admin.as.mutation(api.schedule.drafts.saveScheduleDraft, {
 			semester: "Spring 2026",
 			shifts: [shift],
 		});
@@ -365,7 +365,7 @@ describe("staff schedule rejections explain themselves", () => {
 
 		expect(
 			await ruleViolationOf(
-				admin.as.mutation(api.schedule.schedule.publishSchedule, {
+				admin.as.mutation(api.schedule.drafts.saveScheduleDraft, {
 					semester: "Spring 2026",
 					shifts: [
 						{ userId: classmate.userId, dayOfWeek: 2, startTime: "13:00", endTime: "15:00" },
