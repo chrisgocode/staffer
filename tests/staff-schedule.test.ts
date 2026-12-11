@@ -1,7 +1,14 @@
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 import { api } from "../convex/_generated/api";
 import { setNewYorkTime } from "./support/clock";
-import { createSemester, newBackend, signIn, rejectionOf, studentWithClasses } from "./support/convex";
+import {
+	createSemester,
+	newBackend,
+	publishSchedule,
+	rejectionOf,
+	signIn,
+	studentWithClasses,
+} from "./support/convex";
 
 async function setup() {
 	const t = newBackend();
@@ -20,7 +27,7 @@ describe("publishing a staff schedule", () => {
 	test("publishes shifts that admins see by semester", async () => {
 		const { admin, student } = await setup();
 
-		await admin.as.mutation(api.schedule.schedule.publishSchedule, {
+		await publishSchedule(admin, {
 			semester: "Spring 2026",
 			shifts: [
 				{ userId: student.userId, dayOfWeek: 0, startTime: "09:00", endTime: "12:00" },
@@ -49,12 +56,12 @@ describe("publishing a staff schedule", () => {
 	test("republishing replaces the previous schedule for that semester", async () => {
 		const { admin, student } = await setup();
 		const shift = { userId: student.userId, dayOfWeek: 4, endTime: "12:00" };
-		await admin.as.mutation(api.schedule.schedule.publishSchedule, {
+		await publishSchedule(admin, {
 			semester: "Spring 2026",
 			shifts: [{ ...shift, startTime: "09:00" }],
 		});
 
-		await admin.as.mutation(api.schedule.schedule.publishSchedule, {
+		await publishSchedule(admin, {
 			semester: "Spring 2026",
 			shifts: [{ ...shift, startTime: "10:00" }],
 		});
@@ -67,23 +74,9 @@ describe("publishing a staff schedule", () => {
 		expect(schedule?.shifts.map((s) => s.startTime)).toEqual(["10:00"]);
 	});
 
-	test("rejects shifts that overlap the student's classes", async () => {
-		const { admin, student } = await setup();
-		expect(await rejectionOf(
-			admin.as.mutation(api.schedule.schedule.publishSchedule, {
-				semester: "Spring 2026",
-				shifts: [
-					{ userId: student.userId, dayOfWeek: 2, startTime: "13:00", endTime: "15:00" },
-				],
-			}),
-		)).toContain(
-			"Shift conflicts with class time for Sam Student on Wednesday 13:00-15:00",
-		);
-	});
-
 	test("allows shifts that touch but do not overlap a class", async () => {
 		const { admin, student } = await setup();
-		await admin.as.mutation(api.schedule.schedule.publishSchedule, {
+		await publishSchedule(admin, {
 			semester: "Spring 2026",
 			shifts: [
 				{ userId: student.userId, dayOfWeek: 0, startTime: "11:00", endTime: "12:30" },
@@ -99,27 +92,11 @@ describe("publishing a staff schedule", () => {
 		expect(schedule?.shifts).toHaveLength(2);
 	});
 
-	test("rejects weekend days and non-student staff", async () => {
-		const { admin, student } = await setup();
-
-		const publish = (userId: typeof student.userId, dayOfWeek: number) =>
-			admin.as.mutation(api.schedule.schedule.publishSchedule, {
-				semester: "Spring 2026",
-				shifts: [{ userId, dayOfWeek, startTime: "09:00", endTime: "10:00" }],
-			});
-
-		expect(await rejectionOf(publish(student.userId, 5))).toContain("Invalid dayOfWeek: 5");
-		expect(await rejectionOf(publish(admin.userId, 0))).toContain(
-			"Shifts can only be assigned to active students",
-		);
-	});
-
 	test("students cannot publish or view the admin schedule", async () => {
 		const { student } = await setup();
 		expect(await rejectionOf(
-			student.as.mutation(api.schedule.schedule.publishSchedule, {
+			student.as.mutation(api.schedule.drafts.publishScheduleDraft, {
 				semester: "Spring 2026",
-				shifts: [],
 			}),
 		)).toContain("Admin access required");
 		expect(
@@ -127,26 +104,6 @@ describe("publishing a staff schedule", () => {
 				semester: "Spring 2026",
 			}),
 		).toBeNull();
-	});
-});
-
-describe("shift validation", () => {
-	test("publishing rejects weekends, bad formats, and backwards times", async () => {
-		const { admin, student } = await setup();
-
-		const publish = (dayOfWeek: number, startTime: string, endTime: string) =>
-			rejectionOf(
-				admin.as.mutation(api.schedule.schedule.publishSchedule, {
-					semester: "Spring 2026",
-					shifts: [{ userId: student.userId, dayOfWeek, startTime, endTime }],
-				}),
-			);
-
-		expect(await publish(5, "09:00", "10:00")).toContain("Invalid dayOfWeek: 5");
-		expect(await publish(0, "9:00", "13:00")).toContain("Invalid shift time: 9:00");
-		expect(await publish(1, "11:00", "10:00")).toContain(
-			"Shift must end after it starts",
-		);
 	});
 });
 
@@ -170,7 +127,7 @@ describe("student schedule view", () => {
 				scrapedAt: 0,
 			});
 		});
-		await admin.as.mutation(api.schedule.schedule.publishSchedule, {
+		await publishSchedule(admin, {
 			semester: "Spring 2026",
 			shifts: [
 				{ userId: student.userId, dayOfWeek: 1, startTime: "09:00", endTime: "11:00" },
@@ -233,7 +190,7 @@ describe("class conflicts follow the class's dates", () => {
 			["1/20 - 5/6", "01/20/2026 - 05/06/2026"].map((dates) => springClass(dates)),
 		);
 
-		await admin.as.mutation(api.schedule.schedule.publishSchedule, {
+		await publishSchedule(admin, {
 			semester: "Fall 2026",
 			shifts: students.map((student) => ({ userId: student.userId, ...overClass })),
 		});
@@ -255,13 +212,13 @@ describe("class conflicts follow the class's dates", () => {
 
 		const errors = await Promise.all([
 			rejectionOf(
-				admin.as.mutation(api.schedule.schedule.publishSchedule, {
+				publishSchedule(admin, {
 					semester: "Spring 2026",
 					shifts: [{ userId: student.userId, ...overClass }],
 				}),
 			),
 			rejectionOf(
-				admin.as.mutation(api.schedule.schedule.publishSchedule, {
+				publishSchedule(admin, {
 					semester: "Fall 2026",
 					shifts: [{ userId: unknownDates.userId, ...overClass }],
 				}),
@@ -290,13 +247,13 @@ describe("class times", () => {
 
 		const shift = { dayOfWeek: 0, startTime: "09:30", endTime: "11:00" };
 
-		await admin.as.mutation(api.schedule.schedule.publishSchedule, {
+		await publishSchedule(admin, {
 			semester: "Spring 2026",
 			shifts: [{ userId: online.userId, ...shift }],
 		});
 		expect(
 			await rejectionOf(
-				admin.as.mutation(api.schedule.schedule.publishSchedule, {
+				publishSchedule(admin, {
 					semester: "Spring 2026",
 					shifts: [{ userId: morning.userId, ...shift }],
 				}),

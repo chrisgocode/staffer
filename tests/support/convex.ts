@@ -1,4 +1,5 @@
 import { convexTest } from "convex-test";
+import { api } from "../../convex/_generated/api";
 import { ConvexError } from "convex/values";
 import { z } from "zod";
 import type { Id } from "../../convex/_generated/dataModel";
@@ -177,7 +178,7 @@ export async function publishStaffSchedule(
 			semester,
 			createdAt: 0,
 			createdBy,
-			isActive: true,
+			status: "PUBLISHED",
 		});
 
 		await Promise.all(
@@ -186,6 +187,26 @@ export async function publishStaffSchedule(
 
 		return scheduleId;
 	});
+}
+
+export async function publishSchedule(
+	admin: { as: ReturnType<Backend["withIdentity"]> },
+	{
+		semester = "Spring 2026",
+		shifts,
+	}: {
+		semester?: string;
+		shifts: Array<{
+			userId: Id<"users">;
+			dayOfWeek: number;
+			startTime: string;
+			endTime: string;
+		}>;
+	},
+) {
+	await admin.as.mutation(api.schedule.drafts.saveScheduleDraft, { semester, shifts });
+
+	return await admin.as.mutation(api.schedule.drafts.publishScheduleDraft, { semester });
 }
 
 export async function createSignup(

@@ -1,7 +1,7 @@
 import { authTables } from "@convex-dev/auth/server";
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
-import { scheduleValidator } from "./schedule/state";
+import { scheduleStatusValidator, scheduleValidator } from "./schedule/state";
 
 const roleValidator = v.union(v.literal("ADMIN"), v.literal("STUDENT"));
 
@@ -156,9 +156,12 @@ export default defineSchema({
 		semester: v.string(),
 		createdAt: v.number(),
 		createdBy: v.id("users"),
-		isActive: v.boolean(),
+		status: v.optional(scheduleStatusValidator),
+		isActive: v.optional(v.boolean()),
+		updatedAt: v.optional(v.number()),
+		updatedBy: v.optional(v.id("users")),
 	})
-		.index("by_semester_and_active", ["semester", "isActive"]),
+		.index("by_semester_and_status", ["semester", "status"]),
 
 	staffShifts: defineTable({
 		scheduleId: v.id("staffSchedules"),
