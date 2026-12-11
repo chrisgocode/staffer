@@ -59,8 +59,8 @@ export function useEventManagement(eventId: Id<"events"> | undefined) {
 				description: "The event has been successfully deleted",
 			});
 			router.push("/admin");
-		} catch {
-			toast.error("Failed to delete event");
+		} catch (cause) {
+			toast.error(getConvexErrorMessage(cause, "Failed to delete event"));
 			setShowDeleteDialog(false);
 		}
 	};

@@ -168,10 +168,8 @@ export function EventDetailDialog({
 				dispatch({ type: "cancelConfirmed" });
 				onOpenChange(false);
 			},
-			() => {
-				toast.error("Failed to cancel signup", {
-					description: "Please try again",
-				});
+			(cause: unknown) => {
+				toast.error(getConvexErrorMessage(cause, "Failed to cancel signup"));
 				dispatch({ type: "cancelFailed" });
 			},
 		);
