@@ -8,6 +8,7 @@ import { ConvexAuthNextjsServerProvider } from "@convex-dev/auth/nextjs/server";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import ConvexClientProvider from "@/components/ConvexClientProvider";
 import { ThemeProvider } from "@/components/ThemeProvider";
+import themeColors from "@/lib/theme-colors.json";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
 	subsets: ["latin"],
@@ -19,13 +20,23 @@ export const metadata: Metadata = {
 	title: "NC Staffing",
 	description:
 		"Manage event staffing, shift scheduling, and more soon to come!",
+	manifest: "/manifest.webmanifest",
 	icons: {
 		icon: "/favicon.svg",
+		apple: "/icons/apple-touch-icon.png",
+	},
+	appleWebApp: {
+		capable: true,
+		title: "NC Staffing",
 	},
 };
 
 export const viewport: Viewport = {
 	viewportFit: "cover",
+	themeColor: [
+		{ media: "(prefers-color-scheme: light)", color: themeColors.light },
+		{ media: "(prefers-color-scheme: dark)", color: themeColors.dark },
+	],
 };
 
 export default function RootLayout({

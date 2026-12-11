@@ -23,7 +23,7 @@ export default function Unauthorized() {
 	};
 
 	return (
-		<div className="min-h-screen bg-background">
+		<div className="min-h-dvh bg-background">
 			<header className="border-b border-border bg-card">
 				<div className="container mx-auto flex h-20 items-center gap-2 px-4">
 					<Image
