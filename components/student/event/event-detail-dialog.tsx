@@ -96,6 +96,7 @@ export function EventDetailDialog({
 	const viewer = {
 		isStudent: user?.role === "STUDENT",
 		hasSignup: existingSignup !== undefined,
+		signupStatus: existingSignup?.status,
 	};
 
 	const view = eventDialogView(dialog, viewer, event);

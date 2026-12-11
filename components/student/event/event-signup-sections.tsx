@@ -1,6 +1,7 @@
 "use client";
 
-import { Edit2, Plus, Trash2, X } from "lucide-react";
+import { Edit2, Plus, TriangleAlert, Trash2, X } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { StatusChip } from "@/components/status-chip";
 import { Button } from "@/components/ui/button";
@@ -104,6 +105,12 @@ export function AvailabilityForm({
 
 	return (
 		<div className="pt-4 border-t space-y-4">
+			{view.reapprovalWarning && (
+				<Alert variant="warning">
+					<TriangleAlert />
+					<AlertDescription>{view.reapprovalWarning}</AlertDescription>
+				</Alert>
+			)}
 			<div>
 				<h4 className="text-sm font-medium mb-3">
 					{view.availabilityHeading}
