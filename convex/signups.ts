@@ -409,6 +409,32 @@ export const getPendingCountsForEvents = query({
 	},
 });
 
+export const getPendingSignupCount = query({
+	args: {},
+	returns: v.number(),
+	handler: async (ctx) => {
+		if (!(await isEventManager(ctx))) return 0;
+
+		const upcomingEvents = await ctx.db
+			.query("events")
+			.withIndex("by_date", (q) => q.gte("date", dateInNewYork()))
+			.collect();
+
+		const pendingByEvent = await Promise.all(
+			upcomingEvents.map(async (event) => {
+				const signups = await ctx.db
+					.query("signups")
+					.withIndex("by_event_id", (q) => q.eq("eventId", event._id))
+					.collect();
+
+				return signups.filter((signup) => signup.status === "PENDING").length;
+			}),
+		);
+
+		return pendingByEvent.reduce((total, count) => total + count, 0);
+	},
+});
+
 export const isSignedUpForEvent = query({
 	args: {
 		eventId: v.id("events"),

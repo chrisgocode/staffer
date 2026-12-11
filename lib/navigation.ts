@@ -4,7 +4,11 @@ export type NavigationTab = {
 	key: "home" | "events" | "schedule" | "manage" | "me" | "today" | "people";
 	label: string;
 	href: string;
+	prefixes?: readonly string[];
+	showsPendingCount?: true;
 };
+
+export type TabBadge = { count: number; label: string };
 
 const STUDENT_TABS = {
 	home: { key: "home", label: "Home", href: "/student" },
@@ -17,11 +21,24 @@ const MANAGE_TAB: NavigationTab = {
 	key: "manage",
 	label: "Manage",
 	href: "/admin",
+	prefixes: ["/admin/event"],
+	showsPendingCount: true,
 };
 
 const ADMIN_TABS: readonly NavigationTab[] = [
-	{ key: "today", label: "Today", href: "/admin" },
-	{ key: "events", label: "Events", href: "/admin/events" },
+	{
+		key: "today",
+		label: "Today",
+		href: "/admin",
+		prefixes: [],
+		showsPendingCount: true,
+	},
+	{
+		key: "events",
+		label: "Events",
+		href: "/admin/events",
+		prefixes: ["/admin/events", "/admin/event"],
+	},
 	{ key: "schedule", label: "Schedule", href: "/admin/schedule" },
 	{ key: "people", label: "People", href: "/admin/people" },
 ];
@@ -51,10 +68,23 @@ export function currentTab(
 	const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
 
 	const matching = navigationTabs(kind).filter(
-		(tab) => path === tab.href || path.startsWith(`${tab.href}/`),
+		(tab) =>
+			path === tab.href ||
+			(tab.prefixes ?? [tab.href]).some((prefix) =>
+				path.startsWith(`${prefix}/`),
+			),
 	);
 
 	return (
 		matching.toSorted((a, b) => b.href.length - a.href.length).at(0) ?? null
 	);
+}
+
+export function tabBadge(tab: NavigationTab, pendingCount: number): TabBadge | null {
+	if (!tab.showsPendingCount || pendingCount === 0) return null;
+
+	return {
+		count: pendingCount,
+		label: `${pendingCount} pending ${pendingCount === 1 ? "signup" : "signups"}`,
+	};
 }

@@ -83,7 +83,7 @@ Access is stored in Convex as access grants. There is no email whitelist in envi
 ## How it works
 
 - Only @bu.edu emails can sign in.
-- An admin approves an email in Settings → People & Access. The grant is "awaiting sign-in" until the person first signs in, which links it to their account.
+- An admin approves an email on the People tab. The grant is "awaiting sign-in" until the person first signs in, which links it to their account.
 - A grant is a student, an administrator, or revoked. Only an active student can also be an event manager.
 - A student's calendar feed token is created when their grant becomes active and they have signed in, and removed when they are revoked or become an administrator. Regenerating it from Student Settings replaces it.
 - People without a grant, and revoked people, are redirected to /unauthorized.

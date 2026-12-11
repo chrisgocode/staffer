@@ -3,9 +3,6 @@
 import { useQuery } from "convex/react";
 import { ArrowLeft } from "lucide-react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
-import { AdminHeader } from "@/components/admin/admin-header";
-import { CreateEventDialog } from "@/components/admin/event/create-event-dialog";
 import { EditEventDialog } from "@/components/admin/event/edit-event-dialog";
 import { EventInfoCard } from "@/components/admin/event/event-info-card";
 import { EventSignupsCard } from "@/components/admin/event/event-signups-card";
@@ -43,7 +40,6 @@ export default function EventDetailPage() {
 
 	const searchParams = useSearchParams();
 	const router = useRouter();
-	const [createDialogOpen, setCreateDialogOpen] = useState(false);
 	const editDialogOpen = searchParams.get("edit") === "1";
 
 	const isLoading = user === undefined || events === undefined;
@@ -60,38 +56,30 @@ export default function EventDetailPage() {
 
 	if (isLoading) {
 		return (
-			<div className="min-h-screen bg-background">
-				<AdminHeader onCreateEvent={() => setCreateDialogOpen(true)} />
-				<main className="flex items-center justify-center min-h-[60vh]">
-					<div className="flex flex-col items-center justify-center">
-						<div className="scale-150 mb-4">
-							<Spinner />
-						</div>
-						<div className="text-center text-muted-foreground text-xl font-medium">
-							Loading event details...
-						</div>
-					</div>
-				</main>
+			<div className="flex min-h-[60vh] flex-col items-center justify-center">
+				<div className="scale-150 mb-4">
+					<Spinner />
+				</div>
+				<div className="text-center text-muted-foreground text-xl font-medium">
+					Loading event details...
+				</div>
 			</div>
 		);
 	}
 
 	if (!event) {
 		return (
-			<div className="min-h-screen bg-background">
-				<AdminHeader onCreateEvent={() => setCreateDialogOpen(true)} />
-				<main className="flex items-center justify-center min-h-[calc(100vh-4rem)]">
-					<div className="text-center">
-						<h2 className="text-xl font-bold mb-2">Event Not Found</h2>
-						<p className="text-muted-foreground mb-4">
-							The event you&apos;re looking for doesn&apos;t exist.
-						</p>
-						<Button onClick={() => router.push("/admin")}>
-							<ArrowLeft className="h-4 w-4 mr-2" />
-							Back to Dashboard
-						</Button>
-					</div>
-				</main>
+			<div className="flex min-h-[60vh] items-center justify-center text-center">
+				<div>
+					<h2 className="text-xl font-bold mb-2">Event Not Found</h2>
+					<p className="text-muted-foreground mb-4">
+						The event you&apos;re looking for doesn&apos;t exist.
+					</p>
+					<Button onClick={() => router.push("/admin")}>
+						<ArrowLeft className="h-4 w-4 mr-2" />
+						Back to Dashboard
+					</Button>
+				</div>
 			</div>
 		);
 	}
@@ -111,49 +99,42 @@ export default function EventDetailPage() {
 	};
 
 	return (
-		<div className="min-h-screen bg-background">
-			<AdminHeader />
-			<main className="container mx-auto px-4 py-8">
-				<Button
-					variant="ghost"
-					onClick={() => router.push("/admin")}
-					className="mb-6"
-				>
-					<ArrowLeft className="h-4 w-4 mr-2" />
-					Back to Dashboard
-				</Button>
+		<div>
+			<Button
+				variant="ghost"
+				onClick={() => router.push("/admin")}
+				className="mb-6"
+			>
+				<ArrowLeft className="h-4 w-4 mr-2" />
+				Back to Dashboard
+			</Button>
 
-				<div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-					<div className="lg:col-span-2 space-y-6">
-						<EventInfoCard
-							event={event}
-							onEdit={handleOpenEdit}
-							onDelete={() => setShowDeleteDialog(true)}
-						/>
+			<div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+				<div className="lg:col-span-2 space-y-6">
+					<EventInfoCard
+						event={event}
+						onEdit={handleOpenEdit}
+						onDelete={() => setShowDeleteDialog(true)}
+					/>
 
-						<EventSignupsCard
-							signups={signups}
-							eventStartTime={event.startTime}
-							eventEndTime={event.endTime}
-							onApprove={handleApprove}
-							onRemove={setSignupToRemove}
-						/>
-					</div>
-
-					<div>
-						<EventStatisticsCard
-							totalSignups={signups.length}
-							pendingSignups={pendingSignups.length}
-							scheduledSignups={scheduledSignups.length}
-							spotsAvailable={event.spotsAvailable}
-						/>
-					</div>
+					<EventSignupsCard
+						signups={signups}
+						eventStartTime={event.startTime}
+						eventEndTime={event.endTime}
+						onApprove={handleApprove}
+						onRemove={setSignupToRemove}
+					/>
 				</div>
-			</main>
-			<CreateEventDialog
-				open={createDialogOpen}
-				onOpenChange={setCreateDialogOpen}
-			/>
+
+				<div>
+					<EventStatisticsCard
+						totalSignups={signups.length}
+						pendingSignups={pendingSignups.length}
+						scheduledSignups={scheduledSignups.length}
+						spotsAvailable={event.spotsAvailable}
+					/>
+				</div>
+			</div>
 			<EditEventDialog
 				event={event}
 				open={editDialogOpen}

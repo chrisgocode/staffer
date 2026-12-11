@@ -14,7 +14,7 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { AccountMenu } from "@/components/account-menu";
 import { ModeToggle } from "@/components/ui/mode-toggle";
 import { api } from "@/convex/_generated/api";
@@ -24,6 +24,7 @@ import {
 	currentTab,
 	type NavigationTab,
 	navigationTabs,
+	tabBadge,
 } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 
@@ -39,17 +40,43 @@ const TAB_ICONS = {
 	people: Users,
 } as const satisfies Record<NavigationTab["key"], LucideIcon>;
 
-function TabLink({ tab, current }: { tab: NavigationTab; current: boolean }) {
+function TabLink({
+	tab,
+	current,
+	pendingCount,
+}: {
+	tab: NavigationTab;
+	current: boolean;
+	pendingCount: number;
+}) {
 	const Icon = TAB_ICONS[tab.key];
+	const badge = tabBadge(tab, pendingCount);
+	const badgeLabelId = useId();
 
 	return (
 		<Link
 			href={{ pathname: tab.href }}
 			aria-current={current ? "page" : undefined}
+			aria-describedby={badge ? badgeLabelId : undefined}
 			className="flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium text-muted-foreground aria-[current=page]:text-primary md:min-h-11 md:flex-none md:flex-row md:justify-start md:gap-3 md:rounded-md md:px-3 md:text-sm md:hover:bg-muted md:aria-[current=page]:bg-accent-soft"
 		>
-			<Icon aria-hidden="true" className="size-5" />
+			<span className="relative">
+				<Icon aria-hidden="true" className="size-5" />
+				{badge && (
+					<span
+						aria-hidden="true"
+						className="absolute -top-1.5 left-3 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[0.625rem] font-semibold text-on-accent"
+					>
+						{badge.count}
+					</span>
+				)}
+			</span>
 			{tab.label}
+			{badge && (
+				<span id={badgeLabelId} hidden>
+					{badge.label}
+				</span>
+			)}
 		</Link>
 	);
 }
@@ -63,6 +90,12 @@ export function AppShell({ children }: { children: ReactNode }) {
 	const { kind } = resolveAccess(user);
 	const active = currentTab(kind, pathname);
 
+	const pendingCount =
+		useQuery(
+			api.signups.getPendingSignupCount,
+			kind === "admin" || kind === "eventManager" ? {} : "skip",
+		) ?? 0;
+
 	return (
 		<div className="min-h-dvh bg-background md:pl-60">
 			<nav
@@ -74,7 +107,12 @@ export function AppShell({ children }: { children: ReactNode }) {
 					<span className="text-base font-semibold">NC Event Staffing</span>
 				</div>
 				{navigationTabs(kind).map((tab) => (
-					<TabLink key={tab.key} tab={tab} current={tab.key === active?.key} />
+					<TabLink
+						key={tab.key}
+						tab={tab}
+						current={tab.key === active?.key}
+						pendingCount={pendingCount}
+					/>
 				))}
 			</nav>
 			<header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-border bg-background px-4 md:px-8">
