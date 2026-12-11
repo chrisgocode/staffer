@@ -49,7 +49,7 @@ Join thousands of developers building full-stack apps with Convex:
 
 # Browser tests
 
-Playwright specs live in `e2e/` and drive the app against a throwaway local Convex backend, signing in through the real "Sign in with Google" button against a mock Google issuer (see [ADR 0002](docs/adr/0002-browser-tests-sign-in-against-a-mock-google-issuer.md)). `bun run test` never runs them.
+Playwright specs live in `e2e/` and drive the app against a throwaway local Convex backend, signing in through the real "Sign in with Google" button against a mock Google issuer (see [ADR 0004](docs/adr/0004-browser-tests-sign-in-against-a-mock-google-issuer.md)). `bun run test` never runs them.
 
 One-time setup:
 
