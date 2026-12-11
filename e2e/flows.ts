@@ -99,6 +99,15 @@ export async function mouseDrag(page: Page, from: Point, to: Point) {
 	await page.mouse.up();
 }
 
+export async function openOwnSchedule(page: Page, semester: string) {
+	await page.goto("/admin/schedule");
+	await page.getByRole("combobox", { name: "Semester" }).click();
+	await page.getByRole("option", { name: semester, exact: true }).click();
+	await expect(page.getByRole("combobox", { name: "Semester" })).toHaveText(
+		semester,
+	);
+}
+
 export async function expectShiftTimes(
 	page: Page,
 	shift: Locator,
