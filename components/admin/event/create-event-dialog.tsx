@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery } from "convex/react";
 import type React from "react";
-import { useState } from "react";
+import { useReducer } from "react";
 import { getConvexErrorMessage } from "@/lib/convex-error";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/convex/_generated/api";
+import {
+	blankEventForm,
+	eventFormSubmission,
+	eventFormTransition,
+	eventFormView,
+	initialEventFormState,
+} from "@/lib/event-form";
 
 interface CreateEventDialogProps {
 	open: boolean;
@@ -30,63 +37,51 @@ export function CreateEventDialog({
 	const user = useQuery(api.users.getCurrentUser);
 	const addEvent = useMutation(api.events.createEvent);
 
-	const [formData, setFormData] = useState({
-		title: "",
-		description: "",
-		date: "",
-		startTime: "",
-		endTime: "",
-		location: "",
-		spotsTotal: "",
-	});
+	const [form, dispatch] = useReducer(
+		eventFormTransition,
+		blankEventForm(),
+		initialEventFormState,
+	);
+
+	const view = eventFormView(form);
 
 	const handleSubmit = (e: React.SubmitEvent<HTMLFormElement>) => {
 		e.preventDefault();
 
-		if (!user) return;
+		if (!user || !view.canSubmit) return;
 
-		const spotsTotal = Number.parseInt(formData.spotsTotal);
+		const submission = eventFormSubmission(form.values);
 
-		if (spotsTotal <= 0) {
-			toast.error("Invalid Spots", {
-				description: "Total spots must be greater than 0",
-			});
+		if (submission.kind === "invalid") {
+			toast.error(submission.message);
 
 			return;
 		}
 
-		addEvent({
-			title: formData.title,
-			description: formData.description,
-			date: formData.date,
-			startTime: formData.startTime,
-			endTime: formData.endTime,
-			location: formData.location,
-			spotsTotal,
-		}).then(
-			() =>
+		dispatch({ type: "saveStarted" });
+
+		addEvent(submission.event).then(
+			() => {
 				toast.success("Event Created", {
 					description: "The event has been successfully created",
-				}),
-			(cause: unknown) =>
-				toast.error(getConvexErrorMessage(cause, "Failed to create event")),
+				});
+				dispatch({ type: "saveAccepted" });
+				onOpenChange(false);
+			},
+			(cause: unknown) => {
+				toast.error(getConvexErrorMessage(cause, "Failed to create event"));
+				dispatch({ type: "saveRejected" });
+			},
 		);
-
-		setFormData({
-			title: "",
-			description: "",
-			date: "",
-			startTime: "",
-			endTime: "",
-			location: "",
-			spotsTotal: "",
-		});
-
-		onOpenChange(false);
 	};
 
 	return (
-		<Dialog open={open} onOpenChange={onOpenChange}>
+		<Dialog
+			open={open}
+			onOpenChange={(next) => {
+				if (view.canDismiss) onOpenChange(next);
+			}}
+		>
 			<DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
 				<DialogHeader>
 					<DialogTitle>Create New Event</DialogTitle>
@@ -100,9 +95,13 @@ export function CreateEventDialog({
 						<Input
 							id="title"
 							placeholder="Fall Career Fair"
-							value={formData.title}
+							value={form.values.title}
 							onChange={(e) =>
-								setFormData({ ...formData, title: e.target.value })
+								dispatch({
+									type: "fieldChanged",
+									field: "title",
+									value: e.target.value,
+								})
 							}
 							required
 						/>
@@ -112,9 +111,13 @@ export function CreateEventDialog({
 						<Textarea
 							id="description"
 							placeholder="Describe the event and what students will do..."
-							value={formData.description}
+							value={form.values.description}
 							onChange={(e) =>
-								setFormData({ ...formData, description: e.target.value })
+								dispatch({
+									type: "fieldChanged",
+									field: "description",
+									value: e.target.value,
+								})
 							}
 							rows={4}
 						/>
@@ -125,9 +128,13 @@ export function CreateEventDialog({
 							<Input
 								id="date"
 								type="date"
-								value={formData.date}
+								value={form.values.date}
 								onChange={(e) =>
-									setFormData({ ...formData, date: e.target.value })
+									dispatch({
+										type: "fieldChanged",
+										field: "date",
+										value: e.target.value,
+									})
 								}
 								required
 							/>
@@ -137,9 +144,13 @@ export function CreateEventDialog({
 							<Input
 								id="location"
 								placeholder="NC Multipurpose Room"
-								value={formData.location}
+								value={form.values.location}
 								onChange={(e) =>
-									setFormData({ ...formData, location: e.target.value })
+									dispatch({
+										type: "fieldChanged",
+										field: "location",
+										value: e.target.value,
+									})
 								}
 								required
 							/>
@@ -151,9 +162,13 @@ export function CreateEventDialog({
 							<Input
 								id="startTime"
 								type="time"
-								value={formData.startTime}
+								value={form.values.startTime}
 								onChange={(e) =>
-									setFormData({ ...formData, startTime: e.target.value })
+									dispatch({
+										type: "fieldChanged",
+										field: "startTime",
+										value: e.target.value,
+									})
 								}
 								required
 							/>
@@ -163,9 +178,13 @@ export function CreateEventDialog({
 							<Input
 								id="endTime"
 								type="time"
-								value={formData.endTime}
+								value={form.values.endTime}
 								onChange={(e) =>
-									setFormData({ ...formData, endTime: e.target.value })
+									dispatch({
+										type: "fieldChanged",
+										field: "endTime",
+										value: e.target.value,
+									})
 								}
 								required
 							/>
@@ -177,21 +196,26 @@ export function CreateEventDialog({
 								type="number"
 								min="1"
 								placeholder="15"
-								value={formData.spotsTotal}
+								value={form.values.spotsTotal}
 								onChange={(e) =>
-									setFormData({ ...formData, spotsTotal: e.target.value })
+									dispatch({
+										type: "fieldChanged",
+										field: "spotsTotal",
+										value: e.target.value,
+									})
 								}
 								required
 							/>
 						</div>
 					</div>
 					<div className="flex gap-3 pt-4">
-						<Button type="submit" className="flex-1">
-							Create Event
+						<Button type="submit" className="flex-1" disabled={!view.canSubmit}>
+							{view.isSaving ? "Creating…" : "Create Event"}
 						</Button>
 						<Button
 							type="button"
 							variant="outline"
+							disabled={!view.canDismiss}
 							onClick={() => onOpenChange(false)}
 						>
 							Cancel

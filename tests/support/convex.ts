@@ -1,4 +1,6 @@
 import { convexTest } from "convex-test";
+import { ConvexError } from "convex/values";
+import { z } from "zod";
 import type { Id } from "../../convex/_generated/dataModel";
 import { saveGrant } from "../../convex/grantLifecycle";
 import schema from "../../convex/schema";
@@ -228,6 +230,24 @@ export async function rejectionOf(promise: Promise<unknown>): Promise<string> {
 		await promise;
 	} catch (error) {
 		return error instanceof Error ? error.message : String(error);
+	}
+
+	throw new Error("Expected the promise to reject");
+}
+
+export async function ruleViolationOf(promise: Promise<unknown>): Promise<string> {
+	try {
+		await promise;
+	} catch (error) {
+		const sentence = z.string().safeParse(
+			error instanceof ConvexError ? error.data : undefined,
+		);
+
+		if (sentence.success) return sentence.data;
+
+		throw new Error("Expected a ConvexError rule violation carrying a sentence", {
+			cause: error,
+		});
 	}
 
 	throw new Error("Expected the promise to reject");

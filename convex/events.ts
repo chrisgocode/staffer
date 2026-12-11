@@ -93,7 +93,7 @@ export const createEvent = mutation({
 		assertTime(args.endTime);
 
 		if (args.startTime >= args.endTime) {
-			throw new Error("Event end time must be after start time");
+			throw new ConvexError("Event end time must be after start time");
 		}
 
 		assertValidSpotsTotal(args.spotsTotal);
@@ -134,7 +134,7 @@ export const updateEvent = mutation({
 		const existingEvent = await ctx.db.get("events", eventId);
 
 		if (!existingEvent) {
-			throw new Error("Event not found");
+			throw new ConvexError("Event not found");
 		}
 
 		assertChangedDateAndTimeFormats(changes);
@@ -212,7 +212,7 @@ async function assertSignupsFitNewHours(
 	hours: { startTime: string; endTime: string },
 ) {
 	if (hours.endTime <= hours.startTime) {
-		throw new Error("endTime must be after startTime");
+		throw new ConvexError("Event end time must be after start time");
 	}
 
 	const signups = await ctx.db
@@ -240,6 +240,10 @@ export const deleteEvent = mutation({
 	returns: v.null(),
 	handler: async (ctx, args) => {
 		await requireEventManager(ctx);
+
+		if (!(await ctx.db.get("events", args.eventId))) {
+			throw new ConvexError("Event not found");
+		}
 
 		const signups = await ctx.db
 			.query("signups")

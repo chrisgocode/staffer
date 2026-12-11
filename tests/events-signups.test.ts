@@ -83,7 +83,7 @@ describe("event management", () => {
 		)).toContain("Event end time must be after start time");
 		expect(await rejectionOf(
 			admin.as.mutation(api.events.updateEvent, { eventId, endTime: "09:00" }),
-		)).toContain("endTime must be after startTime");
+		)).toContain("Event end time must be after start time");
 	});
 
 	test("event dates and times must be real YYYY-MM-DD and zero-padded HH:MM", async () => {

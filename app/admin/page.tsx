@@ -21,6 +21,7 @@ import {
 import { api } from "@/convex/_generated/api";
 import { useCalendarPreferences } from "@/hooks/use-calendar-preferences";
 import type { Id } from "@/convex/_generated/dataModel";
+import { getConvexErrorMessage } from "@/lib/convex-error";
 import type { Event } from "@/lib/types";
 
 export default function AdminDashboard() {
@@ -84,7 +85,8 @@ export default function AdminDashboard() {
 				toast.success("Event Deleted", {
 					description: "The event has been successfully deleted",
 				}),
-			() => toast.error("Failed to delete event"),
+			(cause: unknown) =>
+				toast.error(getConvexErrorMessage(cause, "Failed to delete event")),
 		);
 		setEventToDelete(null);
 	};
