@@ -14,7 +14,7 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { AccountMenu } from "@/components/account-menu";
 import { ModeToggle } from "@/components/ui/mode-toggle";
 import { api } from "@/convex/_generated/api";
@@ -51,12 +51,13 @@ function TabLink({
 }) {
 	const Icon = TAB_ICONS[tab.key];
 	const badge = tabBadge(tab, pendingCount);
+	const badgeLabelId = useId();
 
 	return (
 		<Link
 			href={{ pathname: tab.href }}
 			aria-current={current ? "page" : undefined}
-			aria-label={badge ? `${tab.label}, ${badge.label}` : undefined}
+			aria-describedby={badge ? badgeLabelId : undefined}
 			className="flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium text-muted-foreground aria-[current=page]:text-primary md:min-h-11 md:flex-none md:flex-row md:justify-start md:gap-3 md:rounded-md md:px-3 md:text-sm md:hover:bg-muted md:aria-[current=page]:bg-accent-soft"
 		>
 			<span className="relative">
@@ -71,6 +72,11 @@ function TabLink({
 				)}
 			</span>
 			{tab.label}
+			{badge && (
+				<span id={badgeLabelId} hidden>
+					{badge.label}
+				</span>
+			)}
 		</Link>
 	);
 }
