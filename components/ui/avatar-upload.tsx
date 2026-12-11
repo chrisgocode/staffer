@@ -67,45 +67,41 @@ export default function AvatarUpload({ imageUrl }: { imageUrl?: string }) {
   };
 
   return (
-    <div className="relative w-32 h-32 rounded-full overflow-hidden">
-      {imageUrl ? (
-        <Image
-          src={imageUrl}
-          alt="User Avatar"
-          width={128}
-          height={128}
-          className="w-full h-full object-cover"
-          style={{ aspectRatio: "128/128", objectFit: "cover" }}
-        />
-      ) : (
-        <div className="absolute inset-0 bg-muted/50 flex items-center justify-center group-hover:opacity-100 transition-opacity duration-200">
-          <UploadIcon className="w-8 h-8 text-muted-foreground" />
-        </div>
-      )}
-      <label
-        htmlFor="avatar-upload"
-        className="absolute inset-0 cursor-pointer group"
-      >
-        <input
-          id="avatar-upload"
-          type="file"
-          accept={AVATAR_TYPES_THE_SERVER_ACCEPTS.join(",")}
-          className="sr-only"
-          onChange={(event) => void handleAvatarUpload(event)}
-        />
-        {imageUrl && (
-          <div className="absolute inset-0 bg-muted/50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-200">
-            <Button
-              variant="ghost"
-              size="icon"
-              className="rounded-full"
-              onClick={() => void handleAvatarDelete()}
-            >
-              <TrashIcon className="w-6 h-6 text-muted-foreground" />
-            </Button>
+    <div className="relative size-32">
+      <div className="relative size-full overflow-hidden rounded-full">
+        {imageUrl ? (
+          <Image
+            src={imageUrl}
+            alt="User Avatar"
+            width={128}
+            height={128}
+            className="w-full h-full object-cover"
+            style={{ aspectRatio: "128/128", objectFit: "cover" }}
+          />
+        ) : (
+          <div className="absolute inset-0 bg-muted/50 flex items-center justify-center">
+            <UploadIcon className="w-8 h-8 text-muted-foreground" />
           </div>
         )}
-      </label>
+        <input
+          type="file"
+          aria-label="Upload profile photo"
+          accept={AVATAR_TYPES_THE_SERVER_ACCEPTS.join(",")}
+          className="absolute inset-0 size-full cursor-pointer opacity-0"
+          onChange={(event) => void handleAvatarUpload(event)}
+        />
+      </div>
+      {imageUrl && (
+        <Button
+          variant="outline"
+          size="icon"
+          aria-label="Remove photo"
+          className="absolute -right-1 -bottom-1 rounded-full bg-surface"
+          onClick={() => void handleAvatarDelete()}
+        >
+          <TrashIcon className="w-5 h-5 text-muted-foreground" />
+        </Button>
+      )}
     </div>
   );
 }
