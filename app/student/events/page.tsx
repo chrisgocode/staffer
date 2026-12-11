@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "convex/react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSheetUrl } from "@/hooks/use-sheet-url";
 import { useMemo } from "react";
 import { EventCalendar } from "@/components/event-calendar";
 import { EventDetailDialog } from "@/components/student/event/event-detail-dialog";
@@ -11,8 +11,7 @@ import { useCalendarPreferences } from "@/hooks/use-calendar-preferences";
 import type { Event } from "@/lib/types";
 
 export default function StudentEventsPage() {
-	const router = useRouter();
-	const searchParams = useSearchParams();
+	const { value: eventId, openSheet, closeSheet } = useSheetUrl("event");
 
 	const user = useQuery(api.users.getCurrentUser);
 
@@ -20,14 +19,11 @@ export default function StudentEventsPage() {
 
 	const events = useMemo(() => rawEvents ?? [], [rawEvents]);
 
-	const userSignups =
-		useQuery(api.signups.getUserSignups, {}) ?? [];
+	const userSignups = useQuery(api.signups.getUserSignups, {}) ?? [];
 
 	const eventSignupsData = useQuery(
 		api.signups.getPublicEventSignupsBatch,
-		events.length > 0
-			? { eventIds: events.map((e) => e._id) }
-			: "skip",
+		events.length > 0 ? { eventIds: events.map((e) => e._id) } : "skip",
 	);
 
 	const eventSignups = useMemo(() => {
@@ -36,14 +32,8 @@ export default function StudentEventsPage() {
 
 	const isLoading = user === undefined;
 
-	const {
-		isCalendarEnlarged,
-		calendarView,
-		handleEnlargeToggle,
-		handleViewChange,
-	} = useCalendarPreferences(user?.preferences?.ui?.calendar);
-
-	const eventId = searchParams.get("id");
+	const { isCalendarEnlarged, calendarView, handleEnlargeToggle, handleViewChange } =
+		useCalendarPreferences(user?.preferences?.ui?.calendar);
 
 	const selectedEvent = useMemo(() => {
 		if (!eventId || events.length === 0) return null;
@@ -58,20 +48,18 @@ export default function StudentEventsPage() {
 	}
 
 	const handleEventClick = (event: Event) => {
-		router.push(`/student/events?id=${event._id}`, { scroll: false });
+		openSheet(event._id);
 	};
 
 	const handleDialogClose = (open: boolean) => {
 		if (!open) {
-			router.push("/student/events", { scroll: false });
+			closeSheet();
 		}
 	};
 
 	return (
 		<>
-			<p className="mb-6 text-muted-foreground">
-				Sign up for Newbury Center events!
-			</p>
+			<p className="mb-6 text-muted-foreground">Sign up for Newbury Center events!</p>
 			{isCalendarEnlarged ? (
 				<div className="space-y-6">
 					<div className="w-full">
@@ -118,6 +106,7 @@ export default function StudentEventsPage() {
 				</div>
 			)}
 			<EventDetailDialog
+				key={eventId}
 				event={selectedEvent}
 				open={dialogOpen}
 				onOpenChange={handleDialogClose}

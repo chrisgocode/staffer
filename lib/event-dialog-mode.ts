@@ -1,11 +1,6 @@
 import { type Timeslot, timeslotsOverlap } from "@/lib/timeslots";
 
-export type EventDialogMode =
-	| "view"
-	| "signUp"
-	| "viewSignup"
-	| "edit"
-	| "confirmCancel";
+export type EventDialogMode = "view" | "signUp" | "viewSignup" | "edit" | "confirmCancel";
 
 export type SignupAction = "edit" | "confirmCancel";
 
@@ -37,6 +32,8 @@ const REAPPROVAL_WARNING =
 	"You are scheduled for this event. Changing your times sends your signup back for approval and gives up your spot until an admin confirms it again.";
 
 export type EventDialogState = {
+	specific: boolean;
+	saving: boolean;
 	signupAction: SignupAction | null;
 	timeslots: DraftTimeslot[];
 	nextTimeslotId: number;
@@ -44,6 +41,9 @@ export type EventDialogState = {
 
 export type EventDialogAction =
 	| { type: "editPressed"; signupTimeslots: Timeslot[] }
+	| { type: "chooseAvailability"; specific: boolean }
+	| { type: "saveStarted" }
+	| { type: "saveRejected" }
 	| { type: "cancelSignupPressed" }
 	| { type: "cancelConfirmed" }
 	| { type: "cancelFailed" }
@@ -61,6 +61,8 @@ export type EventDialogAction =
 
 export function initialEventDialogState(): EventDialogState {
 	return {
+		specific: false,
+		saving: false,
 		signupAction: null,
 		timeslots: [{ id: 0, startTime: "", endTime: "" }],
 		nextTimeslotId: 1,
@@ -72,11 +74,11 @@ function startEditing(
 	signupTimeslots: Timeslot[],
 ): EventDialogState {
 	const source =
-		signupTimeslots.length > 0
-			? signupTimeslots
-			: [{ startTime: "", endTime: "" }];
+		signupTimeslots.length > 0 ? signupTimeslots : [{ startTime: "", endTime: "" }];
 
 	return {
+		specific: signupTimeslots.length > 0,
+		saving: false,
 		signupAction: "edit",
 		timeslots: source.map(({ startTime, endTime }, index) => ({
 			id: state.nextTimeslotId + index,
@@ -100,10 +102,7 @@ function addTimeslot(state: EventDialogState): EventDialogState {
 	};
 }
 
-function removeTimeslot(
-	state: EventDialogState,
-	removedIndex: number,
-): EventDialogState {
+function removeTimeslot(state: EventDialogState, removedIndex: number): EventDialogState {
 	if (state.timeslots.length <= 1) return state;
 
 	return {
@@ -118,6 +117,7 @@ function changeTimeslot(
 ): EventDialogState {
 	return {
 		...state,
+		specific: true,
 		timeslots: state.timeslots.map((slot, index) =>
 			index === change.index ? { ...slot, [change.field]: change.value } : slot,
 		),
@@ -129,6 +129,12 @@ export function eventDialogTransition(
 	action: EventDialogAction,
 ): EventDialogState {
 	switch (action.type) {
+		case "chooseAvailability":
+			return { ...state, specific: action.specific };
+		case "saveStarted":
+			return { ...state, saving: true };
+		case "saveRejected":
+			return { ...state, saving: false };
 		case "editPressed":
 			return startEditing(state, action.signupTimeslots);
 		case "cancelSignupPressed":
@@ -204,19 +210,15 @@ export function eventDialogView(
 		showsBack: editing,
 		submitLabel,
 		reapprovalWarning: needsReapproval ? REAPPROVAL_WARNING : null,
-		submitEnabled: !(mode === "signUp" && isFull),
-		cancelSignupLabel:
-			mode === "confirmCancel" ? "Are you sure?" : "Cancel Signup",
+		submitEnabled: !state.saving && !(mode === "signUp" && isFull),
+		cancelSignupLabel: mode === "confirmCancel" ? "Are you sure?" : "Cancel Signup",
 		confirmingCancel: mode === "confirmCancel",
 		canAddTimeslot: state.timeslots.length < MAX_TIMESLOTS,
 		canRemoveTimeslot: state.timeslots.length > 1,
 	};
 }
 
-export type SubmissionProblem =
-	| "eventFull"
-	| "invalidTimeRange"
-	| "overlappingTimeslots";
+export type SubmissionProblem = "eventFull" | "invalidTimeRange" | "overlappingTimeslots";
 
 export type EventDialogSubmission =
 	| { kind: "blocked"; problem: SubmissionProblem }
@@ -247,12 +249,16 @@ export function eventDialogSubmission(
 
 	if (mode !== "signUp" && mode !== "edit") return null;
 
+	if (state.saving) return null;
+
 	if (!submitEnabled) return { kind: "blocked", problem: "eventFull" };
 
-	const filled = state.timeslots
+	const filled = (state.specific ? state.timeslots : [])
 		.filter((slot) => slot.startTime && slot.endTime)
 		.map(({ startTime, endTime }) => ({ startTime, endTime }));
 
+	if (state.specific && filled.length !== state.timeslots.length)
+		return { kind: "blocked", problem: "invalidTimeRange" };
 	const problem = blockingProblem(filled, event);
 
 	if (problem) return { kind: "blocked", problem };
@@ -265,4 +271,19 @@ export function eventDialogSubmission(
 			? [{ startTime: event.startTime, endTime: event.endTime }]
 			: filled,
 	};
+}
+
+export function eventTimeOptions(event: Timeslot) {
+	const options: string[] = [];
+
+	for (let minute = 0; minute < 1440; minute += 15) {
+		const time =
+			String(Math.floor(minute / 60)).padStart(2, "0") +
+			":" +
+			String(minute % 60).padStart(2, "0");
+
+		if (time >= event.startTime && time <= event.endTime) options.push(time);
+	}
+
+	return options;
 }

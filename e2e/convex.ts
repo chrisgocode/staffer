@@ -55,6 +55,7 @@ export async function seedEvent(
 	ownerEmail: string,
 	event: {
 		title?: string;
+		description?: string;
 		location?: string;
 		startTime?: string;
 		endTime?: string;
