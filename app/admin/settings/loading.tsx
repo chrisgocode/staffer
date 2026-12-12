@@ -1,5 +1,1 @@
-import { ProfileSkeleton } from "@/components/loading-states";
-
-export default function Loading() {
-	return <ProfileSkeleton admin />;
-}
+export { AdminSettingsSkeleton as default } from "@/components/admin/settings/settings-view";

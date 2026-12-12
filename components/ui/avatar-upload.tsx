@@ -67,7 +67,7 @@ export default function AvatarUpload({ imageUrl }: { imageUrl?: string }) {
   };
 
   return (
-    <div className="relative size-32">
+    <div data-slot="avatar-upload" className="relative size-32">
       <div className="relative size-full overflow-hidden rounded-full">
         {imageUrl ? (
           <Image

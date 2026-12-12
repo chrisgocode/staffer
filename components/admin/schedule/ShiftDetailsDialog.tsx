@@ -1,4 +1,4 @@
-import { SummarySkeleton } from "@/components/loading-states";
+import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import {
 	Dialog,
@@ -19,12 +19,7 @@ interface ShiftDetailsDialogProps {
 
 const dayNames = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 
-export function ShiftDetailsDialog({
-	shift,
-	isOpen,
-	onClose,
-	onDelete,
-}: ShiftDetailsDialogProps) {
+export function ShiftDetailsDialog({ shift, isOpen, onClose, onDelete }: ShiftDetailsDialogProps) {
 	return (
 		<Dialog open={isOpen} onOpenChange={onClose}>
 			<DialogContent className="sm:max-w-md">
@@ -32,19 +27,36 @@ export function ShiftDetailsDialog({
 					<DialogTitle>Shift Details</DialogTitle>
 				</DialogHeader>
 				{!shift ? (
-					<SummarySkeleton />
+					<LoadingRegion className="space-y-4">
+						<div>
+							<Skeleton className="h-5 w-24" />
+							<Skeleton className="h-7 w-40" />
+						</div>
+						<div>
+							<Skeleton className="h-5 w-12" />
+							<Skeleton className="h-6 w-24" />
+						</div>
+						<div className="grid grid-cols-2 gap-4">
+							{["start", "end"].map((key) => (
+								<div key={key}>
+									<Skeleton className="h-5 w-20" />
+									<Skeleton className="h-6 w-24" />
+								</div>
+							))}
+						</div>
+						<div>
+							<Skeleton className="h-5 w-16" />
+							<Skeleton className="h-6 w-24" />
+						</div>
+					</LoadingRegion>
 				) : (
 					<div className="space-y-4">
 						<div>
-							<p className="text-sm font-medium text-muted-foreground">
-								Staff Member
-							</p>
+							<p className="text-sm font-medium text-muted-foreground">Staff Member</p>
 							<p className="text-xl font-semibold">{shift.userName}</p>
 						</div>
 						<div>
-							<p className="text-sm font-medium text-muted-foreground">
-								Day
-							</p>
+							<p className="text-sm font-medium text-muted-foreground">Day</p>
 							<p className="text-base">
 								{Number.isInteger(shift.dayOfWeek) &&
 								shift.dayOfWeek >= 0 &&
@@ -55,25 +67,17 @@ export function ShiftDetailsDialog({
 						</div>
 						<div className="grid grid-cols-2 gap-4">
 							<div>
-								<p className="text-sm font-medium text-muted-foreground">
-									Start Time
-								</p>
+								<p className="text-sm font-medium text-muted-foreground">Start Time</p>
 								<p className="text-base">{formatTime(shift.startTime)}</p>
 							</div>
 							<div>
-								<p className="text-sm font-medium text-muted-foreground">
-									End Time
-								</p>
+								<p className="text-sm font-medium text-muted-foreground">End Time</p>
 								<p className="text-base">{formatTime(shift.endTime)}</p>
 							</div>
 						</div>
 						<div>
-							<p className="text-sm font-medium text-muted-foreground">
-								Duration
-							</p>
-							<p className="text-base">
-								{calculateDuration(shift.startTime, shift.endTime)}
-							</p>
+							<p className="text-sm font-medium text-muted-foreground">Duration</p>
+							<p className="text-base">{calculateDuration(shift.startTime, shift.endTime)}</p>
 						</div>
 						{onDelete && (
 							<DialogFooter>
@@ -110,8 +114,7 @@ function calculateDuration(startTime: string, endTime: string): string {
 
 	const sameDayMinutes = minutesOfDay(endTime) - minutesOfDay(startTime);
 
-	const durationMinutes =
-		sameDayMinutes > 0 ? sameDayMinutes : sameDayMinutes + MINUTES_PER_DAY;
+	const durationMinutes = sameDayMinutes > 0 ? sameDayMinutes : sameDayMinutes + MINUTES_PER_DAY;
 
 	const hours = Math.floor(durationMinutes / 60);
 	const minutes = durationMinutes % 60;

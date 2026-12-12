@@ -1,156 +1,98 @@
+import { CalendarPlus, Clock3 } from "lucide-react";
+import { ChecklistSkeleton } from "@/components/student/first-run-checklist";
+import { Button } from "@/components/ui/button";
 import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
-import { cn } from "@/lib/utils";
-
-function Rows() {
-	return (
-		<div className="divide-y rounded-xl border bg-surface">
-			{["w-3/5", "w-2/5", "w-1/2"].map((width) => (
-				<div key={width} className="flex items-center gap-3 p-4">
-					<Skeleton className="size-10 shrink-0 rounded-lg" />
-					<div className="grow space-y-2">
-						<Skeleton className={cn("h-4", width)} />
-						<Skeleton className="h-3 w-4/5" />
-					</div>
-				</div>
-			))}
-		</div>
-	);
-}
-
-export function ListSkeleton() {
-	return (
-		<LoadingRegion className="space-y-3">
-			<Skeleton className="h-6 w-36" />
-			<Rows />
-		</LoadingRegion>
-	);
-}
-
-export function SummarySkeleton() {
-	return (
-		<LoadingRegion className="space-y-4 rounded-xl border bg-surface p-5">
-			<Skeleton className="h-4 w-28" />
-			<Skeleton className="h-7 w-2/3 max-w-xs" />
-			<Skeleton className="h-4 w-4/5 max-w-md" />
-		</LoadingRegion>
-	);
-}
+import { filters } from "@/lib/home-signups";
 
 export function HomeSkeleton() {
 	return (
 		<div className="space-y-4">
-			<ListSkeleton />
-			<SummarySkeleton />
-			<Skeleton className="h-11 w-36" />
+			<ChecklistSkeleton />
+			<NextUpSkeleton />
+			<Skeleton className="inline-flex h-11 items-center px-4 text-sm font-medium">
+				Browse events
+			</Skeleton>
 			<SignupsSkeleton />
 		</div>
 	);
 }
 
+export function NextUpSkeleton() {
+	return (
+		<LoadingRegion>
+			<section className="grid items-center gap-5 rounded-xl border bg-surface p-4 shadow-sm sm:p-6 lg:grid-cols-[1fr_auto]">
+				<div className="min-w-0 space-y-2">
+					<div className="flex flex-wrap items-center gap-3">
+						<h2 className="text-xs font-semibold uppercase tracking-widest">Next shift</h2>
+						<span className="inline-flex items-center gap-1 rounded-md bg-foreground/10 px-2 py-1 text-xs text-transparent">
+							<Clock3 size={14} />
+							Upcoming
+						</span>
+					</div>
+					<Skeleton className="h-[1lh] w-64 max-w-full text-2xl sm:text-3xl" />
+					<Skeleton className="h-6 w-48" />
+					<Skeleton className="h-5 w-36" />
+				</div>
+				<div className="flex flex-wrap gap-2 lg:flex-col">
+					<Button className="grow">
+						<CalendarPlus />
+						Add to Calendar
+					</Button>
+					<Button className="grow">View shifts</Button>
+				</div>
+			</section>
+		</LoadingRegion>
+	);
+}
+
+function SignupRow({ tracked = false }: { tracked?: boolean }) {
+	return (
+		<ul className="divide-y rounded-xl border bg-surface">
+			<li className="flex items-start gap-3 rounded-xl p-3 sm:p-4">
+				<Skeleton className="h-[3.25rem] w-11 shrink-0" />
+				<div className="min-w-0 grow">
+					<div className="flex items-center justify-between gap-1">
+						<Skeleton className="h-[1.375rem] w-3/4" />
+						<Skeleton className="size-4" />
+					</div>
+					<Skeleton className="mt-1 h-5 w-4/5" />
+					<Skeleton className="h-5 w-1/2" />
+					{tracked ? (
+						<div className="mt-2 space-y-1">
+							<Skeleton className="h-4 w-44 max-w-full" />
+							<Skeleton className="h-4 w-3/5" />
+						</div>
+					) : (
+						<div className="mt-3 flex items-center gap-3">
+							<Skeleton className="h-1.5 grow rounded-full" />
+							<Skeleton className="h-4 w-20" />
+						</div>
+					)}
+				</div>
+			</li>
+		</ul>
+	);
+}
+
 export function SignupsSkeleton() {
 	return (
-		<div className="grid gap-6 pt-2 lg:grid-cols-2">
-			<ListSkeleton />
-			<ListSkeleton />
-		</div>
-	);
-}
-
-function CalendarGrid({ weekdays = false }: { weekdays?: boolean }) {
-	return (
-		<div className="space-y-5 rounded-xl border bg-surface p-4">
-			<div className="flex items-center justify-between">
-				<Skeleton className="h-6 w-32" />
-				<Skeleton className="h-10 w-24" />
-			</div>
-			<div className={cn("grid gap-1.5", weekdays ? "grid-cols-5" : "grid-cols-7")}>
-				{Array.from({ length: weekdays ? 25 : 35 }, (_, day) => (
-					<Skeleton key={day} className="h-10 sm:h-16" />
-				))}
-			</div>
-		</div>
-	);
-}
-
-export function EventsSkeleton({ managed = false }: { managed?: boolean }) {
-	return (
-		<LoadingRegion className="space-y-6">
-			<Skeleton className="h-5 w-4/5 max-w-sm" />
-			<div className="grid items-start gap-6 lg:grid-cols-3">
-				<div className={cn("hidden lg:col-span-2", managed ? "lg:block" : "md:block")}>
-					<CalendarGrid />
+		<LoadingRegion className="grid items-start gap-6 pt-2 lg:grid-cols-2">
+			<section className="min-w-0 space-y-3">
+				<h2 className="text-lg font-semibold tracking-tight">Your signups</h2>
+				<SignupRow tracked />
+			</section>
+			<section className="min-w-0 space-y-3">
+				<h2 className="text-lg font-semibold tracking-tight">Needs staff</h2>
+				<div className="flex flex-wrap gap-1">
+					{filters.map((choice) => (
+						<Button key={choice} className="grow rounded-full px-2 text-xs sm:text-sm">
+							{choice}
+						</Button>
+					))}
 				</div>
-				{!managed && <Skeleton className="h-32 rounded-xl md:hidden" />}
-				<Rows />
-			</div>
+				<p className="text-sm">Pending requests don’t hold spots.</p>
+				<SignupRow />
+			</section>
 		</LoadingRegion>
-	);
-}
-
-export function ScheduleSkeleton({ editor = false }: { editor?: boolean }) {
-	return (
-		<LoadingRegion className="space-y-4">
-			<div className="flex justify-between gap-3">
-				<Skeleton className="h-11 w-40" />
-				<Skeleton className="h-11 w-28" />
-			</div>
-			<div className="space-y-4 md:hidden">
-				<Skeleton className={cn("w-full rounded-xl", editor ? "h-11" : "h-20")} />
-				<Rows />
-			</div>
-			<div className={cn("hidden gap-6 md:grid", editor && "lg:grid-cols-[280px_1fr]")}>
-				{editor && <Rows />}
-				<CalendarGrid weekdays={editor} />
-			</div>
-		</LoadingRegion>
-	);
-}
-
-export function TodaySkeleton() {
-	return (
-		<div className="space-y-6 pt-2">
-			<div className="grid grid-cols-3 gap-2 sm:gap-3">
-				{["pending", "events", "staff"].map((key) => (
-					<div key={key} className="space-y-2 rounded-xl border bg-surface p-3 sm:p-4">
-						<Skeleton className="h-6 w-8" />
-						<Skeleton className="h-4 w-4/5" />
-					</div>
-				))}
-			</div>
-			<ListSkeleton />
-		</div>
-	);
-}
-
-export function EventDetailSkeleton() {
-	return (
-		<div className="max-w-3xl space-y-6">
-			<Skeleton className="h-11 w-24" />
-			<SummarySkeleton />
-			<ListSkeleton />
-		</div>
-	);
-}
-
-export function ProfileSkeleton({ admin = false }: { admin?: boolean }) {
-	return (
-		<div className={cn("space-y-8", admin ? "mx-auto max-w-4xl" : "max-w-2xl")}>
-			<LoadingRegion className="space-y-3">
-				<Skeleton className="h-5 w-28" />
-				<div className="flex items-center gap-4 rounded-xl border bg-surface p-5">
-					<Skeleton className="size-16 shrink-0 rounded-full" />
-					<div className="grow space-y-3">
-						<Skeleton className="h-5 w-1/2" />
-						<Skeleton className="h-4 w-3/4" />
-					</div>
-				</div>
-			</LoadingRegion>
-			{!admin && (
-				<>
-					<SummarySkeleton />
-					<ListSkeleton />
-				</>
-			)}
-		</div>
 	);
 }

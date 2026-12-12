@@ -1,14 +1,13 @@
 "use client";
 
-import { EventsSkeleton } from "@/components/loading-states";
+import { EventsSkeleton } from "@/components/event-loading";
 import { useQuery } from "convex/react";
-import { Plus } from "lucide-react";
+import { ManagedEventsHeader } from "./managed-events-header";
 import { useRouter } from "next/navigation";
 import { EventFormSheet } from "./event-form-sheet";
 import { ManagedEventsList } from "./managed-events-list";
 import { useSheetUrl } from "@/hooks/use-sheet-url";
 import { EventCalendar } from "@/components/event-calendar";
-import { Button } from "@/components/ui/button";
 import { api } from "@/convex/_generated/api";
 import { useCalendarPreferences } from "@/hooks/use-calendar-preferences";
 import { cn } from "@/lib/utils";
@@ -34,26 +33,14 @@ export function AdminEventDashboard() {
 		useCalendarPreferences(user?.preferences?.ui?.calendar);
 
 	if (user === undefined || events === undefined) {
-		return <EventsSkeleton managed />;
+		return <EventsSkeleton managed enlarged={isCalendarEnlarged} view={calendarView} />;
 	}
 
 	const pendingCounts = new Map(events.map((event) => [event._id, event.pendingCount]));
 
 	return (
 		<div className="space-y-6">
-			<div className="flex items-center justify-between gap-4">
-				<p className="text-muted-foreground">
-					Manage Newbury Center events and review student staff signups
-				</p>
-				<Button
-					onClick={() => openSheet("new")}
-					className="size-11 shrink-0 p-0 lg:w-auto lg:px-4"
-					aria-label="Create new event"
-				>
-					<Plus className="h-4 w-4" />
-					<span className="hidden lg:inline">Create New Event</span>
-				</Button>
-			</div>
+			<ManagedEventsHeader onCreate={() => openSheet("new")} />
 			<div className={cn("grid gap-6", !isCalendarEnlarged && "lg:grid-cols-3")}>
 				<div className={cn("hidden lg:block", !isCalendarEnlarged && "lg:col-span-2")}>
 					<EventCalendar

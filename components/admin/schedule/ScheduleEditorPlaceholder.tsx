@@ -1,19 +1,101 @@
-import { ScheduleSkeleton } from "@/components/loading-states";
+"use client";
+
+import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
+import { Card } from "@/components/ui/card";
+import { useRef } from "react";
+import { ScheduleHeader } from "./ScheduleHeader";
+import { ScheduleGrid } from "./ScheduleGrid";
+import { WEEKDAYS } from "@/lib/people-view";
 import type { ScheduleEditorView } from "@/lib/schedule-editor-view";
 
 type PlaceholderView = Exclude<ScheduleEditorView, { status: "ready" }>;
 
 export function ScheduleEditorPlaceholder({ view }: { view: PlaceholderView }) {
-	if (view.status === "loading") return <ScheduleSkeleton editor />;
+	if (view.status === "loading") return <EditorSkeleton />;
 
 	return (
 		<div className="w-full h-full bg-background p-6 flex items-center justify-center">
 			<div className="max-w-md text-center space-y-2">
-				<h2 className="text-2xl font-semibold text-foreground">
-					{view.heading}
-				</h2>
+				<h2 className="text-2xl font-semibold text-foreground">{view.heading}</h2>
 				<p className="text-muted-foreground">{view.message}</p>
 			</div>
 		</div>
+	);
+}
+
+export function EditorSkeleton() {
+	const containerRef = useRef<HTMLDivElement>(null);
+
+	return (
+		<LoadingRegion className="w-full h-full bg-background md:p-6">
+			<Card className="w-full h-full bg-card border-border">
+				<div className="space-y-6 p-4 md:p-6">
+					<ScheduleHeader
+						selectedSemester=""
+						semesters={[]}
+						onSemesterChange={() => undefined}
+						note="The weekly pattern that repeats all semester."
+						controls={["semesterPicker"]}
+						isLocked
+					/>
+					<div className="space-y-4 md:hidden">
+						<div className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1">
+							{["People", "Day", "Coverage"].map((view) => (
+								<Skeleton key={view} className="h-11" />
+							))}
+						</div>
+						<ul className="space-y-3">
+							<li>
+								<section className="overflow-hidden rounded-xl border bg-surface">
+									<header className="flex items-center gap-3 px-4 pt-3">
+										<Skeleton className="size-3 rounded-full" />
+										<Skeleton className="h-6 grow" />
+										<Skeleton className="h-5 w-10" />
+										<Skeleton className="size-11" />
+									</header>
+									<div className="mx-4 mt-2 grid grid-cols-5 gap-1">
+										{WEEKDAYS.map((day) => (
+											<Skeleton key={day} className="h-11" />
+										))}
+									</div>
+									<div className="mt-2 border-t">
+										<div className="flex min-h-11 items-center gap-3 px-4">
+											<Skeleton className="h-5 w-9" />
+											<Skeleton className="h-5 w-40" />
+										</div>
+									</div>
+								</section>
+							</li>
+						</ul>
+					</div>
+					<div className="hidden grid-cols-1 gap-6 md:grid lg:grid-cols-[280px_1fr]">
+						<div className="space-y-2">
+							<h3 className="mb-3 text-sm font-semibold">Student Staff</h3>
+							<div className="pr-2">
+								<div className="flex items-center gap-2 rounded-lg border p-3">
+									<Skeleton className="size-4" />
+									<div className="grow">
+										<Skeleton className="h-5 w-4/5" />
+										<Skeleton className="h-4 w-1/2" />
+									</div>
+									<Skeleton className="size-9" />
+								</div>
+							</div>
+						</div>
+						<ScheduleGrid
+							containerRef={containerRef}
+							shifts={[]}
+							dropPreview={null}
+							movingShift={null}
+							draggingShift={null}
+							tempShift={null}
+							blockedRanges={null}
+							onShiftPointerDown={() => undefined}
+							onResizePointerDown={() => undefined}
+						/>
+					</div>
+				</div>
+			</Card>
+		</LoadingRegion>
 	);
 }

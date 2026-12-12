@@ -40,8 +40,8 @@ export function EventRoster({
 }) {
 	if (signups === undefined) {
 		return (
-			<LoadingRegion className="py-3">
-				<Skeleton className="h-5 w-28" />
+			<LoadingRegion className="min-h-11 py-3 text-sm font-medium">
+				<Skeleton className="inline-block pl-4">Roster (0)</Skeleton>
 			</LoadingRegion>
 		);
 	}

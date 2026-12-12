@@ -1,6 +1,6 @@
 "use client";
 
-import { SummarySkeleton } from "@/components/loading-states";
+import { NextUpSkeleton } from "@/components/loading-states";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useQuery } from "convex/react";
 import { format } from "date-fns";
@@ -24,7 +24,14 @@ function CalendarFeed() {
 	const feed = useQuery(api.calendar.getMyCalendarUrl, {});
 	const [message, setMessage] = useState("");
 
-	if (feed === undefined) return <Skeleton className="h-11 w-36 grow" />;
+	if (feed === undefined) {
+		return (
+			<Skeleton className="flex h-11 grow items-center gap-2 px-3 text-sm font-medium">
+				<CalendarPlus className="size-4" />
+				Add to Calendar
+			</Skeleton>
+		);
+	}
 
 	if (!feed) return null;
 
@@ -80,7 +87,7 @@ export function NextUp() {
 		refreshDate: today,
 	});
 
-	if (!result) return <SummarySkeleton />;
+	if (!result) return <NextUpSkeleton />;
 
 	const next = result.items.find(
 		(item) => item.status === "SCHEDULED" && item.date + "T" + item.endTime > now,

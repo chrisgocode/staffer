@@ -17,7 +17,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { api } from "@/convex/_generated/api";
 
-export function CalendarFeedSection({ calendarUrl }: { calendarUrl: string }) {
+export function CalendarFeedSection({ calendarUrl }: { calendarUrl?: string }) {
 	const generateCalendarToken = useMutation(api.calendar.generateCalendarToken);
 
 	const handleRegenerateToken = async () => {
@@ -37,13 +37,13 @@ export function CalendarFeedSection({ calendarUrl }: { calendarUrl: string }) {
 			return;
 		}
 
-		navigator.clipboard.writeText(calendarUrl).then(
+		navigator.clipboard.writeText(calendarUrl ?? "").then(
 			() => toast.success("Calendar URL copied"),
 			() => toast.error("Copy failed. Check clipboard permissions."),
 		);
 	};
 
-	if (!calendarUrl) {
+	if (calendarUrl === "") {
 		return (
 			<div className="space-y-3 p-4">
 				<p className="text-sm">You don&apos;t have a calendar link yet.</p>
@@ -52,14 +52,14 @@ export function CalendarFeedSection({ calendarUrl }: { calendarUrl: string }) {
 		);
 	}
 
-	const subscribeUrl = calendarUrl.replace(/^https?:/, "webcal:");
+	const subscribeUrl = calendarUrl?.replace(/^https?:/, "webcal:");
 
 	return (
 		<>
 			<div className="space-y-1 p-4">
 				<p className="text-sm font-medium">Your calendar link</p>
 				<p className="font-mono text-xs text-muted-foreground [overflow-wrap:anywhere]">
-					{calendarUrl}
+					{calendarUrl ?? <span className="block h-12 sm:h-8" />}
 				</p>
 			</div>
 
@@ -69,7 +69,7 @@ export function CalendarFeedSection({ calendarUrl }: { calendarUrl: string }) {
 				</Button>
 				<Button asChild variant="outline">
 					<a
-						href={`https://calendar.google.com/calendar/r?cid=${encodeURIComponent(subscribeUrl)}`}
+						href={`https://calendar.google.com/calendar/r?cid=${encodeURIComponent(subscribeUrl ?? "")}`}
 						target="_blank"
 						rel="noreferrer"
 					>

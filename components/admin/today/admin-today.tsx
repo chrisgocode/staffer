@@ -1,6 +1,6 @@
 "use client";
 
-import { TodaySkeleton } from "@/components/loading-states";
+import { TodaySkeleton } from "@/components/event-loading";
 import { useMutation, useQuery } from "convex/react";
 import { format } from "date-fns";
 import { CheckCircle2, Inbox, TriangleAlert } from "lucide-react";

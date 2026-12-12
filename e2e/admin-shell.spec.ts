@@ -153,9 +153,17 @@ test("Events announces loading until the admin's events arrive", async ({ signIn
 
 	await expect(loading).toBeVisible();
 	await expect(page.getByText("No upcoming events")).toHaveCount(0);
+
+	const tabs = page.getByRole("tablist", { includeHidden: true }).filter({ visible: true });
+	await expect(tabs).toHaveCount(1);
+
+	const pendingBounds = await tabs.boundingBox();
+	expect(pendingBounds).not.toBeNull();
 	ready.resolve();
 
 	await expect(page.getByRole("link", { name: title, exact: true })).toBeVisible();
 	await expect(loading).toHaveCount(0);
+	await expect(page.getByRole("tab", { name: "Upcoming" })).toBeVisible();
+	expect(await tabs.boundingBox()).toEqual(pendingBounds);
 	await expectMobileBasics(page);
 });

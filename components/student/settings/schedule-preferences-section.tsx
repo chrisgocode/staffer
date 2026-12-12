@@ -1,6 +1,6 @@
 "use client";
 
-import { SummarySkeleton } from "@/components/loading-states";
+import { LoadingRegion } from "@/components/ui/skeleton";
 import { useMutation, useQuery } from "convex/react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -79,8 +79,6 @@ export function SchedulePreferencesSection({
 
 	const leaveGuard = useLeaveGuard(unsaved.length > 0);
 
-	if (semesterData === undefined) return <SummarySkeleton />;
-
 	const switchSemester = (semester: string) => {
 		if (unsaved.length > 0) {
 			setPendingSemester(semester);
@@ -120,7 +118,7 @@ export function SchedulePreferencesSection({
 		}
 	};
 
-	return (
+	const content = (
 		<div className="space-y-4 p-4">
 			<SemesterPicker
 				semesters={semesters}
@@ -172,6 +170,8 @@ export function SchedulePreferencesSection({
 			/>
 		</div>
 	);
+
+	return semesterData === undefined ? <LoadingRegion>{content}</LoadingRegion> : content;
 }
 
 function SemesterPicker({

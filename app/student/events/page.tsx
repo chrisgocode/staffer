@@ -1,6 +1,6 @@
 "use client";
 
-import { EventsSkeleton } from "@/components/loading-states";
+import { EventsSkeleton } from "@/components/event-loading";
 import { useQuery } from "convex/react";
 import { useSheetUrl } from "@/hooks/use-sheet-url";
 import { useMemo } from "react";
@@ -45,7 +45,7 @@ export default function StudentEventsPage() {
 	const dialogOpen = !!selectedEvent;
 
 	if (isLoading) {
-		return <EventsSkeleton />;
+		return <EventsSkeleton enlarged={isCalendarEnlarged} view={calendarView} />;
 	}
 
 	const handleEventClick = (event: Event) => {
