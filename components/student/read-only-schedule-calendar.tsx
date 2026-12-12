@@ -1,5 +1,6 @@
 "use client";
 
+import { ScheduleSkeleton } from "@/components/loading-states";
 import { useQuery } from "convex/react";
 import { addDays, addWeeks, format, parseISO, startOfWeek } from "date-fns";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -15,7 +16,6 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select";
-import { Spinner } from "@/components/ui/spinner";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import {
@@ -137,11 +137,7 @@ export function ReadOnlyScheduleCalendar() {
 	}, [data?.schedule?.shifts]);
 
 	if (data === undefined) {
-		return (
-			<div className="flex min-h-96 items-center justify-center">
-				<Spinner />
-			</div>
-		);
+		return <ScheduleSkeleton />;
 	}
 
 	const semesterRange = completeSemesterRange(selectedSemester);

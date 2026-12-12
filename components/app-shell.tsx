@@ -1,5 +1,6 @@
 "use client";
 
+import { Skeleton } from "@/components/ui/skeleton";
 import { useQuery } from "convex/react";
 import {
 	CalendarClock,
@@ -107,6 +108,13 @@ export function AppShell({ children }: { children: ReactNode }) {
 					<Image src="/favicon.svg" alt="" width={32} height={32} />
 					<span className="text-base font-semibold">NC Event Staffing</span>
 				</div>
+				{kind === "loading" && (
+					<div className="flex w-full justify-around py-3 md:flex-col md:gap-4 md:px-3">
+						{["first", "second", "third", "fourth"].map((slot) => (
+							<Skeleton key={slot} className="h-9 w-12 md:w-full" />
+						))}
+					</div>
+				)}
 				{navigationTabs(kind).map((tab) => (
 					<TabLink
 						key={tab.key}
@@ -126,11 +134,12 @@ export function AppShell({ children }: { children: ReactNode }) {
 					{active?.label}
 				</span>
 				<div className="ml-auto flex items-center gap-2">
-					<AccountMenu />
+					{kind === "loading" ? <Skeleton className="size-8 rounded-full" /> : <AccountMenu />}
 					<ModeToggle />
 				</div>
 			</header>
 			<main className="mx-auto w-full max-w-6xl px-4 pb-[calc(5rem+env(safe-area-inset-bottom))] md:px-8 md:pb-10">
+				{kind === "loading" && <Skeleton className="my-4 h-8 w-36" />}
 				{active !== null && (
 					<h1
 						ref={setTitleElement}

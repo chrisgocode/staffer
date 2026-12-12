@@ -1,12 +1,12 @@
 "use client";
 
+import { ProfileSkeleton } from "@/components/loading-states";
 import { useQuery } from "convex/react";
 import { CalendarFeedSection } from "@/components/student/settings/calendar-feed-section";
 import { ClassScheduleSection } from "@/components/student/settings/class-schedule-section";
 import { SchedulePreferencesSection } from "@/components/student/settings/schedule-preferences-section";
 import { StudentProfileSection } from "@/components/student/settings/student-profile-section";
 import { InsetSection } from "@/components/ui/inset-section";
-import { Spinner } from "@/components/ui/spinner";
 import { api } from "@/convex/_generated/api";
 
 export default function Settings() {
@@ -14,11 +14,7 @@ export default function Settings() {
 	const calendarFeed = useQuery(api.calendar.getMyCalendarUrl, {});
 
 	if (!user || calendarFeed === undefined) {
-		return (
-			<div>
-				<Spinner />
-			</div>
-		);
+		return <ProfileSkeleton />;
 	}
 
 	return (

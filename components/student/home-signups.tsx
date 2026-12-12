@@ -1,12 +1,12 @@
 "use client";
 
+import { SignupsSkeleton } from "@/components/loading-states";
 import { useQuery } from "convex/react";
 import { format } from "date-fns";
 import { CheckCircle2, ChevronRight, CircleDashed } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
 import { api } from "@/convex/_generated/api";
 import { useTodayInNewYork } from "@/hooks/use-today-in-new-york";
 import { formatTimeRange, parseLocalDate } from "@/lib/date-utils";
@@ -119,7 +119,7 @@ export function HomeSignups() {
 	const [filter, setFilter] = useState<HomeFilter>("Needs staff");
 	const today = useTodayInNewYork();
 
-	if (!events || !signups) return <Spinner />;
+	if (!events || !signups) return <SignupsSkeleton />;
 	const mine = new Map(signups.map((signup) => [signup.eventId, signup]));
 
 	const tracked = events

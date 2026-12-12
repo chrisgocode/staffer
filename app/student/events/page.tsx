@@ -1,5 +1,6 @@
 "use client";
 
+import { EventsSkeleton } from "@/components/loading-states";
 import { useQuery } from "convex/react";
 import { useSheetUrl } from "@/hooks/use-sheet-url";
 import { useMemo } from "react";
@@ -19,7 +20,7 @@ export default function StudentEventsPage() {
 
 	const events = useMemo(() => rawEvents ?? [], [rawEvents]);
 
-	const userSignups = useQuery(api.signups.getUserSignups, {}) ?? [];
+	const userSignups = useQuery(api.signups.getUserSignups, {});
 
 	const eventSignupsData = useQuery(
 		api.signups.getPublicEventSignupsBatch,
@@ -30,7 +31,7 @@ export default function StudentEventsPage() {
 		return eventSignupsData ?? {};
 	}, [eventSignupsData]);
 
-	const isLoading = user === undefined;
+	const isLoading = user === undefined || rawEvents === undefined || userSignups === undefined;
 
 	const { isCalendarEnlarged, calendarView, handleEnlargeToggle, handleViewChange } =
 		useCalendarPreferences(user?.preferences?.ui?.calendar);
@@ -44,7 +45,7 @@ export default function StudentEventsPage() {
 	const dialogOpen = !!selectedEvent;
 
 	if (isLoading) {
-		return <div className="text-muted-foreground">Loading...</div>;
+		return <EventsSkeleton />;
 	}
 
 	const handleEventClick = (event: Event) => {

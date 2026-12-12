@@ -1,5 +1,6 @@
 "use client";
 
+import { TodaySkeleton } from "@/components/loading-states";
 import { useMutation, useQuery } from "convex/react";
 import { format } from "date-fns";
 import { CheckCircle2, Inbox, TriangleAlert } from "lucide-react";
@@ -7,7 +8,6 @@ import { motion, useMotionValue, useReducedMotion, useTransform } from "motion/r
 import { useReducer } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import {
@@ -49,11 +49,11 @@ function reduceQueue(state: ApprovalQueueState, event: QueueEvent) {
 		: restore(state, event.signupId);
 }
 
-function Tile({ label, value }: { label: string; value: number | undefined }) {
+function Tile({ label, value }: { label: string; value: number }) {
 	return (
 		<div className="flex flex-col-reverse justify-end rounded-xl border bg-surface p-3 sm:p-4">
 			<dt className="text-xs text-muted-foreground sm:text-sm">{label}</dt>
-			<dd className="text-2xl font-semibold tabular-nums">{value ?? "–"}</dd>
+			<dd className="text-2xl font-semibold tabular-nums">{value}</dd>
 		</div>
 	);
 }
@@ -149,7 +149,7 @@ export function AdminToday() {
 	const approveSignups = useMutation(api.approvals.approveSignups);
 	const [state, dispatch] = useReducer(reduceQueue, initialApprovalQueue);
 
-	if (!rows) return <Spinner />;
+	if (!rows || !tiles) return <TodaySkeleton />;
 
 	const groups = queueGroups(rows, state);
 
@@ -258,8 +258,8 @@ export function AdminToday() {
 		<div className="space-y-6 pt-2">
 			<dl className="grid grid-cols-3 gap-2 sm:gap-3">
 				<Tile label="Pending signups" value={pendingCount(rows, state)} />
-				<Tile label="Need staff this week" value={tiles?.eventsNeedingStaff} />
-				<Tile label="On shift today" value={tiles?.studentsOnShiftToday} />
+				<Tile label="Need staff this week" value={tiles.eventsNeedingStaff} />
+				<Tile label="On shift today" value={tiles.studentsOnShiftToday} />
 			</dl>
 			<section aria-labelledby="approvals-heading" className="space-y-3">
 				<h2 id="approvals-heading" className="text-lg font-semibold tracking-tight">

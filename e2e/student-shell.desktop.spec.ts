@@ -25,7 +25,6 @@ for (const { name, path, from } of TABS) {
 		await expect(tab).toHaveAttribute("aria-current", "page");
 		await expect(navigation.locator("[aria-current=page]")).toHaveCount(1);
 		await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
-		await expect(page.getByText("Loading")).toBeHidden();
 		await expect(page.getByRole("status", { name: "Loading" })).toHaveCount(0);
 
 		if (test.info().project.name === "phone") await expectMobileBasics(page);

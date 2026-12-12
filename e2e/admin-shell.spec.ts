@@ -31,7 +31,7 @@ for (const { name, path } of ADMIN_TABS) {
 		await expect(page).toHaveURL(path);
 		await expect(tab).toHaveAttribute("aria-current", "page");
 		await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
-		await expect(page.getByText("Loading")).toBeHidden();
+		await expect(page.getByRole("status", { name: "Loading" })).toHaveCount(0);
 
 		if (test.info().project.name === "phone") await expectMobileBasics(page);
 	});
@@ -49,7 +49,7 @@ for (const { name, path } of EVENT_MANAGER_TABS) {
 
 		await expect(page).toHaveURL(path);
 		await expect(tab).toHaveAttribute("aria-current", "page");
-		await expect(page.getByText("Loading")).toBeHidden();
+		await expect(page.getByRole("status", { name: "Loading" })).toHaveCount(0);
 
 		if (test.info().project.name === "phone") await expectMobileBasics(page);
 	});
@@ -130,3 +130,32 @@ for (const path of ["/admin/schedule", "/admin/people", "/admin/settings"]) {
 		await expect(page).toHaveURL("/student");
 	});
 }
+
+test("Events announces loading until the admin's events arrive", async ({ signIn }) => {
+	const { page, email } = await signIn("admin");
+	const title = `Welcome reception ${randomUUID().slice(0, 8)}`;
+	await seedEvent(email, { title });
+
+	const ready = Promise.withResolvers<void>();
+
+	await page.routeWebSocket("**/sync", (socket) => {
+		const server = socket.connectToServer();
+
+		server.onMessage(async (message) => {
+			await ready.promise;
+			socket.send(message);
+		});
+	});
+
+	await page.goto("/admin/events");
+
+	const loading = page.getByRole("status", { name: "Loading" });
+
+	await expect(loading).toBeVisible();
+	await expect(page.getByText("No upcoming events")).toHaveCount(0);
+	ready.resolve();
+
+	await expect(page.getByRole("link", { name: title, exact: true })).toBeVisible();
+	await expect(loading).toHaveCount(0);
+	await expectMobileBasics(page);
+});

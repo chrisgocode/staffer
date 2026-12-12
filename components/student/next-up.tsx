@@ -1,5 +1,7 @@
 "use client";
 
+import { SummarySkeleton } from "@/components/loading-states";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useQuery } from "convex/react";
 import { format } from "date-fns";
 import { CalendarPlus, CalendarDays, MapPin, Users, Clock3 } from "lucide-react";
@@ -13,7 +15,6 @@ import {
 	DialogDescription,
 	DialogTrigger,
 } from "@/components/ui/dialog";
-import { Spinner } from "@/components/ui/spinner";
 import { api } from "@/convex/_generated/api";
 import { useNewYorkMinute } from "@/hooks/use-today-in-new-york";
 import { formatTimeRange, parseLocalDate } from "@/lib/date-utils";
@@ -22,6 +23,8 @@ import { workLabel } from "@/lib/next-up";
 function CalendarFeed() {
 	const feed = useQuery(api.calendar.getMyCalendarUrl, {});
 	const [message, setMessage] = useState("");
+
+	if (feed === undefined) return <Skeleton className="h-11 w-36 grow" />;
 
 	if (!feed) return null;
 
@@ -77,7 +80,7 @@ export function NextUp() {
 		refreshDate: today,
 	});
 
-	if (!result) return <Spinner />;
+	if (!result) return <SummarySkeleton />;
 
 	const next = result.items.find(
 		(item) => item.status === "SCHEDULED" && item.date + "T" + item.endTime > now,

@@ -56,7 +56,7 @@ function useEventSignups(event: Event | null) {
 	return {
 		user,
 		userSignups,
-		eventSignups: eventSignups ?? [],
+		eventSignups,
 	};
 }
 
@@ -263,12 +263,7 @@ export function EventDetailDialog({ event, open, onOpenChange }: EventDetailDial
 						{event.description}
 					</p>
 				)}
-				<details>
-					<summary className="min-h-11 cursor-pointer py-3 text-sm font-medium">
-						Roster ({eventSignups.length})
-					</summary>
-					<EventRoster signups={eventSignups} currentUserId={user?._id} />
-				</details>
+				<EventRoster signups={eventSignups} currentUserId={user?._id} />
 			</div>
 		</ResponsiveSheet>
 	);

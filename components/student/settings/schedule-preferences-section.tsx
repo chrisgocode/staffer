@@ -1,5 +1,6 @@
 "use client";
 
+import { SummarySkeleton } from "@/components/loading-states";
 import { useMutation, useQuery } from "convex/react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -77,6 +78,8 @@ export function SchedulePreferencesSection({
 	);
 
 	const leaveGuard = useLeaveGuard(unsaved.length > 0);
+
+	if (semesterData === undefined) return <SummarySkeleton />;
 
 	const switchSemester = (semester: string) => {
 		if (unsaved.length > 0) {

@@ -50,7 +50,7 @@ test("a student's schedule page meets the mobile basics", async ({
 	});
 
 	await page.goto("/student/schedule");
-	await expect(page.getByText("Loading")).toBeHidden();
+	await expect(page.getByRole("status", { name: "Loading" })).toHaveCount(0);
 
 	await expectMobileBasics(page);
 });
@@ -62,7 +62,7 @@ test("a student's settings page meets the mobile basics", async ({
 
 	await page.goto("/student/settings");
 	await expect(page.getByRole("heading", { name: "Me" })).toBeVisible();
-	await expect(page.getByRole("status", { name: "Loading" })).toBeHidden();
+	await expect(page.getByRole("status", { name: "Loading" })).toHaveCount(0);
 
 	await expectMobileBasics(page);
 });
@@ -86,7 +86,7 @@ test("an admin's schedule page meets the mobile basics", async ({
 	});
 
 	await page.goto("/admin/schedule");
-	await expect(page.getByText("Loading")).toBeHidden();
+	await expect(page.getByRole("status", { name: "Loading" })).toHaveCount(0);
 
 	await expectMobileBasics(page);
 });

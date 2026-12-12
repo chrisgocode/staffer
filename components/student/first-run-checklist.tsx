@@ -1,5 +1,6 @@
 "use client";
 
+import { ListSkeleton } from "@/components/loading-states";
 import { useMutation, useQuery } from "convex/react";
 import { CheckCircle2, Circle, LoaderCircle, MinusCircle } from "lucide-react";
 import Link from "next/link";
@@ -22,6 +23,8 @@ export function FirstRunChecklist() {
 	const student = useQuery(api.users.getFirstRunChecklist, {});
 	const skipStep = useMutation(api.users.skipChecklistStep);
 	const headingId = useId();
+
+	if (student === undefined) return <ListSkeleton />;
 
 	if (!student) return null;
 

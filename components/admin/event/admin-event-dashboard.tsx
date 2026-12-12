@@ -1,5 +1,6 @@
 "use client";
 
+import { EventsSkeleton } from "@/components/loading-states";
 import { useQuery } from "convex/react";
 import { Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -18,22 +19,22 @@ export function AdminEventDashboard() {
 
 	const user = useQuery(api.users.getCurrentUser);
 
-	const events = useQuery(api.events.listManagedEvents, {}) ?? [];
+	const events = useQuery(api.events.listManagedEvents, {});
 
 	const eventSignups =
 		useQuery(
 			api.signups.getEventSignupsBatch,
-			events.length > 0 ? { eventIds: events.map((e) => e._id) } : "skip",
+			events && events.length > 0 ? { eventIds: events.map((e) => e._id) } : "skip",
 		) ?? {};
 
 	const { value, openSheet, closeSheet } = useSheetUrl("eventForm");
-	const editing = events.find((item) => item._id === value);
+	const editing = events?.find((item) => item._id === value);
 
 	const { isCalendarEnlarged, calendarView, handleEnlargeToggle, handleViewChange } =
 		useCalendarPreferences(user?.preferences?.ui?.calendar);
 
-	if (user === undefined) {
-		return <div className="text-muted-foreground">Loading...</div>;
+	if (user === undefined || events === undefined) {
+		return <EventsSkeleton managed />;
 	}
 
 	const pendingCounts = new Map(events.map((event) => [event._id, event.pendingCount]));
