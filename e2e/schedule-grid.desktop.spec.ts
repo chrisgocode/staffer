@@ -73,11 +73,15 @@ test("an admin places a staff member by touch, resizes the shift and deletes it 
 
 	await touchTap(page, await centerOf(shift));
 
-	const details = page.getByRole("dialog", { name: "Shift Details" });
+	const details = page.getByRole("dialog", { name: `${staff.name}'s shift` });
 
 	await details.getByRole("button", { name: "Delete shift" }).click();
 
 	await expect(shift).toHaveCount(0);
+
+	await page.getByRole("button", { name: "Undo" }).click();
+
+	await expect(shift).toHaveCount(1);
 });
 
 test("the open semester stays selected when another semester becomes the default", async ({
@@ -150,5 +154,29 @@ test("an admin moves a shift to another day with the mouse", async ({
 			.getByTestId(testIds.scheduleShift)
 			.filter({ hasText: staff.name }),
 		{ start: "2:00 PM", end: "4:00 PM" },
+	);
+});
+
+test("an admin adds a shift from the staff list with the keyboard", async ({ signIn }) => {
+	const admin = await signIn("admin");
+	const staff = await signIn("student");
+	const semester = await seedSemester(admin.email);
+	const { page } = admin;
+
+	await openOwnSchedule(page, semester);
+
+	const add = page.getByRole("button", { name: `Add a shift for ${staff.name}` });
+	await add.focus();
+	await page.keyboard.press("Enter");
+
+	const sheet = page.getByRole("dialog", { name: `New shift for ${staff.name}` });
+	await sheet.getByLabel("Day").selectOption("Thursday");
+	await sheet.getByRole("button", { name: "Add shift" }).press("Enter");
+
+	await expect(sheet).toBeHidden();
+	await expectShiftTimes(
+		page,
+		page.getByTestId(testIds.scheduleShift).filter({ hasText: staff.name }),
+		{ start: "10:00 AM", end: "12:00 PM" },
 	);
 });
