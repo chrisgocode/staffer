@@ -1,6 +1,7 @@
 import { NextUp } from "@/components/student/next-up";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { HomeSignups } from "@/components/student/home-signups";
 
 export default function StudentHomePage() {
 	return (
@@ -9,6 +10,7 @@ export default function StudentHomePage() {
 			<Button asChild>
 				<Link href="/student/events">Browse events</Link>
 			</Button>
+			<HomeSignups />
 		</div>
 	);
 }
