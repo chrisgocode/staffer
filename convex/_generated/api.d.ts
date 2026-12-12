@@ -10,6 +10,7 @@
 
 import type * as access from "../access.js";
 import type * as accessControl from "../accessControl.js";
+import type * as approvals from "../approvals.js";
 import type * as auth from "../auth.js";
 import type * as calendar from "../calendar.js";
 import type * as dateTimeFormat from "../dateTimeFormat.js";
@@ -45,6 +46,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   access: typeof access;
   accessControl: typeof accessControl;
+  approvals: typeof approvals;
   auth: typeof auth;
   calendar: typeof calendar;
   dateTimeFormat: typeof dateTimeFormat;
