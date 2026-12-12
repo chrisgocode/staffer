@@ -1,9 +1,8 @@
 "use client";
 
 import { useMutation } from "convex/react";
-import { AlertCircleIcon, RefreshCcw } from "lucide-react";
+import { Copy, RefreshCcw } from "lucide-react";
 import { toast } from "sonner";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -16,9 +15,6 @@ import {
 	AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { CopyButton } from "@/components/ui/shadcn-io/copy-button";
 import { api } from "@/convex/_generated/api";
 
 export function CalendarFeedSection({ calendarUrl }: { calendarUrl: string }) {
@@ -27,84 +23,96 @@ export function CalendarFeedSection({ calendarUrl }: { calendarUrl: string }) {
 	const handleRegenerateToken = async () => {
 		try {
 			await generateCalendarToken();
-			toast.success("Calendar token regenerated successfully!");
+			toast.success("New calendar link created. Subscribe again with it.");
 		} catch (error) {
 			console.error(error);
-			toast.error("Failed to regenerate token. Please try again.");
+			toast.error("Failed to create a new link. Please try again.");
 		}
 	};
 
+	const copyLink = () => {
+		if (!("clipboard" in navigator)) {
+			toast.error("Clipboard unavailable. Select the link and copy it.");
+
+			return;
+		}
+
+		navigator.clipboard.writeText(calendarUrl).then(
+			() => toast.success("Calendar URL copied"),
+			() => toast.error("Copy failed. Check clipboard permissions."),
+		);
+	};
+
+	if (!calendarUrl) {
+		return (
+			<div className="space-y-3 p-4">
+				<p className="text-sm">You don&apos;t have a calendar link yet.</p>
+				<Button onClick={() => void handleRegenerateToken()}>Create calendar link</Button>
+			</div>
+		);
+	}
+
+	const subscribeUrl = calendarUrl.replace(/^https?:/, "webcal:");
+
 	return (
 		<>
-			<div className="space-y-2">
-				<Label
-					htmlFor="calendar-url"
-					className="text-sm font-medium text-muted-foreground"
-				>
-					Calendar URL
-				</Label>
-				<div className="flex flex-row gap-2">
-					<Input
-						id="calendar-url"
-						value={calendarUrl}
-						disabled
-						className="bg-muted cursor-not-allowed"
-					/>
-					<CopyButton
-						variant="outline"
-						aria-label="Copy calendar URL"
-						content={calendarUrl}
-						onCopy={() =>
-							toast.success("Calendar URL copied to clipboard!")
-						}
-					/>
-					<AlertDialog>
-						<AlertDialogTrigger asChild>
-							<Button variant="outline" size="icon" aria-label="Regenerate calendar URL">
-								<RefreshCcw className="h-4 w-4" />
-							</Button>
-						</AlertDialogTrigger>
-						<AlertDialogContent>
-							<AlertDialogHeader>
-								<AlertDialogTitle>
-									Regenerate Calendar Token?
-								</AlertDialogTitle>
-								<AlertDialogDescription>
-									This will invalidate your current calendar URL.
-									You&apos;ll need to update any calendar subscriptions
-									with the new URL. This action cannot be undone.
-								</AlertDialogDescription>
-							</AlertDialogHeader>
-							<AlertDialogFooter>
-								<AlertDialogCancel>Cancel</AlertDialogCancel>
-								<AlertDialogAction
-									className="bg-danger text-surface hover:bg-danger/90"
-									onClick={() => void handleRegenerateToken()}
-								>
-									Regenerate Token
-								</AlertDialogAction>
-							</AlertDialogFooter>
-						</AlertDialogContent>
-					</AlertDialog>
-				</div>
+			<div className="space-y-1 p-4">
+				<p className="text-sm font-medium">Your calendar link</p>
+				<p className="font-mono text-xs text-muted-foreground [overflow-wrap:anywhere]">
+					{calendarUrl}
+				</p>
 			</div>
-			<div className="grid w-full max-w-xl items-start gap-4">
-				<Alert variant="warning">
-					<AlertCircleIcon />
-					<AlertTitle>Keep your calendar URL private</AlertTitle>
-					<AlertDescription>
-						<p>
-							This URL contains a private token that grants read-only
-							access to your calendar. Only add it to trusted calendar
-							applications.
-						</p>
-						<p>
-							If you believe your URL has been compromised, regenerate
-							your token immediately and update your calendar
-							subscription.
-						</p>
-					</AlertDescription>
-				</Alert>
+
+			<div className="grid grid-cols-1 gap-2 p-4 sm:grid-cols-3">
+				<Button asChild>
+					<a href={subscribeUrl}>Subscribe</a>
+				</Button>
+				<Button asChild variant="outline">
+					<a
+						href={`https://calendar.google.com/calendar/r?cid=${encodeURIComponent(subscribeUrl)}`}
+						target="_blank"
+						rel="noreferrer"
+					>
+						Add to Google Calendar
+					</a>
+				</Button>
+				<Button variant="outline" onClick={copyLink}>
+					<Copy aria-hidden />
+					Copy link
+				</Button>
+			</div>
+
+			<div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+				<p className="text-sm text-muted-foreground">
+					Anyone with this link can read your calendar. Keep it private, and make a new one if it
+					leaks.
+				</p>
+				<AlertDialog>
+					<AlertDialogTrigger asChild>
+						<Button variant="outline" className="shrink-0">
+							<RefreshCcw aria-hidden />
+							New link
+						</Button>
+					</AlertDialogTrigger>
+					<AlertDialogContent>
+						<AlertDialogHeader>
+							<AlertDialogTitle>Make a new calendar link?</AlertDialogTitle>
+							<AlertDialogDescription>
+								Your current link stops working. Calendars subscribed to it stop updating until you
+								subscribe again with the new link.
+							</AlertDialogDescription>
+						</AlertDialogHeader>
+						<AlertDialogFooter>
+							<AlertDialogCancel>Cancel</AlertDialogCancel>
+							<AlertDialogAction
+								className="bg-danger text-surface hover:bg-danger/90"
+								onClick={() => void handleRegenerateToken()}
+							>
+								Make new link
+							</AlertDialogAction>
+						</AlertDialogFooter>
+					</AlertDialogContent>
+				</AlertDialog>
 			</div>
 		</>
 	);

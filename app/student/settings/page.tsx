@@ -5,15 +5,15 @@ import { CalendarFeedSection } from "@/components/student/settings/calendar-feed
 import { ClassScheduleSection } from "@/components/student/settings/class-schedule-section";
 import { SchedulePreferencesSection } from "@/components/student/settings/schedule-preferences-section";
 import { StudentProfileSection } from "@/components/student/settings/student-profile-section";
-import { Card } from "@/components/ui/card";
+import { InsetSection } from "@/components/ui/inset-section";
 import { Spinner } from "@/components/ui/spinner";
 import { api } from "@/convex/_generated/api";
 
 export default function Settings() {
 	const user = useQuery(api.users.getCurrentUser);
-	const calendarURL = useQuery(api.calendar.getMyCalendarUrl, {});
+	const calendarFeed = useQuery(api.calendar.getMyCalendarUrl, {});
 
-	if (!user || !calendarURL) {
+	if (!user || calendarFeed === undefined) {
 		return (
 			<div>
 				<Spinner />
@@ -22,15 +22,31 @@ export default function Settings() {
 	}
 
 	return (
-		<Card className="max-w-3xl p-8">
-			<StudentProfileSection user={user} />
-			<CalendarFeedSection
-				calendarUrl={user.calendarToken ? calendarURL.url : ""}
-			/>
-			<ClassScheduleSection schedule={user.schedule} />
-			<SchedulePreferencesSection
-				savedPreferencesBySemester={user.preferences?.schedule}
-			/>
-		</Card>
+		<div className="max-w-2xl space-y-8">
+			<InsetSection title="Profile">
+				<StudentProfileSection user={user} />
+			</InsetSection>
+
+			<InsetSection
+				title="Class schedule"
+				description="Upload your class schedule from Student Link so you are never scheduled during class."
+			>
+				<ClassScheduleSection schedule={user.schedule} />
+			</InsetSection>
+
+			<InsetSection
+				title="Schedule preferences"
+				description="Mark days or times when you prefer not to work."
+			>
+				<SchedulePreferencesSection savedPreferencesBySemester={user.preferences?.schedule} />
+			</InsetSection>
+
+			<InsetSection
+				title="Calendar feed"
+				description="Your shifts and scheduled events, kept up to date in your calendar app."
+			>
+				<CalendarFeedSection calendarUrl={calendarFeed?.url ?? ""} />
+			</InsetSection>
+		</div>
 	);
 }
