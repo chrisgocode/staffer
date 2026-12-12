@@ -23,7 +23,7 @@ test("an admin approves a signup from the event page and the student sees it sch
 	}
 
 	await admin.page.goto("/admin/events");
-	await admin.page.getByRole("button", { name: title, exact: true }).click();
+	await admin.page.getByRole("link", { name: title, exact: true }).click();
 	await expect(admin.page.getByRole("button", { name: "Approve", exact: true })).toBeVisible();
 
 	if (test.info().project.name === "phone") {

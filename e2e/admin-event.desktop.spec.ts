@@ -29,7 +29,7 @@ test("an admin creates an event and can edit it from the list and event page", a
 	if (test.info().project.name === "phone") await expectMobileBasics(page);
 	await save.click();
 	await expect(dialog).toBeHidden();
-	const row = page.getByRole("button", { name: title, exact: true });
+	const row = page.getByRole("link", { name: title, exact: true });
 	await expect(row).toBeVisible();
 	await page.getByRole("button", { name: "Edit " + title }).click();
 	await expect(dialog.getByLabel("Event Title")).toHaveValue(title);
