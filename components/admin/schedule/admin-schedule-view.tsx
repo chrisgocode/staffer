@@ -21,19 +21,31 @@ import { ScheduleHeader } from "./ScheduleHeader";
 import { ShiftDetailsDialog } from "./ShiftDetailsDialog";
 import { StaffSidebar } from "./StaffSidebar";
 
-export function StaffScheduleCalendar() {
+function useEditedSemester() {
 	const semesterData = useQuery(api.schedule.schedule.listSemesters);
 	const [chosenSemester, setChosenSemester] = useState<string | null>(null);
+
+	const openingSemester =
+		semesterData?.defaultSemester ?? semesterData?.semesters[0]?.semester;
+
+	if (chosenSemester === null && openingSemester) {
+		setChosenSemester(openingSemester);
+	}
+
+	return {
+		semesterData,
+		selectedSemester: chosenSemester ?? openingSemester ?? "",
+		setChosenSemester,
+	};
+}
+
+export function StaffScheduleCalendar() {
+	const { semesterData, selectedSemester, setChosenSemester } =
+		useEditedSemester();
 
 	const [raisedShiftId, setRaisedShiftId] = useState<string | null>(null);
 
 	const [selectedShift, setSelectedShift] = useState<Shift | null>(null);
-
-	const selectedSemester =
-		chosenSemester ??
-		semesterData?.defaultSemester ??
-		semesterData?.semesters[0]?.semester ??
-		"";
 
 	const semesterDates = semesterData?.semesters.find(
 		(item) => item.semester === selectedSemester,
