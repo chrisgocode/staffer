@@ -29,7 +29,7 @@ describe("unauthorized page", () => {
 			heading: "This account hasn't been approved yet.",
 			explanation: "It isn't on the NC Event Staffing access list.",
 			howToAsk:
-				"Ask a Newbury Center admin to add this email under Settings → People & Access, then sign in again.",
+				"Ask a Newbury Center admin to add this email under People, then sign in again.",
 			signedInAs: "pat@bu.edu",
 			action: { kind: "signOut", label: "Sign out and use another account" },
 		});
@@ -41,7 +41,7 @@ describe("unauthorized page", () => {
 			heading: "Your access has been removed.",
 			explanation: "An admin turned off this account's access to NC Event Staffing.",
 			howToAsk:
-				"Ask a Newbury Center admin to restore this email under Settings → People & Access, then sign in again.",
+				"Ask a Newbury Center admin to restore this email under People, then sign in again.",
 			signedInAs: "pat@bu.edu",
 			action: { kind: "signOut", label: "Sign out and use another account" },
 		});
