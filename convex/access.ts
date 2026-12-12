@@ -4,6 +4,7 @@ import { type MutationCtx, mutation, query } from "./_generated/server";
 import { normalizeEmail } from "./accessControl";
 import { saveGrant } from "./grantLifecycle";
 import { getActiveIdentity, requireAdmin } from "./permissions";
+import { EMAIL_PATTERN } from "../lib/people-access";
 
 const roleValidator = v.union(v.literal("ADMIN"), v.literal("STUDENT"));
 
@@ -94,7 +95,7 @@ export const grantAccess = mutation({
 		await requireAdmin(ctx);
 		const email = normalizeEmail(args.email);
 
-		if (!/^\S+@\S+\.\S+$/.test(email)) throw new ConvexError("Enter a valid email");
+		if (!EMAIL_PATTERN.test(email)) throw new ConvexError("Enter a valid email");
 
 		const grant = await ctx.db
 			.query("accessGrants")
@@ -136,6 +137,80 @@ export const grantAccess = mutation({
 		});
 	},
 });
+
+const MOST_EMAILS_AT_ONCE = 200;
+
+export const grantAccessToMany = mutation({
+	args: { emails: v.array(v.string()), role: roleValidator },
+	returns: v.object({
+		granted: v.array(v.string()),
+		duplicates: v.array(v.string()),
+		invalid: v.array(v.string()),
+	}),
+	handler: async (ctx, args) => {
+		await requireAdmin(ctx);
+
+		if (args.emails.length > MOST_EMAILS_AT_ONCE) {
+			throw new ConvexError(`Paste at most ${MOST_EMAILS_AT_ONCE} emails at a time`);
+		}
+
+		const granted: string[] = [];
+		const duplicates: string[] = [];
+		const invalid: string[] = [];
+
+		for (const entry of args.emails) {
+			const email = normalizeEmail(entry);
+
+			if (!EMAIL_PATTERN.test(email)) {
+				invalid.push(entry.trim());
+
+				continue;
+			}
+
+			const outcome = granted.includes(email) ? "duplicate" : await grantNewEmail(ctx, email, args.role);
+
+			if (outcome === "granted") granted.push(email);
+			else duplicates.push(email);
+		}
+
+		return { granted, duplicates, invalid };
+	},
+});
+
+async function grantNewEmail(ctx: MutationCtx, email: string, role: "ADMIN" | "STUDENT") {
+	const grant = await ctx.db
+		.query("accessGrants")
+		.withIndex("by_email", (q) => q.eq("email", email))
+		.unique();
+
+	if (grant) return "duplicate";
+
+	const user = await ctx.db
+		.query("users")
+		.withIndex("email", (q) => q.eq("email", email))
+		.unique();
+
+	const userGrant = user
+		? await ctx.db
+				.query("accessGrants")
+				.withIndex("by_user", (q) => q.eq("userId", user._id))
+				.unique()
+		: null;
+
+	if (userGrant) return "duplicate";
+
+	await saveGrant(ctx.db, {
+		email,
+		grant: null,
+		userId: user?._id,
+		state:
+			role === "ADMIN"
+				? { status: "ACTIVE", role: "ADMIN" }
+				: { status: "ACTIVE", role: "STUDENT", canManageEvents: false },
+	});
+
+	return "granted";
+}
 
 export const revokeAccess = mutation({
 	args: { email: v.string() },
