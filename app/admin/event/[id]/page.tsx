@@ -49,6 +49,7 @@ export default function EventDetailPage() {
 		showDeleteDialog,
 		setShowDeleteDialog,
 		handleApprove,
+		handleApproveFitting,
 		confirmRemoveStudent,
 		handleDeleteEvent,
 	} = useEventManagement(event?._id);
@@ -106,7 +107,9 @@ export default function EventDetailPage() {
 						signups={signups}
 						eventStartTime={event.startTime}
 						eventEndTime={event.endTime}
+						openSpots={event.spotsAvailable}
 						onApprove={handleApprove}
+						onApproveFitting={handleApproveFitting}
 						onRemove={setSignupToRemove}
 					/>
 				</div>

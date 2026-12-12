@@ -15,6 +15,7 @@ import {
 	type QueueAction,
 	type QueueRowView,
 	act,
+	bulkApprovalSummary,
 	initialApprovalQueue,
 	pendingCount,
 	queueGroups,
@@ -145,6 +146,7 @@ export function AdminToday() {
 	const tiles = useQuery(api.approvals.getTodayTiles, {});
 	const confirmSignup = useMutation(api.signups.confirmSignup);
 	const deleteSignup = useMutation(api.signups.deleteSignup);
+	const approveSignups = useMutation(api.approvals.approveSignups);
 	const [state, dispatch] = useReducer(reduceQueue, initialApprovalQueue);
 
 	if (!rows) return <Spinner />;
@@ -214,6 +216,42 @@ export function AdminToday() {
 		else reject(signupId, studentName);
 	};
 
+	const approveMany = (signupIds: Array<Id<"signups">>) => {
+		for (const signupId of signupIds) dispatch({ type: "acted", signupId, action: "approve" });
+
+		approveSignups({ signupIds }).then(
+			(result) => {
+				for (const { signupId } of result.skipped) dispatch({ type: "restored", signupId });
+
+				const { title, description } = bulkApprovalSummary(result);
+
+				toast.success(title, {
+					...TOAST_STYLE,
+					description: description ?? undefined,
+					action: {
+						label: "Undo",
+						onClick: () => {
+							for (const signupId of result.approved) dispatch({ type: "restored", signupId });
+
+							Promise.all(
+								result.approved.map((signupId) =>
+									confirmSignup({ signupId, confirmed: false }),
+								),
+							).catch((cause: unknown) =>
+								toast.error(getConvexErrorMessage(cause, "Could not undo")),
+							);
+						},
+					},
+				});
+			},
+			(cause: unknown) => {
+				for (const signupId of signupIds) dispatch({ type: "restored", signupId });
+
+				toast.error(getConvexErrorMessage(cause, "Could not approve those signups"));
+			},
+		);
+	};
+
 	const ids = new Map(rows.map((row) => [row.signupId as string, row.signupId]));
 
 	return (
@@ -236,14 +274,33 @@ export function AdminToday() {
 							aria-label={group.event.title}
 							className="overflow-hidden rounded-xl border bg-surface"
 						>
-							<header className="border-b bg-muted/50 px-3 py-2 sm:px-4">
-								<h3 className="font-semibold [overflow-wrap:anywhere]">
-									{group.event.title}
-								</h3>
-								<p className="text-sm tabular-nums text-muted-foreground">
-									{format(parseLocalDate(group.event.date), "EEE, MMM d")} ·{" "}
-									{formatTimeRange(group.event.startTime, group.event.endTime)}
-								</p>
+							<header className="flex flex-col gap-2 border-b bg-muted/50 px-3 py-2 sm:flex-row sm:items-center sm:justify-between sm:px-4">
+								<div className="min-w-0">
+									<h3 className="font-semibold [overflow-wrap:anywhere]">
+										{group.event.title}
+									</h3>
+									<p className="text-sm tabular-nums text-muted-foreground">
+										{format(parseLocalDate(group.event.date), "EEE, MMM d")} ·{" "}
+										{formatTimeRange(group.event.startTime, group.event.endTime)}
+									</p>
+								</div>
+								{group.approveFitting && (
+									<Button
+										variant="outline"
+										className="min-h-11 shrink-0"
+										onClick={() =>
+											approveMany(
+												(group.approveFitting?.signupIds ?? []).flatMap((signupId) => {
+													const id = ids.get(signupId);
+
+													return id ? [id] : [];
+												}),
+											)
+										}
+									>
+										{group.approveFitting.label}
+									</Button>
+								)}
 							</header>
 							<ul className="divide-y">
 								{group.rows.map((row) => (

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
+import { bulkApprovalSummary } from "@/lib/approval-queue";
 import { getConvexErrorMessage } from "@/lib/convex-error";
 import { removalWording } from "@/lib/signup-removal";
 import type { EventSignup } from "@/lib/types";
@@ -18,6 +19,7 @@ export function useEventManagement(eventId: Id<"events"> | undefined) {
 	const [showDeleteDialog, setShowDeleteDialog] = useState(false);
 
 	const updateSignupStatus = useMutation(api.signups.confirmSignup);
+	const approveSignups = useMutation(api.approvals.approveSignups);
 	const removeStudentFromEvent = useMutation(api.events.removeStudentFromEvent);
 	const deleteEvent = useMutation(api.events.deleteEvent);
 
@@ -29,6 +31,18 @@ export function useEventManagement(eventId: Id<"events"> | undefined) {
 				}),
 			(cause: unknown) =>
 				toast.error(getConvexErrorMessage(cause, "Failed to approve signup")),
+		);
+	};
+
+	const handleApproveFitting = (signupIds: Array<Id<"signups">>) => {
+		approveSignups({ signupIds }).then(
+			(result) => {
+				const { title, description } = bulkApprovalSummary(result);
+
+				toast.success(title, { description: description ?? undefined });
+			},
+			(cause: unknown) =>
+				toast.error(getConvexErrorMessage(cause, "Failed to approve signups")),
 		);
 	};
 
@@ -71,6 +85,7 @@ export function useEventManagement(eventId: Id<"events"> | undefined) {
 		showDeleteDialog,
 		setShowDeleteDialog,
 		handleApprove,
+		handleApproveFitting,
 		confirmRemoveStudent,
 		handleDeleteEvent,
 	};

@@ -2,9 +2,11 @@ import { v } from "convex/values";
 import { dateInNewYork, shiftsForDate } from "../lib/read-only-schedule";
 import { getClassBlockedRanges } from "../lib/schedule-conflict-utils";
 import type { Timeslot } from "../lib/timeslots";
-import type { Doc } from "./_generated/dataModel";
-import { query, type QueryCtx } from "./_generated/server";
-import { isEventManager } from "./permissions";
+import type { Doc, Id } from "./_generated/dataModel";
+import { eventPhase } from "../lib/event-phase";
+import { mutation, query, type QueryCtx } from "./_generated/server";
+import { confirmedCount, syncOpenSpots } from "./eventCapacity";
+import { isEventManager, requireEventManager } from "./permissions";
 import { listScheduleShifts } from "./schedule/shifts";
 import { listPublishedSchedules } from "./schedule/status";
 
@@ -183,5 +185,41 @@ export const getTodayTiles = query({
 			eventsNeedingStaff: thisWeek.filter((event) => event.spotsAvailable > 0).length,
 			studentsOnShiftToday: await studentsOnShift(ctx, today),
 		};
+	},
+});
+
+const skipReason = v.union(v.literal("full"), v.literal("past"), v.literal("missing"));
+
+export const approveSignups = mutation({
+	args: { signupIds: v.array(v.id("signups")) },
+	returns: v.object({
+		approved: v.array(v.id("signups")),
+		skipped: v.array(v.object({ signupId: v.id("signups"), reason: skipReason })),
+	}),
+	handler: async (ctx, { signupIds }) => {
+		await requireEventManager(ctx);
+
+		const today = dateInNewYork();
+		const approved: Id<"signups">[] = [];
+		const skipped: Array<{ signupId: Id<"signups">; reason: typeof skipReason.type }> = [];
+
+		for (const signupId of signupIds) {
+			const signup = await ctx.db.get("signups", signupId);
+			const event = signup && (await ctx.db.get("events", signup.eventId));
+
+			if (!signup || !event || signup.status !== "PENDING") {
+				skipped.push({ signupId, reason: "missing" });
+			} else if (eventPhase(event, today) === "past") {
+				skipped.push({ signupId, reason: "past" });
+			} else if ((await confirmedCount(ctx, event._id)) >= event.spotsTotal) {
+				skipped.push({ signupId, reason: "full" });
+			} else {
+				await ctx.db.patch("signups", signupId, { status: "SCHEDULED" });
+				await syncOpenSpots(ctx, event._id);
+				approved.push(signupId);
+			}
+		}
+
+		return { approved, skipped };
 	},
 });

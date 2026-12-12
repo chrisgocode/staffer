@@ -1,15 +1,19 @@
 import { SignupApprovalCard } from "@/components/admin/event/signup-approval-card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { Id } from "@/convex/_generated/dataModel";
+import { approveFitting, fittingSignups } from "@/lib/approval-queue";
 import type { EventSignup } from "@/lib/types";
 
 interface EventSignupsCardProps {
 	signups: EventSignup[];
 	eventStartTime: string;
 	eventEndTime: string;
+	openSpots: number;
 	onApprove: (signupId: Id<"signups">) => void;
+	onApproveFitting: (signupIds: Array<Id<"signups">>) => void;
 	onRemove: (signup: EventSignup) => void;
 }
 
@@ -17,10 +21,19 @@ export function EventSignupsCard({
 	signups,
 	eventStartTime,
 	eventEndTime,
+	openSpots,
 	onApprove,
+	onApproveFitting,
 	onRemove,
 }: EventSignupsCardProps) {
 	const pendingSignups = signups.filter((s) => s.status === "PENDING");
+
+	const fitting = fittingSignups(
+		pendingSignups.map((signup) => ({ signupId: signup._id })),
+		openSpots,
+	);
+
+	const approveFittingButton = approveFitting(fitting);
 	const scheduledSignups = signups.filter((s) => s.status === "SCHEDULED");
 
 	return (
@@ -49,6 +62,14 @@ export function EventSignupsCard({
 						</TabsTrigger>
 					</TabsList>
 					<TabsContent value="pending" className="space-y-3 mt-4">
+						{approveFittingButton && (
+							<Button
+								className="min-h-11 w-full"
+								onClick={() => onApproveFitting(fitting)}
+							>
+								{approveFittingButton.label}
+							</Button>
+						)}
 						{pendingSignups.length === 0 ? (
 							<p className="text-sm text-muted-foreground text-center py-8">
 								No pending signups
