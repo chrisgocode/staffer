@@ -1,14 +1,17 @@
 "use client";
 
 import { useQuery } from "convex/react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
 import { api } from "@/convex/_generated/api";
 import { useDraftActions } from "@/hooks/use-draft-actions";
 import { useScheduleData } from "@/hooks/use-schedule-data";
+import { useSheetUrl } from "@/hooks/use-sheet-url";
 import { useScheduleDraft } from "@/hooks/use-schedule-draft";
 import { useScheduleInteraction } from "@/hooks/use-schedule-interaction";
 import { useSchedulePointer } from "@/hooks/use-schedule-pointer";
+import { formatTimeRange } from "@/lib/date-utils";
 import { blockedRangesByWeekday } from "@/lib/schedule-conflict-utils";
 import { summarizeDraft } from "@/lib/schedule-draft";
 import { scheduleEditorView } from "@/lib/schedule-editor-view";
@@ -18,7 +21,8 @@ import { DraftBar } from "./DraftBar";
 import { ScheduleEditorPlaceholder } from "./ScheduleEditorPlaceholder";
 import { ScheduleGrid } from "./ScheduleGrid";
 import { ScheduleHeader } from "./ScheduleHeader";
-import { ShiftDetailsDialog } from "./ShiftDetailsDialog";
+import { PeopleView } from "./PeopleView";
+import { ShiftSheet, shiftSheetTarget } from "./ShiftSheet";
 import { StaffSidebar } from "./StaffSidebar";
 
 function useEditedSemester() {
@@ -45,7 +49,7 @@ export function StaffScheduleCalendar() {
 
 	const [raisedShiftId, setRaisedShiftId] = useState<string | null>(null);
 
-	const [selectedShift, setSelectedShift] = useState<Shift | null>(null);
+	const shiftSheet = useSheetUrl("shift");
 
 	const semesterDates = semesterData?.semesters.find(
 		(item) => item.semester === selectedSemester,
@@ -97,11 +101,15 @@ export function StaffScheduleCalendar() {
 	const store = useScheduleInteraction();
 	const { interaction } = store;
 
+	const latest = useRef({ shifts, setShifts });
+
+	useEffect(() => {
+		latest.current = { shifts, setShifts };
+	}, [shifts, setShifts]);
+
 	const handleShiftTap = (shiftId: string) => {
 		setRaisedShiftId(shiftId);
-		const shift = shifts.find((s) => s._id === shiftId);
-
-		if (shift) setSelectedShift(shift);
+		shiftSheet.openSheet(shiftId);
 	};
 
 	const pointer = useSchedulePointer({
@@ -127,7 +135,43 @@ export function StaffScheduleCalendar() {
 
 	const handleDeleteShift = (shift: Shift) => {
 		setShifts(shifts.filter((s) => s._id !== shift._id));
-		setSelectedShift(null);
+		shiftSheet.closeSheet();
+		toast("Shift deleted", {
+			description: `${shift.userName} · ${formatTimeRange(shift.startTime, shift.endTime)}`,
+			action: {
+				label: "Undo",
+				onClick: () => latest.current.setShifts([...latest.current.shifts, shift]),
+			},
+		});
+	};
+
+	const sheetTarget = shiftSheetTarget(shiftSheet.value, shifts);
+
+	const sheetStaffMember = staffMembers.find(
+		(member) => member._id === sheetTarget?.userId,
+	);
+
+	const handleSaveShift = (placement: Pick<Shift, "dayOfWeek" | "startTime" | "endTime">) => {
+		if (sheetTarget?.shift) {
+			const { _id } = sheetTarget.shift;
+
+			setShifts(shifts.map((s) => (s._id === _id ? { ...s, ...placement } : s)));
+		} else if (sheetStaffMember) {
+			setShifts([
+				...shifts,
+				{
+					// oxlint-disable-next-line typescript/no-unsafe-type-assertion
+					_id: `temp-sheet-${Date.now()}` as Shift["_id"],
+					userId: sheetStaffMember._id,
+					userName: sheetStaffMember.name,
+					color: sheetStaffMember.color,
+					zIndex: shifts.length + 1,
+					...placement,
+				},
+			]);
+		}
+
+		shiftSheet.closeSheet();
 	};
 
 	const summary = summarizeDraft(shifts, publishedShifts);
@@ -137,9 +181,9 @@ export function StaffScheduleCalendar() {
 	}
 
 	return (
-		<div className="w-full h-full bg-background p-6">
+		<div className="w-full h-full bg-background md:p-6">
 			<Card className="w-full h-full bg-card border-border">
-				<div className="p-6 space-y-6">
+				<div className="space-y-6 p-4 md:p-6">
 					<ScheduleHeader
 						selectedSemester={selectedSemester}
 						semesters={
@@ -160,8 +204,17 @@ export function StaffScheduleCalendar() {
 						onDiscard={() => void discard()}
 					/>
 
+					<div className="md:hidden">
+						<PeopleView
+							staffMembers={staffMembers}
+							shifts={shifts}
+							onOpenShift={(shift) => shiftSheet.openSheet(shift._id)}
+							onAddShift={(member) => shiftSheet.openSheet(`new:${member._id}`)}
+						/>
+					</div>
+
 					<div
-						className="grid grid-cols-1 gap-6 lg:grid-cols-[280px_1fr]"
+						className="hidden grid-cols-1 gap-6 md:grid lg:grid-cols-[280px_1fr]"
 						{...pointer.trackerProps}
 					>
 						<StaffSidebar
@@ -182,12 +235,18 @@ export function StaffScheduleCalendar() {
 				</div>
 			</Card>
 
-			<ShiftDetailsDialog
-				shift={selectedShift}
-				isOpen={selectedShift !== null}
-				onClose={() => setSelectedShift(null)}
-				onDelete={handleDeleteShift}
-			/>
+			{sheetTarget && sheetStaffMember && (
+				<ShiftSheet
+					key={shiftSheet.value}
+					shift={sheetTarget.shift}
+					staffMember={sheetStaffMember}
+					semester={{ name: selectedSemester, dates: semesterDates }}
+					shifts={shifts}
+					onSave={handleSaveShift}
+					onDelete={handleDeleteShift}
+					onClose={shiftSheet.closeSheet}
+				/>
+			)}
 		</div>
 	);
 }

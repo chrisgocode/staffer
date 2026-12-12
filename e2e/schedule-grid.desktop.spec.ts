@@ -73,11 +73,15 @@ test("an admin places a staff member by touch, resizes the shift and deletes it 
 
 	await touchTap(page, await centerOf(shift));
 
-	const details = page.getByRole("dialog", { name: "Shift Details" });
+	const details = page.getByRole("dialog", { name: `${staff.name}'s shift` });
 
 	await details.getByRole("button", { name: "Delete shift" }).click();
 
 	await expect(shift).toHaveCount(0);
+
+	await page.getByRole("button", { name: "Undo" }).click();
+
+	await expect(shift).toHaveCount(1);
 });
 
 test("the open semester stays selected when another semester becomes the default", async ({
