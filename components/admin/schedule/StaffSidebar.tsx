@@ -1,4 +1,5 @@
-import { GripVertical } from "lucide-react";
+import { GripVertical, Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { testIds } from "@/lib/test-ids";
 import type { Shift, StaffMember } from "@/lib/types";
 
@@ -6,6 +7,7 @@ interface StaffSidebarProps {
 	staffMembers: StaffMember[];
 	shifts: Shift[];
 	onPointerDown: (e: React.PointerEvent<HTMLElement>, staff: StaffMember) => void;
+	onAddShift: (staff: StaffMember) => void;
 }
 
 function calculateStaffHours(userId: string, shifts: Shift[]): number {
@@ -62,6 +64,7 @@ export function StaffSidebar({
 	staffMembers,
 	shifts,
 	onPointerDown,
+	onAddShift,
 }: StaffSidebarProps) {
 	return (
 		<div className="space-y-2">
@@ -88,6 +91,16 @@ export function StaffSidebar({
 										: `${hours} hour${hours !== 1 ? "s" : ""}`}
 								</div>
 							</div>
+							<Button
+								variant="ghost"
+								size="icon"
+								className="size-9 shrink-0"
+								aria-label={`Add a shift for ${staff.name}`}
+								onPointerDown={(e) => e.stopPropagation()}
+								onClick={() => onAddShift(staff)}
+							>
+								<Plus className="size-4" />
+							</Button>
 						</div>
 					);
 				})}

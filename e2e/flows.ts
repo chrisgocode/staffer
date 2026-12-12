@@ -113,10 +113,12 @@ export async function expectShiftTimes(
 ) {
 	await shift.click();
 
-	const details = page.getByRole("dialog", { name: "Shift Details" });
+	const details = page.getByRole("dialog", { name: /'s shift$/ });
 
-	await expect(details.getByText(times.start, { exact: true })).toBeVisible();
-	await expect(details.getByText(times.end, { exact: true })).toBeVisible();
+	await expect(details.getByLabel("Start").locator("option:checked")).toHaveText(
+		times.start,
+	);
+	await expect(details.getByLabel("End").locator("option:checked")).toHaveText(times.end);
 
 	await page.keyboard.press("Escape");
 	await expect(details).toBeHidden();
