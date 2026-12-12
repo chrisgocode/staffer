@@ -1,3 +1,5 @@
+import { Copy } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import {
 	Select,
 	SelectContent,
@@ -14,6 +16,7 @@ interface ScheduleHeaderProps {
 	note: string;
 	controls: ScheduleHeaderControl[];
 	isLocked: boolean;
+	onCopy: () => void;
 }
 
 export function ScheduleHeader({
@@ -23,6 +26,7 @@ export function ScheduleHeader({
 	note,
 	controls,
 	isLocked,
+	onCopy,
 }: ScheduleHeaderProps) {
 	return (
 		<div className="flex flex-wrap items-center justify-between gap-4">
@@ -52,6 +56,15 @@ export function ScheduleHeader({
 					</Select>
 				)}
 			</div>
+			<Button
+				variant="outline"
+				className="min-h-11"
+				disabled={isLocked}
+				onClick={onCopy}
+			>
+				<Copy className="h-4 w-4" />
+				Copy from a semester
+			</Button>
 		</div>
 	);
 }
