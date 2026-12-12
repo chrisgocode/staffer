@@ -1,6 +1,6 @@
 "use client";
 
-import { EventDetailSkeleton } from "@/components/loading-states";
+import { EventDetailSkeleton } from "@/components/event-loading";
 import { useQuery } from "convex/react";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";

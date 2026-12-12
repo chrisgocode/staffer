@@ -1,6 +1,6 @@
 "use client";
 
-import { ScheduleSkeleton } from "@/components/loading-states";
+import { LoadingRegion } from "@/components/ui/skeleton";
 import { useQuery } from "convex/react";
 import { addDays, addWeeks, format, parseISO, startOfWeek } from "date-fns";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -100,7 +100,11 @@ function subscribeToWidth(refresh: () => void) {
 	return () => query.removeEventListener("change", refresh);
 }
 
-export function ReadOnlyScheduleCalendar() {
+export function StudentScheduleSkeleton() {
+	return <ReadOnlyScheduleCalendar preview />;
+}
+
+export function ReadOnlyScheduleCalendar({ preview = false }: { preview?: boolean }) {
 	const [chosenSemester, setChosenSemester] = useState<string>();
 	const [today] = useState(() => dateInNewYork());
 
@@ -117,28 +121,30 @@ export function ReadOnlyScheduleCalendar() {
 
 	const [selectedShift, setSelectedShift] = useState<Shift | null>(null);
 
-	const data = useQuery(
-		api.schedule.schedule.getStudentSchedule,
-		chosenSemester ? { semester: chosenSemester } : {},
-	);
+	const query = chosenSemester ? { semester: chosenSemester } : {};
+	const result = useQuery(api.schedule.schedule.getStudentSchedule, preview ? "skip" : query);
+	const loading = result === undefined;
 
-	const selectedSemester = data?.visibleSemesters.find(
+	const data = result ?? {
+		visibleSemesters: [],
+		selectedSemester: undefined,
+		holidays: [],
+		schedule: null,
+	};
+
+	const selectedSemester = data.visibleSemesters.find(
 		(item) => item.semester === data.selectedSemester,
 	);
 
 	const shifts = useMemo<ReadOnlyShift[]>(() => {
-		const rawShifts = data?.schedule?.shifts ?? [];
+		const rawShifts = data.schedule?.shifts ?? [];
 		const staffIds = [...new Set(rawShifts.map((shift) => shift.userId))];
 
 		return rawShifts.map((shift) => ({
 			...shift,
 			color: getStaffColor(staffIds.indexOf(shift.userId)),
 		}));
-	}, [data?.schedule?.shifts]);
-
-	if (data === undefined) {
-		return <ScheduleSkeleton />;
-	}
+	}, [data.schedule?.shifts]);
 
 	const semesterRange = completeSemesterRange(selectedSemester);
 
@@ -158,7 +164,7 @@ export function ReadOnlyScheduleCalendar() {
 		setSelectedShift({ ...shift, zIndex: 1 });
 	};
 
-	return (
+	const content = (
 		<div className="space-y-4">
 			<Card className="overflow-hidden max-md:gap-0 max-md:border-0 max-md:bg-transparent max-md:py-0 max-md:shadow-none">
 				<div className="space-y-3 md:space-y-5 md:p-6">
@@ -169,6 +175,13 @@ export function ReadOnlyScheduleCalendar() {
 									Published weekly staffing coverage
 								</p>
 							</div>
+							{loading && (
+								<Select>
+									<SelectTrigger className="w-full sm:w-48">
+										<SelectValue />
+									</SelectTrigger>
+								</Select>
+							)}
 							{data.selectedSemester && (
 								<Select
 									value={data.selectedSemester}
@@ -229,7 +242,8 @@ export function ReadOnlyScheduleCalendar() {
 							semester={semesterRange}
 							shifts={shifts}
 							holidays={data.holidays}
-							published={data.schedule !== null}
+							published={loading || data.schedule !== null}
+							preview={loading}
 							onShiftClick={openShift}
 						/>
 					) : (
@@ -257,6 +271,8 @@ export function ReadOnlyScheduleCalendar() {
 			/>
 		</div>
 	);
+
+	return loading ? <LoadingRegion>{content}</LoadingRegion> : content;
 }
 
 function WeekGrid({

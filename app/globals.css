@@ -221,3 +221,62 @@
     color-mix(in srgb, var(--fg) 10%, transparent) 20px
   );
 }
+
+.loading-preview {
+  --placeholder: color-mix(in srgb, var(--fg) 9%, transparent);
+}
+
+.loading-preview :is([data-slot="avatar-upload"], .pending-action) {
+  color: transparent;
+  border-color: transparent;
+  background: var(--placeholder);
+  box-shadow: none;
+}
+
+.loading-preview :is([data-slot="avatar-upload"], .pending-action) > * {
+  visibility: hidden;
+}
+
+.loading-preview [data-slot="avatar-upload"] {
+  border-radius: 50%;
+}
+
+.loading-preview :is(input:not([type="search"]), [data-slot="select-trigger"]) {
+  color: transparent;
+  background-image: linear-gradient(var(--placeholder), var(--placeholder));
+  background-repeat: no-repeat;
+  background-position: 0.75rem center;
+  background-size: min(55%, 12rem) 0.75em;
+}
+
+.loading-preview [data-slot="select-value"] {
+  visibility: hidden;
+}
+
+.loading-preview .pending-text {
+  color: transparent;
+  background: linear-gradient(var(--placeholder), var(--placeholder)) left center / min(85%, 12rem) 0.7em no-repeat;
+}
+
+.loading-preview .pending-text > * {
+  visibility: hidden;
+}
+
+.loading-preview button:not(.pending-action, [data-slot="select-trigger"]) {
+  opacity: 0.65;
+}
+
+.loading-preview span[data-slot="skeleton"] {
+  background-color: var(--placeholder);
+  clip-path: inset(12% 0 round 0.3rem);
+}
+
+.loading-preview span[data-slot="skeleton"].rounded-full {
+  clip-path: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .loading-preview :is(input:not([type="search"]), [data-slot="avatar-upload"], [data-slot="select-trigger"], .pending-text, .pending-action) {
+    animation: pulse 2s ease-in-out infinite;
+  }
+}

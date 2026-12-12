@@ -90,6 +90,8 @@ export function AppShell({ children }: { children: ReactNode }) {
 
 	const { kind } = resolveAccess(user);
 	const active = currentTab(kind, pathname);
+	const routeTab = currentTab(pathname.startsWith("/student") ? "student" : "admin", pathname);
+	const reserveTitle = kind === "loading" && routeTab !== null;
 
 	const pendingCount =
 		useQuery(
@@ -131,6 +133,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 				</div>
 			</header>
 			<main className="mx-auto w-full max-w-6xl px-4 pb-[calc(5rem+env(safe-area-inset-bottom))] md:px-8 md:pb-10">
+				{reserveTitle && <div aria-hidden="true" className="h-16" />}
 				{active !== null && (
 					<h1
 						ref={setTitleElement}

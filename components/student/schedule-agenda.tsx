@@ -1,6 +1,6 @@
 "use client";
 
-import { SummarySkeleton } from "@/components/loading-states";
+import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
 import { useQuery } from "convex/react";
 import { differenceInCalendarDays, endOfMonth, format, parseISO } from "date-fns";
 import { ChevronLeft, ChevronRight, CalendarDays } from "lucide-react";
@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 import type { ReadOnlyShift } from "./read-only-schedule-calendar";
 
 type Props = {
+	preview?: boolean;
 	semester?: { startDate: string; endDate: string };
 	shifts: ReadOnlyShift[];
 	holidays: { date: string; name: string; isSubstitution: boolean }[];
@@ -51,11 +52,7 @@ function DateStrip({
 			<div className="flex items-center justify-between">
 				<h2 className="font-semibold">{format(parseISO(selected), "MMMM yyyy")}</h2>
 				<div className="flex">
-					<Button
-						variant="ghost"
-						className="text-primary"
-						onClick={() => select(today)}
-					>
+					<Button variant="ghost" className="text-primary" onClick={() => select(today)}>
 						Today
 					</Button>
 					<Button
@@ -78,10 +75,7 @@ function DateStrip({
 					</Button>
 				</div>
 			</div>
-			<div
-				className="grid grid-cols-7 text-center text-xs text-muted-foreground"
-				aria-hidden
-			>
+			<div className="grid grid-cols-7 text-center text-xs text-muted-foreground" aria-hidden>
 				{["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((name) => (
 					<span key={name}>{name}</span>
 				))}
@@ -97,10 +91,7 @@ function DateStrip({
 					const touch = e.changedTouches[0];
 					const dx = touch.clientX - origin.current.x;
 
-					if (
-						Math.abs(dx) < 45 ||
-						Math.abs(dx) < Math.abs(touch.clientY - origin.current.y)
-					)
+					if (Math.abs(dx) < 45 || Math.abs(dx) < Math.abs(touch.clientY - origin.current.y))
 						return;
 					const target = dx < 0 ? next : previous;
 
@@ -143,9 +134,7 @@ function DateStrip({
 						<span className="flex h-1 gap-0.5">
 							{day.working && <span className="size-1 rounded-full bg-ok" />}
 							{day.pending && <span className="size-1 rounded-full bg-warn" />}
-							{day.label && (
-								<span className="size-1 rounded-full bg-muted-foreground" />
-							)}
+							{day.label && <span className="size-1 rounded-full bg-muted-foreground" />}
 						</span>
 					</button>
 				))}
@@ -165,8 +154,7 @@ function DateStrip({
 					if (Math.abs(delta) > 15) changeMonth(delta > 0);
 				}}
 				onClick={(e) => {
-					if (!e.detail || Math.abs(e.clientY - drag.current) <= 15)
-						changeMonth(!month);
+					if (!e.detail || Math.abs(e.clientY - drag.current) <= 15) changeMonth(!month);
 				}}
 			>
 				<span className="h-1 w-10 rounded-full bg-muted-foreground/50" />
@@ -199,6 +187,7 @@ export function ScheduleAgenda({
 	shifts,
 	holidays,
 	published,
+	preview = false,
 	onShiftClick,
 }: Props) {
 	const now = useNewYorkMinute();
@@ -210,10 +199,15 @@ export function ScheduleAgenda({
 	const date = parseISO(selected);
 	const daysAhead = differenceInCalendarDays(endOfMonth(date), parseISO(today)) + 8;
 
-	const work = useQuery(api.upcomingWork.getMyUpcomingWork, {
-		days: Math.min(366, Math.max(1, daysAhead)),
-		refreshDate: today,
-	});
+	const work = useQuery(
+		api.upcomingWork.getMyUpcomingWork,
+		preview
+			? "skip"
+			: {
+					days: Math.min(366, Math.max(1, daysAhead)),
+					refreshDate: today,
+				},
+	);
 
 	const events = work?.items.filter((item) => item.eventId) ?? [];
 	const source = { semester, shifts, holidays, events, everyone };
@@ -228,8 +222,7 @@ export function ScheduleAgenda({
 					<CalendarDays aria-hidden className="mb-2 text-primary" />
 					<h2 className="font-semibold">No schedule published</h2>
 					<p className="text-sm text-muted-foreground">
-						Shifts will appear when the schedule is published. You can still check
-						your events.
+						Shifts will appear when the schedule is published. You can still check your events.
 					</p>
 				</div>
 			)}
@@ -257,16 +250,11 @@ export function ScheduleAgenda({
 				next={movePeriod(selected, 1, month, semester)}
 			/>
 			<section aria-label="Agenda" className="space-y-3">
-				<h2 className="text-xl font-semibold tracking-tight">
-					{format(date, "EEEE, MMMM d")}
-				</h2>
+				<h2 className="text-xl font-semibold tracking-tight">{format(date, "EEEE, MMMM d")}</h2>
 				{rows.map((row) => {
 					if (row.kind === "now")
 						return (
-							<div
-								key="now"
-								className="flex items-center gap-2 text-xs font-semibold text-primary"
-							>
+							<div key="now" className="flex items-center gap-2 text-xs font-semibold text-primary">
 								<span>Now · {formatTime(row.startTime)}</span>
 								<span className="h-px grow bg-primary" />
 							</div>
@@ -280,25 +268,19 @@ export function ScheduleAgenda({
 								type="button"
 								key={shift._id}
 								className="flex w-full gap-3 text-left"
-								onClick={() =>
-									onShiftClick({ ...shift, dayOfWeek: date.getDay() - 1 })
-								}
+								onClick={() => onShiftClick({ ...shift, dayOfWeek: date.getDay() - 1 })}
 							>
 								<Hours {...shift} />
 								<span
 									className={cn(
 										"min-w-0 grow rounded-xl border border-l-4 bg-surface p-3",
-										shift.isCurrentUser
-											? "border-l-primary"
-											: "border-l-muted-foreground",
+										shift.isCurrentUser ? "border-l-primary" : "border-l-muted-foreground",
 									)}
 								>
 									<strong className="block break-words font-semibold">
 										{shift.isCurrentUser ? "Your shift" : shift.userName}
 									</strong>
-									<span className="text-sm text-muted-foreground">
-										Newbury Center
-									</span>
+									<span className="text-sm text-muted-foreground">Newbury Center</span>
 								</span>
 							</button>
 						);
@@ -326,7 +308,7 @@ export function ScheduleAgenda({
 						</Link>
 					);
 				})}
-				{!work && <SummarySkeleton />}
+				{!work && <AgendaSkeleton hasShifts={!empty} />}
 				{work && empty && (
 					<p className="rounded-xl border bg-surface p-4 text-sm text-muted-foreground">
 						No shifts or upcoming events for this day.
@@ -334,5 +316,30 @@ export function ScheduleAgenda({
 				)}
 			</section>
 		</div>
+	);
+}
+
+function AgendaSkeleton({ hasShifts }: { hasShifts: boolean }) {
+	if (!hasShifts)
+		return (
+			<LoadingRegion>
+				<div className="rounded-xl border bg-surface p-4">
+					<Skeleton className="h-5 w-2/3" />
+				</div>
+			</LoadingRegion>
+		);
+
+	return (
+		<LoadingRegion className="flex gap-3">
+			<div className="flex w-20 shrink-0 flex-col items-end gap-1 pt-3">
+				<Skeleton className="h-4 w-14" />
+				<Skeleton className="h-4 w-14" />
+			</div>
+			<div className="min-w-0 grow space-y-1 rounded-xl border border-l-4 bg-surface p-3">
+				<Skeleton className="h-6 w-2/3" />
+				<Skeleton className="h-5 w-1/2" />
+				<Skeleton className="h-6 w-24" />
+			</div>
+		</LoadingRegion>
 	);
 }

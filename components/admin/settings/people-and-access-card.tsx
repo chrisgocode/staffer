@@ -1,14 +1,15 @@
 "use client";
 
-import { ListSkeleton } from "@/components/loading-states";
+import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
 import { useMutation, useQuery } from "convex/react";
-import { Search, UserPlus } from "lucide-react";
+import { Ban, Search, UserPlus } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { useInFlight } from "@/hooks/use-in-flight";
@@ -27,54 +28,44 @@ export function PeopleAndAccessCard() {
 	const grantAccess = useMutation(api.access.grantAccess);
 	const revokeAccess = useMutation(api.access.revokeAccess);
 
-	const setCanManageEvents = useMutation(
-		api.access.setCanManageEvents,
-	).withOptimisticUpdate((localStore, args) => {
-		const current = localStore.getQuery(api.access.listAccessGrants, {});
+	const setCanManageEvents = useMutation(api.access.setCanManageEvents).withOptimisticUpdate(
+		(localStore, args) => {
+			const current = localStore.getQuery(api.access.listAccessGrants, {});
 
-		if (!current) return;
-		localStore.setQuery(
-			api.access.listAccessGrants,
-			{},
-			current.map((grant) =>
-				grant.userId === args.userId
-					? { ...grant, canManageEvents: args.canManageEvents }
-					: grant,
-			),
-		);
-	});
+			if (!current) return;
+			localStore.setQuery(
+				api.access.listAccessGrants,
+				{},
+				current.map((grant) =>
+					grant.userId === args.userId
+						? { ...grant, canManageEvents: args.canManageEvents }
+						: grant,
+				),
+			);
+		},
+	);
 
 	const [accessQuery, setAccessQuery] = useState("");
 	const [showRevokedUsers, setShowRevokedUsers] = useState(false);
 	const [isAdding, setIsAdding] = useState(false);
 
-	const [pendingChange, setPendingChange] =
-		useState<PendingAccessChange | null>(null);
+	const [pendingChange, setPendingChange] = useState<PendingAccessChange | null>(null);
 
 	const inFlight = useInFlight<"eventManager" | "restore">();
 
-	const revokedCount =
-		grants?.filter((grant) => grant.status === "REVOKED").length ?? 0;
+	const revokedCount = grants?.filter((grant) => grant.status === "REVOKED").length ?? 0;
 
 	const visibleGrants = useMemo(
-		() =>
-			(grants ?? []).filter(
-				(grant) => showRevokedUsers || grant.status !== "REVOKED",
-			),
+		() => (grants ?? []).filter((grant) => showRevokedUsers || grant.status !== "REVOKED"),
 		[grants, showRevokedUsers],
 	);
 
-	const accessGrantSearch = useMemo(
-		() => createAccessGrantSearch(visibleGrants),
-		[visibleGrants],
-	);
+	const accessGrantSearch = useMemo(() => createAccessGrantSearch(visibleGrants), [visibleGrants]);
 
 	const matchingGrants = useMemo(() => {
 		const query = accessQuery.trim();
 
-		return query
-			? accessGrantSearch.search(query).map(({ item }) => item)
-			: visibleGrants;
+		return query ? accessGrantSearch.search(query).map(({ item }) => item) : visibleGrants;
 	}, [accessGrantSearch, accessQuery, visibleGrants]);
 
 	const handleRoleChange = async (
@@ -92,19 +83,11 @@ export function PeopleAndAccessCard() {
 		}
 	};
 
-	const handleRestore = async (
-		emailAddress: string,
-		role: "ADMIN" | "STUDENT",
-	) => {
+	const handleRestore = async (emailAddress: string, role: "ADMIN" | "STUDENT") => {
 		if (!inFlight.begin(emailAddress, "restore")) return;
 
 		try {
-			await handleRoleChange(
-				emailAddress,
-				role,
-				"Access restored",
-				"Could not restore access",
-			);
+			await handleRoleChange(emailAddress, role, "Access restored", "Could not restore access");
 		} finally {
 			inFlight.end(emailAddress);
 		}
@@ -133,17 +116,12 @@ export function PeopleAndAccessCard() {
 		}
 	};
 
-	const handleEventManagerChange = async (
-		userId: Id<"users">,
-		canManageEvents: boolean,
-	) => {
+	const handleEventManagerChange = async (userId: Id<"users">, canManageEvents: boolean) => {
 		if (!inFlight.begin(userId, "eventManager")) return;
 
 		try {
 			await setCanManageEvents({ userId, canManageEvents });
-			toast.success(
-				canManageEvents ? "Event access granted" : "Event access removed",
-			);
+			toast.success(canManageEvents ? "Event access granted" : "Event access removed");
 		} catch (error) {
 			console.error(error);
 			toast.error("Could not update event access");
@@ -162,18 +140,10 @@ export function PeopleAndAccessCard() {
 
 	return (
 		<div className="space-y-6">
-			<div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-				<p className="text-sm text-muted-foreground">
-					Approve an email before the person signs in. Revoking access takes effect immediately.
-				</p>
-				<Button className="shrink-0" disabled={grants === undefined} onClick={() => setIsAdding(true)}>
-					<UserPlus aria-hidden />
-					Add people
-				</Button>
-			</div>
+			<PeopleHeader onAdd={grants && (() => setIsAdding(true))} />
 
 			{grants === undefined ? (
-				<ListSkeleton />
+				<GrantGroupsSkeleton />
 			) : (
 				<>
 					<div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -266,5 +236,79 @@ function GrantGroup({
 				))}
 			</ul>
 		</section>
+	);
+}
+
+function PeopleHeader({ onAdd }: { onAdd?: () => void }) {
+	return (
+		<div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+			<p className="text-sm text-muted-foreground">
+				Approve an email before the person signs in. Revoking access takes effect immediately.
+			</p>
+			<Button className="shrink-0" disabled={!onAdd} onClick={onAdd}>
+				<UserPlus aria-hidden />
+				Add people
+			</Button>
+		</div>
+	);
+}
+
+export function PeopleSkeleton() {
+	return (
+		<div className="space-y-6">
+			<PeopleHeader />
+			<GrantGroupsSkeleton />
+		</div>
+	);
+}
+
+function GrantGroupsSkeleton() {
+	return (
+		<LoadingRegion className="space-y-6">
+			<div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+				<div className="relative min-w-0 flex-1">
+					<Search
+						aria-hidden="true"
+						className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+					/>
+					<Input type="search" placeholder="Search by name or email…" className="pl-9" />
+				</div>
+				<div className="flex min-h-11 shrink-0 items-center gap-2 text-sm text-muted-foreground">
+					<Checkbox />
+					Show revoked
+					<Skeleton className="h-5 w-6" />
+				</div>
+			</div>
+			{["Administrators", "Students"].map((group) => (
+				<section key={group} className="space-y-2">
+					<h2 className="px-1 text-xs font-semibold uppercase tracking-widest text-muted-foreground">{group}</h2>
+					<ul className="divide-y rounded-xl border bg-surface">
+						<li className="grid gap-3 p-4 lg:grid-cols-[minmax(0,1fr)_11rem_14rem_auto] lg:items-center">
+							<div>
+								<Skeleton className="h-6 w-32" />
+								<Skeleton className="h-5 w-4/5" />
+								<Skeleton className="mt-1 h-4 w-20" />
+							</div>
+							<Select>
+								<SelectTrigger className="w-full">
+									<SelectValue />
+								</SelectTrigger>
+							</Select>
+							<div className="grid grid-cols-[auto_1fr] items-center gap-x-2 text-sm">
+								<Checkbox />
+								Manage events
+								{group === "Administrators" && (
+									<p className="col-start-2 text-xs text-muted-foreground">Administrators already manage events</p>
+								)}
+							</div>
+							<Button size="sm" variant="ghost" className="text-destructive">
+								<Ban className="mr-2 h-4 w-4" />
+								Revoke
+							</Button>
+						</li>
+					</ul>
+				</section>
+			))}
+		</LoadingRegion>
 	);
 }

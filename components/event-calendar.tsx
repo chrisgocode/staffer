@@ -34,6 +34,7 @@ type CalendarEventSignup = {
 };
 
 interface EventCalendarProps {
+	loading?: boolean;
 	events: Event[];
 	onEventClick: (event: Event) => void;
 	getPendingCount?: (eventId: Id<"events">) => number;
@@ -64,6 +65,7 @@ const monthNames = [
 const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 export function EventCalendar({
+	loading = false,
 	events,
 	onEventClick,
 	getPendingCount,
@@ -190,7 +192,9 @@ export function EventCalendar({
 			<div className="min-h-80 rounded-lg border p-3">
 				<div className="space-y-2">
 					{dayEvents.map((event) => renderEvent(event, true))}
-					{dayEvents.length === 0 && (
+					{loading ? (
+						<p className="py-12 text-center text-sm text-muted-foreground">Loading events…</p>
+					) : dayEvents.length === 0 && (
 						<p className="py-12 text-center text-sm text-muted-foreground">
 							No events scheduled
 						</p>

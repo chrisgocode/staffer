@@ -1,6 +1,6 @@
 "use client";
 
-import { ListSkeleton } from "@/components/loading-states";
+import { LoadingRegion } from "@/components/ui/skeleton";
 import { useMutation, useQuery } from "convex/react";
 import { CheckCircle2, Circle, LoaderCircle, MinusCircle } from "lucide-react";
 import Link from "next/link";
@@ -9,7 +9,11 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { api } from "@/convex/_generated/api";
 import { getConvexErrorMessage } from "@/lib/convex-error";
-import { checklistSteps, isChecklistFinished } from "@/lib/first-run-checklist";
+import {
+	type ChecklistStepKey,
+	checklistSteps,
+	isChecklistFinished,
+} from "@/lib/first-run-checklist";
 import { cn } from "@/lib/utils";
 
 const STATE_ICONS = {
@@ -22,9 +26,8 @@ const STATE_ICONS = {
 export function FirstRunChecklist() {
 	const student = useQuery(api.users.getFirstRunChecklist, {});
 	const skipStep = useMutation(api.users.skipChecklistStep);
-	const headingId = useId();
 
-	if (student === undefined) return <ListSkeleton />;
+	if (student === undefined) return <ChecklistSkeleton />;
 
 	if (!student) return null;
 
@@ -32,14 +35,33 @@ export function FirstRunChecklist() {
 
 	if (isChecklistFinished(steps)) return null;
 
-	const skip = async (step: (typeof steps)[number]) => {
+	const skip = async (key: ChecklistStepKey) => {
 		try {
-			await skipStep({ step: step.key });
+			await skipStep({ step: key });
 		} catch (error) {
 			toast.error(getConvexErrorMessage(error, "Could not skip that step."));
 		}
 	};
 
+	return <Checklist steps={steps} onSkip={skip} />;
+}
+
+export function ChecklistSkeleton() {
+	return (
+		<LoadingRegion>
+			<Checklist steps={checklistSteps({})} />
+		</LoadingRegion>
+	);
+}
+
+function Checklist({
+	steps,
+	onSkip,
+}: {
+	steps: ReturnType<typeof checklistSteps>;
+	onSkip?: (key: ChecklistStepKey) => Promise<void>;
+}) {
+	const headingId = useId();
 	const doneCount = steps.filter((step) => step.state === "done").length;
 
 	return (
@@ -48,7 +70,7 @@ export function FirstRunChecklist() {
 				<h2 id={headingId} className="text-lg font-semibold">
 					Get ready to be scheduled
 				</h2>
-				<p className="shrink-0 text-sm text-muted-foreground">
+				<p className="pending-text shrink-0 text-sm text-muted-foreground">
 					{doneCount} of {steps.length} done
 				</p>
 			</div>
@@ -62,6 +84,7 @@ export function FirstRunChecklist() {
 							<div className="min-w-0 flex-1">
 								{isOpen ? (
 									<Link
+										prefetch={onSkip ? undefined : false}
 										href={`/student/settings#${step.key}`}
 										className="inline-flex min-h-11 items-center py-2 font-medium leading-snug text-primary underline-offset-4 hover:underline"
 									>
@@ -81,12 +104,14 @@ export function FirstRunChecklist() {
 									variant="ghost"
 									className="shrink-0 text-muted-foreground"
 									aria-label={`Skip: ${step.title}`}
-									onClick={() => void skip(step)}
+									onClick={() => void onSkip?.(step.key)}
 								>
 									Skip
 								</Button>
 							) : (
-								<span className="shrink-0 text-sm font-medium">{step.state === "done" ? "Done" : "Skipped"}</span>
+								<span className="shrink-0 text-sm font-medium">
+									{step.state === "done" ? "Done" : "Skipped"}
+								</span>
 							)}
 						</li>
 					);

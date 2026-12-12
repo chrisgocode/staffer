@@ -36,6 +36,26 @@ import {
 
 const MAX_SCHEDULE_BYTES = 1024 * 1024;
 
+function ScheduleFileLink() {
+	const scheduleUrl = useQuery(api.users.getScheduleUrl, {});
+
+	if (scheduleUrl === undefined) {
+		return (
+			<Skeleton className="inline-flex h-11 items-center border px-4 text-sm font-medium">
+				View
+			</Skeleton>
+		);
+	}
+
+	if (!scheduleUrl) return null;
+
+	return (
+		<Button variant="outline" onClick={() => window.open(scheduleUrl, "_blank")}>
+			View
+		</Button>
+	);
+}
+
 export function ClassScheduleSection({
 	schedule,
 }: {
@@ -44,7 +64,6 @@ export function ClassScheduleSection({
 	const generateUploadUrl = useMutation(api.users.generateUploadUrl);
 	const uploadSchedule = useMutation(api.users.uploadSchedule);
 	const deleteSchedule = useMutation(api.users.deleteSchedule);
-	const scheduleUrl = useQuery(api.users.getScheduleUrl, {});
 	const [isUploadingSchedule, setIsUploadingSchedule] = useState(false);
 
 	const handleScheduleUpload = async (files: File[]) => {
@@ -115,12 +134,7 @@ export function ClassScheduleSection({
 					<span className="min-w-0 flex-1 truncate text-sm font-medium">
 						{schedule.current.filename || "schedule.pdf"}
 					</span>
-					{scheduleUrl === undefined && <Skeleton className="h-11 w-16" />}
-					{scheduleUrl && (
-						<Button variant="outline" onClick={() => window.open(scheduleUrl, "_blank")}>
-							View
-						</Button>
-					)}
+					<ScheduleFileLink />
 					<AlertDialog>
 						<AlertDialogTrigger asChild>
 							<Button variant="outline" size="icon" aria-label="Delete class schedule">

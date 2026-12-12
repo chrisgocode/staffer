@@ -1,1 +1,1 @@
-export { EventDetailSkeleton as default } from "@/components/loading-states";
+export { EventDetailSkeleton as default } from "@/components/event-loading";

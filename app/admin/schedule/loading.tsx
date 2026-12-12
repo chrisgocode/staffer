@@ -1,5 +1,1 @@
-import { ScheduleSkeleton } from "@/components/loading-states";
-
-export default function Loading() {
-	return <ScheduleSkeleton editor />;
-}
+export { EditorSkeleton as default } from "@/components/admin/schedule/ScheduleEditorPlaceholder";
