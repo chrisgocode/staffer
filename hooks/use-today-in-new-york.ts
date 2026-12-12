@@ -1,3 +1,4 @@
+import { newYorkMinute } from "@/lib/next-up";
 import { useSyncExternalStore } from "react";
 import { dateInNewYork } from "@/lib/read-only-schedule";
 
@@ -22,4 +23,8 @@ function subscribe(onChange: () => void) {
 
 export function useTodayInNewYork() {
 	return useSyncExternalStore(subscribe, dateInNewYork, dateInNewYork);
+}
+
+export function useNewYorkMinute() {
+	return useSyncExternalStore(subscribe, newYorkMinute, newYorkMinute);
 }
