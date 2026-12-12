@@ -221,6 +221,7 @@ export function StaffScheduleCalendar() {
 							staffMembers={staffMembers}
 							shifts={shifts}
 							onPointerDown={pointer.startStaffDrag}
+							onAddShift={(member) => shiftSheet.openSheet(`new:${member._id}`)}
 						/>
 
 						<ScheduleGrid

@@ -156,3 +156,27 @@ test("an admin moves a shift to another day with the mouse", async ({
 		{ start: "2:00 PM", end: "4:00 PM" },
 	);
 });
+
+test("an admin adds a shift from the staff list with the keyboard", async ({ signIn }) => {
+	const admin = await signIn("admin");
+	const staff = await signIn("student");
+	const semester = await seedSemester(admin.email);
+	const { page } = admin;
+
+	await openOwnSchedule(page, semester);
+
+	const add = page.getByRole("button", { name: `Add a shift for ${staff.name}` });
+	await add.focus();
+	await page.keyboard.press("Enter");
+
+	const sheet = page.getByRole("dialog", { name: `New shift for ${staff.name}` });
+	await sheet.getByLabel("Day").selectOption("Thursday");
+	await sheet.getByRole("button", { name: "Add shift" }).press("Enter");
+
+	await expect(sheet).toBeHidden();
+	await expectShiftTimes(
+		page,
+		page.getByTestId(testIds.scheduleShift).filter({ hasText: staff.name }),
+		{ start: "10:00 AM", end: "12:00 PM" },
+	);
+});
