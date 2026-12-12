@@ -266,3 +266,112 @@ describe("access grants", () => {
 		);
 	});
 });
+
+describe("granting access to several emails at once", () => {
+	test("creates one student grant per new email", async () => {
+		const { admin } = await setup();
+
+		const result = await admin.as.mutation(api.access.grantAccessToMany, {
+			emails: ["ana@bu.edu", "ben@bu.edu", "cy@bu.edu"],
+			role: "STUDENT",
+		});
+
+		expect(result).toEqual({
+			granted: ["ana@bu.edu", "ben@bu.edu", "cy@bu.edu"],
+			duplicates: [],
+			invalid: [],
+		});
+
+		const grants = await admin.as.query(api.access.listAccessGrants, {});
+
+		expect(
+			grants
+				.filter((grant) => grant.email !== "ada.admin@bu.edu")
+				.map((grant) => [grant.email, grant.role, grant.state]),
+		).toEqual([
+			["ana@bu.edu", "STUDENT", "AWAITING_SIGN_IN"],
+			["ben@bu.edu", "STUDENT", "AWAITING_SIGN_IN"],
+			["cy@bu.edu", "STUDENT", "AWAITING_SIGN_IN"],
+		]);
+	});
+
+	test("reports emails already listed or repeated, and leaves their grants alone", async () => {
+		const { t, admin } = await setup();
+		const student = await signIn(t, { name: "Sam Student", role: "STUDENT" });
+
+		await admin.as.mutation(api.access.revokeAccess, { email: student.email });
+
+		const result = await admin.as.mutation(api.access.grantAccessToMany, {
+			emails: ["Sam.Student@bu.edu", "ada.admin@bu.edu", "new@bu.edu", "NEW@bu.edu"],
+			role: "STUDENT",
+		});
+
+		expect(result).toEqual({
+			granted: ["new@bu.edu"],
+			duplicates: ["sam.student@bu.edu", "ada.admin@bu.edu", "new@bu.edu"],
+			invalid: [],
+		});
+
+		const grants = await admin.as.query(api.access.listAccessGrants, {});
+
+		expect(grants.find((grant) => grant.email === student.email)?.status).toBe("REVOKED");
+		expect(grants.find((grant) => grant.email === "ada.admin@bu.edu")?.role).toBe("ADMIN");
+	});
+
+	test("reports invalid addresses and grants the rest", async () => {
+		const { admin } = await setup();
+
+		expect(
+			await admin.as.mutation(api.access.grantAccessToMany, {
+				emails: ["ana@bu.edu", "not-an-email", "ben@"],
+				role: "ADMIN",
+			}),
+		).toEqual({ granted: ["ana@bu.edu"], duplicates: [], invalid: ["not-an-email", "ben@"] });
+
+		const grants = await admin.as.query(api.access.listAccessGrants, {});
+
+		expect(grants.find((grant) => grant.email === "ana@bu.edu")?.role).toBe("ADMIN");
+	});
+
+	test("links an email that already has an account", async () => {
+		const { t, admin } = await setup();
+
+		const userId = await t.run((ctx) =>
+			ctx.db.insert("users", { name: "Dee Early", email: "dee@bu.edu" }),
+		);
+
+		await admin.as.mutation(api.access.grantAccessToMany, {
+			emails: ["dee@bu.edu"],
+			role: "STUDENT",
+		});
+
+		const grants = await admin.as.query(api.access.listAccessGrants, {});
+
+		expect(grants.find((grant) => grant.email === "dee@bu.edu")).toMatchObject({
+			userId,
+			state: "ACTIVE",
+		});
+		expect(await getToken(t, userId)).toBeString();
+	});
+
+	test("takes at most 200 emails at once", async () => {
+		const { admin } = await setup();
+
+		const emails = Array.from({ length: 201 }, (_, index) => `s${index}@bu.edu`);
+
+		expect(
+			await rejectionOf(admin.as.mutation(api.access.grantAccessToMany, { emails, role: "STUDENT" })),
+		).toBe("Paste at most 200 emails at a time");
+	});
+
+	test("is for administrators only", async () => {
+		const { t } = await setup();
+		const student = await signIn(t, { name: "Sam Student", role: "STUDENT" });
+
+		expect(
+			await rejectionOf(
+				student.as.mutation(api.access.grantAccessToMany, { emails: ["x@bu.edu"], role: "STUDENT" }),
+			),
+		).toBeString();
+	});
+});
