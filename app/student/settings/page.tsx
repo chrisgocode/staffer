@@ -28,6 +28,7 @@ export default function Settings() {
 			</InsetSection>
 
 			<InsetSection
+				id="schedule"
 				title="Class schedule"
 				description="Upload your class schedule from Student Link so you are never scheduled during class."
 			>
@@ -35,6 +36,7 @@ export default function Settings() {
 			</InsetSection>
 
 			<InsetSection
+				id="preferences"
 				title="Schedule preferences"
 				description="Mark days or times when you prefer not to work."
 			>
@@ -42,6 +44,7 @@ export default function Settings() {
 			</InsetSection>
 
 			<InsetSection
+				id="calendar"
 				title="Calendar feed"
 				description="Your shifts and scheduled events, kept up to date in your calendar app."
 			>
