@@ -6,7 +6,7 @@ import {
 	assertNotOwnedByAnotherUser,
 	assertScheduleFile,
 } from "./fileOwnership";
-import { scheduleValidator } from "./schedule/state";
+import { checklistStepValidator, scheduleValidator } from "./schedule/state";
 import { clearSchedule, startUpload } from "./schedule/upload";
 import {
 	getActiveIdentity,
@@ -63,6 +63,8 @@ export const getCurrentUser = query({
 			role: v.optional(v.union(v.literal("ADMIN"), v.literal("STUDENT"))),
 			canManageEvents: v.boolean(),
 			calendarToken: v.optional(v.string()),
+			calendarFetchedAt: v.optional(v.number()),
+			dismissedChecklistSteps: v.optional(v.array(checklistStepValidator)),
 			schedule: v.optional(scheduleValidator),
 			preferences: v.optional(
 				v.object({
@@ -389,6 +391,55 @@ export const updateSchedulePreferences = mutation({
 					[args.semester]: args.preferences,
 				},
 			},
+		});
+
+		return null;
+	},
+});
+
+export const getFirstRunChecklist = query({
+	args: {},
+	returns: v.union(
+		v.null(),
+		v.object({
+			schedule: v.optional(scheduleValidator),
+			savedPreferenceSemesters: v.array(v.string()),
+			calendarFetchedAt: v.optional(v.number()),
+			dismissedChecklistSteps: v.array(checklistStepValidator),
+		}),
+	),
+	handler: async (ctx) => {
+		const identity = await getActiveIdentity(ctx);
+
+		if (identity?.access.role !== "STUDENT") return null;
+
+		const { user } = identity;
+
+		return {
+			schedule: user.schedule,
+			savedPreferenceSemesters: Object.keys(user.preferences?.schedule ?? {}),
+			calendarFetchedAt: user.calendarFetchedAt,
+			dismissedChecklistSteps: user.dismissedChecklistSteps ?? [],
+		};
+	},
+});
+
+export const skipChecklistStep = mutation({
+	args: { step: checklistStepValidator },
+	returns: v.null(),
+	handler: async (ctx, args) => {
+		const identity = await getActiveIdentity(ctx);
+
+		if (identity?.access.role !== "STUDENT") {
+			throw new ConvexError("Only students have a first-run checklist");
+		}
+
+		const dismissed = identity.user.dismissedChecklistSteps ?? [];
+
+		if (dismissed.includes(args.step)) return null;
+
+		await ctx.db.patch("users", identity.user._id, {
+			dismissedChecklistSteps: [...dismissed, args.step],
 		});
 
 		return null;
