@@ -379,15 +379,20 @@ function EventCard({
 		<button
 			type="button"
 			onClick={onClick}
-			className="w-full rounded-md border bg-card px-2 py-1.5 text-left text-xs transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-			aria-label={`${event.title}, ${formatTime(event.startTime)} to ${formatTime(event.endTime)}`}
+			className="relative w-full rounded-md border bg-card px-2 py-1.5 text-left text-xs transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 		>
 			<div className="flex items-center justify-between gap-2">
-				<div className="min-w-0 flex-1 truncate font-medium">{event.title}</div>
+				<div className="min-w-0 flex-1 truncate font-medium">
+					{event.title}
+					<span className="sr-only">
+						{`from ${formatTime(event.startTime)} to ${formatTime(event.endTime)}, `}
+					</span>
+				</div>
 				<div className="flex shrink-0 items-center gap-1 text-muted-foreground">
-					<Users className="h-3 w-3" />
+					<Users aria-hidden="true" className="h-3 w-3" />
 					<span>
 						{filledSpots}/{event.spotsTotal}
+						<span className="sr-only">{" spots filled"}</span>
 					</span>
 					{pendingCount > 0 && (
 						<Badge
@@ -395,6 +400,7 @@ function EventCard({
 							className="bg-warn-soft px-1 py-0 text-xs text-warn"
 						>
 							{pendingCount}
+							<span className="sr-only">{" pending"}</span>
 						</Badge>
 					)}
 				</div>
