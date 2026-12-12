@@ -48,9 +48,15 @@ const KNOWN_VIOLATIONS: KnownViolation[] = [];
 const KNOWN_VIOLATIONS_WITH_GENERATED_ID: KnownViolationWithGeneratedId[] = [
 	{
 		rule: "aria-valid-attr-value",
-		element: /^#radix-[^ ]+-trigger-day$/,
+		element: /^#radix-[^ ]+-trigger-(day|week)$/,
 		reason:
-			"The calendar's Day tab points at a panel that is not rendered, and Radix generates a new id on every render; #131 reworks the calendar",
+			"The calendar's Day and Week tabs point at a panel that is not rendered, and Radix generates a new id on every render; #131 reworks the calendar",
+	},
+	{
+		rule: "target-size",
+		element: /^button ".+from \d{1,2}:\d{2} [AP]M to \d{1,2}:\d{2} [AP]M, \d+\/\d+ spots filled/,
+		reason:
+			"Events in the admin Today week calendar are shorter than 44px; #179 replaces that calendar with the approvals queue",
 	},
 ];
 

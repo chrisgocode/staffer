@@ -93,6 +93,31 @@ test("an admin's schedule page meets the mobile basics", async ({
 	await expectMobileBasics(page);
 });
 
+test("an admin's week calendar names each event by what it shows and meets the mobile basics", async ({
+	signIn,
+}) => {
+	const { page, email } = await signIn("admin");
+	const title = `Open House ${randomUUID().slice(0, 8)}`;
+	await seedEvent(email, {
+		title,
+		daysFromToday: 0,
+		startTime: "10:00",
+		endTime: "12:00",
+		spotsTotal: 4,
+	});
+
+	await page.goto("/admin");
+	await page.getByRole("tab", { name: "Week" }).click();
+
+	await expect(
+		page.getByRole("button", {
+			name: `${title} from 10:00 AM to 12:00 PM, 0/4 spots filled`,
+		}),
+	).toBeVisible();
+
+	await expectMobileBasics(page);
+});
+
 test("an admin's settings page meets the mobile basics", async ({ signIn }) => {
 	const { page } = await signIn("admin");
 

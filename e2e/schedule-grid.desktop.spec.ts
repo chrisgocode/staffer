@@ -80,6 +80,35 @@ test("an admin places a staff member by touch, resizes the shift and deletes it 
 	await expect(shift).toHaveCount(0);
 });
 
+test("the open semester stays selected when another semester becomes the default", async ({
+	signIn,
+}) => {
+	const admin = await signIn("admin");
+	const { page } = admin;
+
+	const semester = await seedSemester(admin.email, {
+		semester: "Fall 2026",
+		startDate: "2000-01-01",
+		endDate: "2100-12-31",
+	});
+
+	await openOwnSchedule(page, semester);
+
+	const earlier = await seedSemester(admin.email, {
+		semester: "Summer 2026",
+		startDate: "1999-01-01",
+		endDate: "2100-12-31",
+	});
+
+	const picker = page.getByRole("combobox", { name: "Semester" });
+
+	await picker.click();
+	await expect(page.getByRole("option", { name: earlier, exact: true })).toBeVisible();
+	await page.keyboard.press("Escape");
+
+	await expect(picker).toHaveText(semester);
+});
+
 test("an admin moves a shift to another day with the mouse", async ({
 	signIn,
 }) => {
