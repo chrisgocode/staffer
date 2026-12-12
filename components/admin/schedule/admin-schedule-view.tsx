@@ -17,10 +17,12 @@ import { summarizeDraft } from "@/lib/schedule-draft";
 import { scheduleEditorView } from "@/lib/schedule-editor-view";
 import { gridViewOf } from "@/lib/schedule-interaction";
 import type { Shift } from "@/lib/types";
+import { cn } from "@/lib/utils";
 import { DraftBar } from "./DraftBar";
 import { ScheduleEditorPlaceholder } from "./ScheduleEditorPlaceholder";
 import { ScheduleGrid } from "./ScheduleGrid";
 import { ScheduleHeader } from "./ScheduleHeader";
+import { DayLanes } from "./DayLanes";
 import { PeopleView } from "./PeopleView";
 import { ShiftSheet, shiftSheetTarget } from "./ShiftSheet";
 import { StaffSidebar } from "./StaffSidebar";
@@ -50,6 +52,10 @@ export function StaffScheduleCalendar() {
 	const [raisedShiftId, setRaisedShiftId] = useState<string | null>(null);
 
 	const shiftSheet = useSheetUrl("shift");
+
+	const [phoneView, setPhoneView] = useState<"People" | "Day">("People");
+
+	const [laneDay, setLaneDay] = useState(0);
 
 	const semesterDates = semesterData?.semesters.find(
 		(item) => item.semester === selectedSemester,
@@ -204,13 +210,47 @@ export function StaffScheduleCalendar() {
 						onDiscard={() => void discard()}
 					/>
 
-					<div className="md:hidden">
-						<PeopleView
-							staffMembers={staffMembers}
-							shifts={shifts}
-							onOpenShift={(shift) => shiftSheet.openSheet(shift._id)}
-							onAddShift={(member) => shiftSheet.openSheet(`new:${member._id}`)}
-						/>
+					<div className="space-y-4 md:hidden">
+						<fieldset
+														aria-label="Editor view"
+							className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1"
+						>
+							{(["People", "Day"] as const).map((view) => (
+								<button
+									key={view}
+									type="button"
+									aria-pressed={phoneView === view}
+									onClick={() => setPhoneView(view)}
+									className={cn(
+										"min-h-11 rounded-md text-sm font-medium",
+										phoneView === view ? "bg-surface shadow-sm" : "text-muted-foreground",
+									)}
+								>
+									{view}
+								</button>
+							))}
+						</fieldset>
+						{phoneView === "People" ? (
+							<PeopleView
+								staffMembers={staffMembers}
+								shifts={shifts}
+								onOpenShift={(shift) => shiftSheet.openSheet(shift._id)}
+								onAddShift={(member) => shiftSheet.openSheet(`new:${member._id}`)}
+							/>
+						) : (
+							<DayLanes
+								day={laneDay}
+								onDayChange={setLaneDay}
+								staffMembers={staffMembers}
+								shifts={shifts}
+								semester={{ name: selectedSemester, dates: semesterDates }}
+								// oxlint-disable-next-line typescript/no-unsafe-type-assertion
+								newShiftId={() => `temp-lane-${Date.now()}` as Shift["_id"]}
+								onChange={setShifts}
+								onOpenShift={(shift) => shiftSheet.openSheet(shift._id)}
+								onAddShift={(member) => shiftSheet.openSheet(`new:${member._id}`)}
+							/>
+						)}
 					</div>
 
 					<div

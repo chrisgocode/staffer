@@ -6,6 +6,8 @@ import {
 } from "@/lib/schedule-conflict-utils";
 import {
 	calculateSnappedTime,
+	GRID_END_HOUR,
+	GRID_START_HOUR,
 	getShiftPosition,
 	positionToTime,
 } from "@/lib/schedule-utils";
@@ -312,19 +314,12 @@ function withChanges(
 	};
 }
 
-function placedShift(
-	state: Extract<ScheduleInteraction, { kind: "draggingNewStaff" }>,
-	preview: DropPreview,
+function withNewShift(
+	placement: Placement,
+	staffMember: StaffMember,
 	context: ReleaseContext,
 ): InteractionOutcome {
-	const placement = {
-		userId: state.staffMember._id,
-		dayOfWeek: preview.day,
-		startTime: preview.startTime,
-		endTime: preview.endTime,
-	};
-
-	const refusal = refusalOf(placement, state.staffMember, null, context);
+	const refusal = refusalOf(placement, staffMember, null, context);
 
 	if (refusal) return refusal;
 
@@ -337,12 +332,81 @@ function placedShift(
 			{
 				...placement,
 				_id: context.newShiftId,
-				userName: state.staffMember.name,
-				color: state.staffMember.color,
+				userName: staffMember.name,
+				color: staffMember.color,
 				zIndex: maxZ + 1,
 			},
 		],
 	};
+}
+
+function placedShift(
+	state: Extract<ScheduleInteraction, { kind: "draggingNewStaff" }>,
+	preview: DropPreview,
+	context: ReleaseContext,
+): InteractionOutcome {
+	return withNewShift(
+		{
+			userId: state.staffMember._id,
+			dayOfWeek: preview.day,
+			startTime: preview.startTime,
+			endTime: preview.endTime,
+		},
+		state.staffMember,
+		context,
+	);
+}
+
+const GRID_START_MINUTES = GRID_START_HOUR * 60;
+
+const GRID_END_MINUTES = GRID_END_HOUR * 60;
+
+function clockTime(minutes: number) {
+	return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+}
+
+function minutesOf(time: string) {
+	const [hours, minutes] = time.split(":").map(Number);
+
+	return hours * 60 + minutes;
+}
+
+export function tapToPlace({
+	staffMember,
+	dayOfWeek,
+	percentY,
+	moving,
+	context,
+}: {
+	staffMember: StaffMember;
+	dayOfWeek: number;
+	percentY: number;
+	moving: Shift | null;
+	context: ReleaseContext;
+}): InteractionOutcome {
+	const length = moving
+		? minutesOf(moving.endTime) - minutesOf(moving.startTime)
+		: SIDEBAR_DROPPED_SHIFT_MINUTES;
+
+	const tapped =
+		GRID_START_MINUTES +
+		Math.floor(((percentY / 100) * (GRID_END_MINUTES - GRID_START_MINUTES)) / 15) * 15;
+
+	const start = Math.max(GRID_START_MINUTES, Math.min(tapped, GRID_END_MINUTES - length));
+
+	const placement = {
+		userId: staffMember._id,
+		dayOfWeek,
+		startTime: clockTime(start),
+		endTime: clockTime(start + length),
+	};
+
+	if (!moving) return withNewShift(placement, staffMember, context);
+
+	return (
+		refusalOf(placement, staffMember, moving._id, context) ??
+		withChanges(moving._id, placement, context)
+	);
 }
 
 function movedShift(
