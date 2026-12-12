@@ -2,6 +2,8 @@ import { describe, expect, test } from "bun:test";
 import {
 	type QueueRow,
 	act,
+	bulkApprovalSummary,
+	fittingSignups,
 	initialApprovalQueue,
 	pendingCount,
 	queueGroups,
@@ -183,5 +185,85 @@ describe("the approval queue", () => {
 
 		expect(queueGroups(rows, act(initialApprovalQueue, "a", "reject"))).toEqual([]);
 		expect(queueGroups([], initialApprovalQueue)).toEqual([]);
+	});
+});
+
+describe("Approve N that fit", () => {
+	test("offers the oldest signups that fit in the event's open spots", () => {
+		const rows = [
+			row({ signupId: "a", signedUpAt: 1, studentName: "Ann", scheduledCount: 4 }),
+			row({ signupId: "b", signedUpAt: 2, studentName: "Ben", scheduledCount: 4 }),
+			row({ signupId: "c", signedUpAt: 3, studentName: "Cal", scheduledCount: 4 }),
+		];
+
+		expect(queueGroups(rows, initialApprovalQueue)[0].approveFitting).toEqual({
+			label: "Approve 2 that fit",
+			signupIds: ["a", "b"],
+		});
+	});
+
+	test("a single fitting signup reads in the singular", () => {
+		const rows = [
+			row({ signupId: "a", scheduledCount: 5, wouldFill: true }),
+			row({ signupId: "b", scheduledCount: 5, wouldFill: true }),
+		];
+
+		expect(queueGroups(rows, initialApprovalQueue)[0].approveFitting?.label).toBe(
+			"Approve 1 that fits",
+		);
+	});
+
+	test("is hidden when nothing fits", () => {
+		const rows = [row({ signupId: "a", scheduledCount: 6, isFull: true })];
+
+		expect(queueGroups(rows, initialApprovalQueue)[0].approveFitting).toBeNull();
+	});
+
+	test("counts approvals still in flight against the open spots", () => {
+		const rows = [
+			row({ signupId: "a", scheduledCount: 4 }),
+			row({ signupId: "b", scheduledCount: 4 }),
+			row({ signupId: "c", scheduledCount: 4 }),
+		];
+
+		expect(
+			queueGroups(rows, act(initialApprovalQueue, "a", "approve"))[0].approveFitting,
+		).toEqual({ label: "Approve 1 that fits", signupIds: ["b"] });
+	});
+
+	test("on an event page the pending signups that fit are the oldest ones up to the open spots", () => {
+		const pending = [{ signupId: "a" }, { signupId: "b" }, { signupId: "c" }];
+
+		expect(fittingSignups(pending, 2)).toEqual(["a", "b"]);
+		expect(fittingSignups(pending, 0)).toEqual([]);
+		expect(fittingSignups(pending, 5)).toEqual(["a", "b", "c"]);
+	});
+
+	test("the result says how many were approved and why any were skipped", () => {
+		expect(bulkApprovalSummary({ approved: ["a", "b"], skipped: [] })).toEqual({
+			title: "Approved 2 signups",
+			description: null,
+		});
+
+		expect(
+			bulkApprovalSummary({
+				approved: ["a"],
+				skipped: [
+					{ signupId: "b", reason: "full" },
+					{ signupId: "c", reason: "full" },
+					{ signupId: "d", reason: "missing" },
+				],
+			}),
+		).toEqual({
+			title: "Approved 1 signup",
+			description: "Skipped 2 because the event is full and 1 no longer pending",
+		});
+
+		expect(
+			bulkApprovalSummary({ approved: [], skipped: [{ signupId: "a", reason: "past" }] }),
+		).toEqual({
+			title: "Approved 0 signups",
+			description: "Skipped 1 because the event is over",
+		});
 	});
 });
