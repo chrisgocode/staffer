@@ -55,45 +55,49 @@ for (const { name, path } of EVENT_MANAGER_TABS) {
 	});
 }
 
-test("the Today tab describes the pending signup count", async ({
-	signIn,
-}) => {
-	const admin = await signIn("admin");
-	const title = `Open House ${randomUUID().slice(0, 8)}`;
+test.describe("shared pending signup count", () => {
+	test.describe.configure({ mode: "default" });
 
-	await seedEvent(admin.email, { title });
+	test("the Today tab describes the pending signup count", async ({
+		signIn,
+	}) => {
+		const admin = await signIn("admin");
+		const title = `Open House ${randomUUID().slice(0, 8)}`;
 
-	const today = admin.page
-		.getByRole("navigation", { name: "Main" })
-		.getByRole("link", { name: "Today", exact: true });
+		await seedEvent(admin.email, { title });
 
-	await expect(today).toBeVisible();
-	await expect(today).toHaveAccessibleDescription("");
-
-	const student = await signIn("student");
-
-	await signUpForEvent(student.page, title);
-
-	await expect(today).toHaveAccessibleDescription("1 pending signup");
-});
-
-test("an event manager's Manage tab describes the pending signup count", async ({
-	signIn,
-}) => {
-	const manager = await signIn("eventManager");
-	const title = `Open House ${randomUUID().slice(0, 8)}`;
-
-	await seedEvent(manager.email, { title });
-
-	const student = await signIn("student");
-
-	await signUpForEvent(student.page, title);
-
-	await expect(
-		manager.page
+		const today = admin.page
 			.getByRole("navigation", { name: "Main" })
-			.getByRole("link", { name: "Manage", exact: true }),
-	).toHaveAccessibleDescription("1 pending signup");
+			.getByRole("link", { name: "Today", exact: true });
+
+		await expect(today).toBeVisible();
+		await expect(today).toHaveAccessibleDescription("");
+
+		const student = await signIn("student");
+
+		await signUpForEvent(student.page, title);
+
+		await expect(today).toHaveAccessibleDescription("1 pending signup");
+	});
+
+	test("an event manager's Manage tab describes the pending signup count", async ({
+		signIn,
+	}) => {
+		const manager = await signIn("eventManager");
+		const title = `Open House ${randomUUID().slice(0, 8)}`;
+
+		await seedEvent(manager.email, { title });
+
+		const student = await signIn("student");
+
+		await signUpForEvent(student.page, title);
+
+		await expect(
+			manager.page
+				.getByRole("navigation", { name: "Main" })
+				.getByRole("link", { name: "Manage", exact: true }),
+		).toHaveAccessibleDescription("1 pending signup");
+	});
 });
 
 test("an admin's avatar menu leads to Settings", async ({ signIn }) => {

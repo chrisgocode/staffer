@@ -215,6 +215,8 @@ http.route({
 			{ token },
 		);
 
+		await ctx.runMutation(internal.calendar.recordFeedFetch, { token });
+
 		const holidays = await ctx.runQuery(
 			internal.calendar.getHolidaysInRange,
 			holidayRangeCovering(items),
