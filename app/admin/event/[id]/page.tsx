@@ -2,12 +2,12 @@
 
 import { useQuery } from "convex/react";
 import { ArrowLeft } from "lucide-react";
-import { useParams, useRouter } from "next/navigation";
+import Link from "next/link";
+import { useParams } from "next/navigation";
 import { EventFormSheet } from "@/components/admin/event/event-form-sheet";
 import { useSheetUrl } from "@/hooks/use-sheet-url";
-import { EventInfoCard } from "@/components/admin/event/event-info-card";
+import { EventHeader } from "@/components/admin/event/event-header";
 import { EventSignupsCard } from "@/components/admin/event/event-signups-card";
-import { EventStatisticsCard } from "@/components/admin/event/event-statistics-card";
 import { RemoveSignupDialog } from "@/components/admin/event/remove-signup-dialog";
 import {
 	AlertDialog,
@@ -38,7 +38,6 @@ export default function EventDetailPage() {
 		[];
 
 	const { value, openSheet, closeSheet } = useSheetUrl("edit");
-	const router = useRouter();
 	const editDialogOpen = value === "1";
 
 	const isLoading = user === undefined || events === undefined;
@@ -75,54 +74,42 @@ export default function EventDetailPage() {
 					<p className="text-muted-foreground mb-4">
 						The event you&apos;re looking for doesn&apos;t exist.
 					</p>
-					<Button onClick={() => router.push("/admin")}>
-						<ArrowLeft className="h-4 w-4 mr-2" />
-						Back to Dashboard
+					<Button asChild>
+						<Link href="/admin/events">
+							<ArrowLeft className="h-4 w-4 mr-2" />
+							Back to Events
+						</Link>
 					</Button>
 				</div>
 			</div>
 		);
 	}
 
-	const signups = eventSignups;
-	const pendingSignups = signups.filter((s) => s.status === "PENDING");
-	const scheduledSignups = signups.filter((s) => s.status === "SCHEDULED");
-
 	return (
-		<div>
-			<Button variant="ghost" onClick={() => router.push("/admin")} className="mb-6">
-				<ArrowLeft className="h-4 w-4 mr-2" />
-				Back to Dashboard
+		<div className="max-w-3xl space-y-6">
+			<Button variant="ghost" asChild className="-ml-3 min-h-11">
+				<Link href="/admin/events">
+					<ArrowLeft className="h-4 w-4" />
+					Events
+				</Link>
 			</Button>
 
-			<div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-				<div className="lg:col-span-2 space-y-6">
-					<EventInfoCard
-						event={event}
-						onEdit={() => openSheet("1")}
-						onDelete={() => setShowDeleteDialog(true)}
-					/>
+			<EventHeader
+				event={event}
+				signups={eventSignups}
+				onEdit={() => openSheet("1")}
+				onDelete={() => setShowDeleteDialog(true)}
+			/>
 
-					<EventSignupsCard
-						signups={signups}
-						eventStartTime={event.startTime}
-						eventEndTime={event.endTime}
-						openSpots={event.spotsAvailable}
-						onApprove={handleApprove}
-						onApproveFitting={handleApproveFitting}
-						onRemove={setSignupToRemove}
-					/>
-				</div>
-
-				<div>
-					<EventStatisticsCard
-						totalSignups={signups.length}
-						pendingSignups={pendingSignups.length}
-						scheduledSignups={scheduledSignups.length}
-						spotsAvailable={event.spotsAvailable}
-					/>
-				</div>
-			</div>
+			<EventSignupsCard
+				signups={eventSignups}
+				eventStartTime={event.startTime}
+				eventEndTime={event.endTime}
+				openSpots={event.spotsAvailable}
+				onApprove={handleApprove}
+				onApproveFitting={handleApproveFitting}
+				onRemove={setSignupToRemove}
+			/>
 			{editDialogOpen && <EventFormSheet event={event} onClose={closeSheet} />}
 			<RemoveSignupDialog
 				signup={signupToRemove}

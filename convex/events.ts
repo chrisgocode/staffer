@@ -4,7 +4,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { type MutationCtx, mutation, query } from "./_generated/server";
 import { assertDate, assertTime } from "./dateTimeFormat";
 import { confirmedCount, syncOpenSpots } from "./eventCapacity";
-import { getActiveIdentity, requireEventManager } from "./permissions";
+import { getActiveIdentity, isEventManager, requireEventManager } from "./permissions";
 
 function assertValidSpotsTotal(spotsTotal: number) {
 	if (!Number.isInteger(spotsTotal) || spotsTotal < 1) {
@@ -53,6 +53,35 @@ export const listUpcomingEvents = query({
 			.collect();
 
 		return events;
+	},
+});
+
+export const listManagedEvents = query({
+	args: {},
+	returns: v.array(v.object({ ...eventSchema.fields, pendingCount: v.number() })),
+	handler: async (ctx) => {
+		if (!(await isEventManager(ctx))) return [];
+
+		const events = await ctx.db.query("events").withIndex("by_date").collect();
+
+		const rows = await Promise.all(
+			events.map(async (event) => {
+				const signups = await ctx.db
+					.query("signups")
+					.withIndex("by_event_id", (q) => q.eq("eventId", event._id))
+					.collect();
+
+				return {
+					...event,
+					pendingCount: signups.filter((signup) => signup.status === "PENDING")
+						.length,
+				};
+			}),
+		);
+
+		return rows.toSorted(
+			(a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime),
+		);
 	},
 });
 
