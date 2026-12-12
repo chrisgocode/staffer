@@ -31,7 +31,7 @@ test.describe("on iPhone Safari", () => {
 		await expect(hint).toBeHidden();
 
 		await page.reload();
-		await expect(page.getByRole("link", { name: "Schedule" })).toBeVisible();
+		await expect(page.getByRole("link", { name: "Schedule", exact: true })).toBeVisible();
 		await page.waitForLoadState("networkidle");
 		await expect(hint).toBeHidden();
 	});
