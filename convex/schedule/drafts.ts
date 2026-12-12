@@ -60,6 +60,30 @@ async function replaceShifts(
 	}
 }
 
+export async function writeDraft(
+	ctx: MutationCtx,
+	semester: string,
+	adminId: Id<"users">,
+	shifts: ShiftInput[],
+) {
+	const now = Date.now();
+	const draft = await findScheduleWithStatus(ctx, semester, "DRAFT");
+
+	const scheduleId =
+		draft?._id ??
+		(await ctx.db.insert("staffSchedules", {
+			semester,
+			createdAt: now,
+			createdBy: adminId,
+			status: "DRAFT",
+		}));
+
+	await ctx.db.patch("staffSchedules", scheduleId, { updatedAt: now, updatedBy: adminId });
+	await replaceShifts(ctx, scheduleId, shifts);
+
+	return scheduleId;
+}
+
 export const getScheduleDraft = query({
 	args: { semester: v.string() },
 	returns: v.union(
@@ -104,25 +128,7 @@ export const saveScheduleDraft = mutation({
 
 		await assertAssignableShifts(ctx, args.semester, args.shifts);
 
-		const now = Date.now();
-		const draft = await findScheduleWithStatus(ctx, args.semester, "DRAFT");
-
-		const scheduleId =
-			draft?._id ??
-			(await ctx.db.insert("staffSchedules", {
-				semester: args.semester,
-				createdAt: now,
-				createdBy: admin._id,
-				status: "DRAFT",
-			}));
-
-		await ctx.db.patch("staffSchedules", scheduleId, {
-			updatedAt: now,
-			updatedBy: admin._id,
-		});
-		await replaceShifts(ctx, scheduleId, args.shifts);
-
-		return scheduleId;
+		return await writeDraft(ctx, args.semester, admin._id, args.shifts);
 	},
 });
 

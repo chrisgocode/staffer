@@ -52,38 +52,60 @@ function assertValidShift(dayOfWeek: number, startTime: string, endTime: string)
 	}
 }
 
+type SemesterDates = { startDate: string; endDate: string } | null;
+
+export async function semesterDates(ctx: QueryCtx, semester: string): Promise<SemesterDates> {
+	return await ctx.db
+		.query("semesters")
+		.withIndex("by_semester", (q) => q.eq("semester", semester))
+		.first();
+}
+
+export async function shiftProblem(ctx: QueryCtx, dates: SemesterDates, shift: ShiftInput) {
+	const user = await ctx.db.get("users", shift.userId);
+
+	if (!user) return { user, problem: "No longer an active student" } as const;
+
+	const access = await getUserAccess(ctx, user);
+
+	if (access?.status !== "ACTIVE" || access.role !== "STUDENT") {
+		return { user, problem: "No longer an active student" } as const;
+	}
+
+	const classBlockedRanges = getClassBlockedRanges(
+		user.schedule?.current?.classes ?? [],
+		shift.dayOfWeek,
+		dates ?? undefined,
+	);
+
+	if (doesShiftConflict(shift.startTime, shift.endTime, classBlockedRanges)) {
+		return { user, problem: "Has class then" } as const;
+	}
+
+	return { user, problem: null };
+}
+
 export async function assertAssignableShifts(
 	ctx: QueryCtx,
 	semester: string,
 	shifts: ShiftInput[],
 ) {
-	const dates = await ctx.db
-		.query("semesters")
-		.withIndex("by_semester", (q) => q.eq("semester", semester))
-		.first();
+	const dates = await semesterDates(ctx, semester);
 
 	for (const shift of shifts) {
 		assertValidShift(shift.dayOfWeek, shift.startTime, shift.endTime);
 
-		const user = await ctx.db.get("users", shift.userId);
+		const { user, problem } = await shiftProblem(ctx, dates, shift);
 
 		if (!user) {
 			throw new ConvexError(`User not found: ${shift.userId}`);
 		}
 
-		const access = await getUserAccess(ctx, user);
-
-		if (access?.status !== "ACTIVE" || access.role !== "STUDENT") {
+		if (problem === "No longer an active student") {
 			throw new ConvexError("Shifts can only be assigned to active students");
 		}
 
-		const classBlockedRanges = getClassBlockedRanges(
-			user.schedule?.current?.classes ?? [],
-			shift.dayOfWeek,
-			dates ?? undefined,
-		);
-
-		if (doesShiftConflict(shift.startTime, shift.endTime, classBlockedRanges)) {
+		if (problem === "Has class then") {
 			throw new ConvexError(
 				`Shift conflicts with class time for ${user.name} on ${WEEKDAY_NAMES[shift.dayOfWeek]} ${shift.startTime}-${shift.endTime}`,
 			);
