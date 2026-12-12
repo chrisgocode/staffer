@@ -11,13 +11,15 @@ import { useSheetUrl } from "@/hooks/use-sheet-url";
 import { useScheduleDraft } from "@/hooks/use-schedule-draft";
 import { useScheduleInteraction } from "@/hooks/use-schedule-interaction";
 import { useSchedulePointer } from "@/hooks/use-schedule-pointer";
-import { formatTimeRange } from "@/lib/date-utils";
+import { formatTime, formatTimeRange } from "@/lib/date-utils";
+import { WEEKDAYS } from "@/lib/people-view";
 import { blockedRangesByWeekday } from "@/lib/schedule-conflict-utils";
 import { summarizeDraft } from "@/lib/schedule-draft";
 import { scheduleEditorView } from "@/lib/schedule-editor-view";
 import { gridViewOf } from "@/lib/schedule-interaction";
 import type { Shift } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { CoverageHeat } from "./CoverageHeat";
 import { DraftBar } from "./DraftBar";
 import { ScheduleEditorPlaceholder } from "./ScheduleEditorPlaceholder";
 import { ScheduleGrid } from "./ScheduleGrid";
@@ -53,7 +55,8 @@ export function StaffScheduleCalendar() {
 
 	const shiftSheet = useSheetUrl("shift");
 
-	const [phoneView, setPhoneView] = useState<"People" | "Day">("People");
+	const [phoneView, setPhoneView] = useState<"People" | "Day" | "Coverage">("People");
+	const [laneFocus, setLaneFocus] = useState<{ day: number; time: string; note: string } | null>(null);
 
 	const [laneDay, setLaneDay] = useState(0);
 
@@ -211,16 +214,16 @@ export function StaffScheduleCalendar() {
 					/>
 
 					<div className="space-y-4 md:hidden">
-						<fieldset
-														aria-label="Editor view"
-							className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1"
-						>
-							{(["People", "Day"] as const).map((view) => (
+						<fieldset aria-label="Editor view" className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1">
+							{(["People", "Day", "Coverage"] as const).map((view) => (
 								<button
 									key={view}
 									type="button"
 									aria-pressed={phoneView === view}
-									onClick={() => setPhoneView(view)}
+									onClick={() => {
+										setLaneFocus(null);
+										setPhoneView(view);
+									}}
 									className={cn(
 										"min-h-11 rounded-md text-sm font-medium",
 										phoneView === view ? "bg-surface shadow-sm" : "text-muted-foreground",
@@ -230,14 +233,31 @@ export function StaffScheduleCalendar() {
 								</button>
 							))}
 						</fieldset>
-						{phoneView === "People" ? (
+						{phoneView === "People" && (
 							<PeopleView
 								staffMembers={staffMembers}
 								shifts={shifts}
 								onOpenShift={(shift) => shiftSheet.openSheet(shift._id)}
 								onAddShift={(member) => shiftSheet.openSheet(`new:${member._id}`)}
 							/>
-						) : (
+						)}
+						{phoneView === "Coverage" && (
+							<CoverageHeat
+								shifts={shifts}
+								onPick={(day, time, count) => {
+									const when = `${WEEKDAYS[day]} at ${formatTime(time)}`;
+
+									setLaneDay(day);
+									setLaneFocus({
+										day,
+										time,
+										note: count === 0 ? `No one is scheduled ${when}` : `${count} scheduled ${when}`,
+									});
+									setPhoneView("Day");
+								}}
+							/>
+						)}
+						{phoneView === "Day" && (
 							<DayLanes
 								day={laneDay}
 								onDayChange={setLaneDay}
@@ -249,6 +269,7 @@ export function StaffScheduleCalendar() {
 								onChange={setShifts}
 								onOpenShift={(shift) => shiftSheet.openSheet(shift._id)}
 								onAddShift={(member) => shiftSheet.openSheet(`new:${member._id}`)}
+								focus={laneFocus}
 							/>
 						)}
 					</div>
