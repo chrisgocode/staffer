@@ -26,9 +26,7 @@ test("a signed-in admin reaches the admin home", async ({ signIn }) => {
 	const { page } = await signIn("admin");
 
 	await expect(page).toHaveURL("/admin");
-	await expect(
-		page.getByRole("button", { name: "Create new event" }),
-	).toBeVisible();
+	await expect(page.getByRole("heading", { name: "Approvals" })).toBeVisible();
 
 	await expectMobileBasics(page);
 });
@@ -93,7 +91,7 @@ test("an admin's schedule page meets the mobile basics", async ({
 	await expectMobileBasics(page);
 });
 
-test("an admin's week calendar names each event by what it shows and meets the mobile basics", async ({
+test("an admin's events week calendar names each event by what it shows and meets the mobile basics", async ({
 	signIn,
 }) => {
 	const { page, email } = await signIn("admin");
@@ -106,7 +104,7 @@ test("an admin's week calendar names each event by what it shows and meets the m
 		spotsTotal: 4,
 	});
 
-	await page.goto("/admin");
+	await page.goto("/admin/events");
 	await page.getByRole("tab", { name: "Week" }).click();
 
 	await expect(

@@ -4,7 +4,7 @@ import { seedEvent } from "./convex";
 import { signUpForEvent, upcomingEvent } from "./flows";
 import { expect, expectMobileBasics, test } from "./fixtures";
 
-test("an admin approves a signup and the student sees it scheduled", async ({
+test("an admin approves a signup from the event page and the student sees it scheduled", async ({
 	signIn,
 }) => {
 	const admin = await signIn("admin");
@@ -22,6 +22,7 @@ test("an admin approves a signup and the student sees it scheduled", async ({
 		await expectMobileBasics(admin.page);
 	}
 
+	await admin.page.goto("/admin/events");
 	await admin.page.getByRole("button", { name: title, exact: true }).click();
 	await expect(admin.page.getByRole("button", { name: "Approve" })).toBeVisible();
 

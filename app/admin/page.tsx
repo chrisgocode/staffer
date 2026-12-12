@@ -1,7 +1,7 @@
 "use client";
 
-import { AdminEventDashboard } from "@/components/admin/event/admin-event-dashboard";
+import { AdminToday } from "@/components/admin/today/admin-today";
 
 export default function AdminTodayPage() {
-	return <AdminEventDashboard />;
+	return <AdminToday />;
 }
