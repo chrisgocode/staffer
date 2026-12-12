@@ -1,12 +1,15 @@
 import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bun:test";
 import { api } from "../convex/_generated/api";
+import type { Id } from "../convex/_generated/dataModel";
 import { setNewYorkTime } from "./support/clock";
 import {
+	type Backend,
 	createEvent,
 	createSemester,
 	createSignup,
 	newBackend,
 	publishStaffSchedule,
+	rejectionOf,
 	signIn,
 	studentWithClasses,
 } from "./support/convex";
@@ -255,5 +258,86 @@ describe("the Today tiles", () => {
 		expect(await admin.as.query(api.approvals.getTodayTiles, {})).toMatchObject({
 			studentsOnShiftToday: 0,
 		});
+	});
+});
+
+function statusOf(t: Backend, signupId: Id<"signups">) {
+	return t.run(async (ctx) => (await ctx.db.get("signups", signupId))?.status);
+}
+
+describe("approving signups in bulk", () => {
+	test("students cannot approve signups", async () => {
+		const { t, admin, sam } = await setup();
+		const eventId = await createEvent(t, admin.userId);
+		const signupId = await createSignup(t, { eventId, student: sam, status: "PENDING" });
+
+		expect(
+			await rejectionOf(
+				sam.as.mutation(api.approvals.approveSignups, { signupIds: [signupId] }),
+			),
+		).toContain("Event management access required");
+	});
+
+	test("approves in the order given and stops each event at capacity", async () => {
+		const { t, admin, sam, olive, pat } = await setup();
+
+		const oneSpotLeft = await createEvent(t, admin.userId, {
+			title: "One Spot Left",
+			spotsTotal: 2,
+			spotsAvailable: 2,
+		});
+
+		const roomy = await createEvent(t, admin.userId, {
+			title: "Roomy",
+			spotsTotal: 5,
+			spotsAvailable: 5,
+		});
+
+		await createSignup(t, { eventId: oneSpotLeft, student: pat, status: "SCHEDULED" });
+
+		const first = await createSignup(t, { eventId: oneSpotLeft, student: sam, status: "PENDING" });
+		const second = await createSignup(t, { eventId: oneSpotLeft, student: olive, status: "PENDING" });
+		const elsewhere = await createSignup(t, { eventId: roomy, student: sam, status: "PENDING" });
+
+		expect(
+			await admin.as.mutation(api.approvals.approveSignups, {
+				signupIds: [first, elsewhere, second],
+			}),
+		).toEqual({ approved: [first, elsewhere], skipped: [{ signupId: second, reason: "full" }] });
+
+		expect(await statusOf(t, first)).toBe("SCHEDULED");
+		expect(await statusOf(t, second)).toBe("PENDING");
+
+		expect(
+			await t.run(async (ctx) => (await ctx.db.get("events", oneSpotLeft))?.spotsAvailable),
+		).toBe(0);
+	});
+
+	test("skips signups on past events and signups that are gone or no longer pending", async () => {
+		const { t, admin, sam, olive, pat } = await setup();
+
+		const lastWeek = await createEvent(t, admin.userId, { date: "2026-02-25" });
+		const upcoming = await createEvent(t, admin.userId);
+
+		const past = await createSignup(t, { eventId: lastWeek, student: sam, status: "PENDING" });
+		const gone = await createSignup(t, { eventId: upcoming, student: olive, status: "PENDING" });
+		const scheduled = await createSignup(t, { eventId: upcoming, student: pat, status: "SCHEDULED" });
+
+		await t.run((ctx) => ctx.db.delete("signups", gone));
+
+		expect(
+			await admin.as.mutation(api.approvals.approveSignups, {
+				signupIds: [past, gone, scheduled],
+			}),
+		).toEqual({
+			approved: [],
+			skipped: [
+				{ signupId: past, reason: "past" },
+				{ signupId: gone, reason: "missing" },
+				{ signupId: scheduled, reason: "missing" },
+			],
+		});
+
+		expect(await statusOf(t, past)).toBe("PENDING");
 	});
 });
