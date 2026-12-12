@@ -456,3 +456,20 @@ export const getSemesterDates = internalQuery({
 		};
 	},
 });
+
+export const recordFeedFetch = internalMutation({
+	args: { token: v.string() },
+	returns: v.null(),
+	handler: async (ctx, args) => {
+		const user = await ctx.db
+			.query("users")
+			.withIndex("by_calendar_token", (q) => q.eq("calendarToken", args.token))
+			.unique();
+
+		if (!user || user.calendarFetchedAt !== undefined) return null;
+
+		await ctx.db.patch("users", user._id, { calendarFetchedAt: Date.now() });
+
+		return null;
+	},
+});

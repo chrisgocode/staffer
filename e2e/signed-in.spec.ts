@@ -6,7 +6,7 @@ test("a signed-in student reaches the student home", async ({ signIn }) => {
 	const { page } = await signIn("student");
 
 	await expect(page).toHaveURL("/student");
-	await expect(page.getByRole("link", { name: "Schedule" })).toBeVisible();
+	await expect(page.getByRole("link", { name: "Schedule", exact: true })).toBeVisible();
 
 	await expectMobileBasics(page);
 });

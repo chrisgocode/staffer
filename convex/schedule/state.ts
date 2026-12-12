@@ -32,3 +32,9 @@ export const scheduleStatusValidator = v.union(
 	v.literal("PUBLISHED"),
 	v.literal("SUPERSEDED"),
 );
+
+export const checklistStepValidator = v.union(
+	v.literal("schedule"),
+	v.literal("preferences"),
+	v.literal("calendar"),
+);

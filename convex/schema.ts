@@ -1,7 +1,7 @@
 import { authTables } from "@convex-dev/auth/server";
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
-import { scheduleStatusValidator, scheduleValidator } from "./schedule/state";
+import { checklistStepValidator, scheduleStatusValidator, scheduleValidator } from "./schedule/state";
 
 const roleValidator = v.union(v.literal("ADMIN"), v.literal("STUDENT"));
 
@@ -18,6 +18,8 @@ export default defineSchema({
 		phone: v.optional(v.string()),
 		phoneVerificationTime: v.optional(v.number()),
 		calendarToken: v.optional(v.string()),
+		calendarFetchedAt: v.optional(v.number()),
+		dismissedChecklistSteps: v.optional(v.array(checklistStepValidator)),
 		schedule: v.optional(scheduleValidator),
 		preferences: v.optional(
 			v.object({
