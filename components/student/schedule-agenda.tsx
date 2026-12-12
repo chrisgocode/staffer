@@ -323,9 +323,9 @@ function AgendaSkeleton({ hasShifts }: { hasShifts: boolean }) {
 	if (!hasShifts)
 		return (
 			<LoadingRegion>
-				<p className="rounded-xl border bg-surface p-4 text-sm">
-					No shifts or upcoming events for this day.
-				</p>
+				<div className="rounded-xl border bg-surface p-4">
+					<Skeleton className="h-5 w-2/3" />
+				</div>
 			</LoadingRegion>
 		);
 

@@ -286,7 +286,7 @@ function DaySummaryButton({
 			)}`}
 		>
 			<div className="text-sm font-medium mb-1">{shortLabel}</div>
-			<div className="text-xs text-muted-foreground">
+			<div className="pending-text text-xs text-muted-foreground">
 				{preference.isFullDayOff && (
 					<span className="text-warn font-medium">Off</span>
 				)}

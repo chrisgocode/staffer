@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowLeft, ChevronRight, Edit, Trash2 } from "lucide-react";
 import { ManagedEventsHeader } from "@/components/admin/event/managed-events-header";
 import { EventCalendar } from "@/components/event-calendar";
 import { Button } from "@/components/ui/button";
@@ -34,8 +35,12 @@ function EventList({ managed, enlarged }: { managed: boolean; enlarged: boolean 
 						<li className="flex items-start gap-3 p-3">
 							<Skeleton className="h-[3.25rem] w-11 shrink-0" />
 							<div className="min-w-0 grow">
-								<Skeleton className="min-h-11 font-semibold leading-snug">Upcoming event</Skeleton>
-								<Skeleton className={cn("h-5 w-full", !enlarged && "lg:h-10")} />
+								<div className="flex min-h-11 flex-col justify-center">
+									<Skeleton className="h-[1.375rem] w-4/5" />
+									{!enlarged && <Skeleton className="hidden h-[1.375rem] w-1/3 lg:block" />}
+								</div>
+								<Skeleton className="h-5 w-3/4" />
+								{!enlarged && <Skeleton className="hidden h-5 w-1/3 lg:block" />}
 								<Skeleton className="h-5 w-2/3" />
 								<div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
 									<Skeleton className="h-1.5 min-w-12 grow" />
@@ -46,8 +51,10 @@ function EventList({ managed, enlarged }: { managed: boolean; enlarged: boolean 
 								</div>
 							</div>
 							<div className="flex shrink-0 items-center">
-								<Skeleton className="size-11" />
-								<Skeleton className="size-4" />
+								<Button variant="ghost" size="icon" className="size-11">
+									<Edit className="h-4 w-4" />
+								</Button>
+								<ChevronRight size={16} className="text-muted-foreground" />
 							</div>
 						</li>
 					</ul>
@@ -91,10 +98,11 @@ export function EventsSkeleton({
 }) {
 	return (
 		<LoadingRegion className="space-y-6">
-			{managed ? <ManagedEventsHeader /> : <p>Sign up for Newbury Center events!</p>}
+			{managed ? <ManagedEventsHeader /> : <p className="text-muted-foreground">Sign up for Newbury Center events!</p>}
 			<div className={cn("grid gap-6", !enlarged && "lg:grid-cols-3")}>
 				<div className={cn(managed && "hidden lg:block", !enlarged && "lg:col-span-2")}>
 					<EventCalendar
+						loading
 						events={[]}
 						view={view}
 						isEnlarged={enlarged}
@@ -124,7 +132,7 @@ function NumberTiles({ labels }: { labels: string[] }) {
 					className="flex flex-col-reverse justify-end rounded-xl border bg-surface p-3 sm:p-4"
 				>
 					<dt className="text-xs sm:text-sm">
-						<Skeleton className="inline rounded-sm box-decoration-clone">{label}</Skeleton>
+						{label}
 					</dt>
 					<dd className="text-2xl font-semibold tabular-nums">
 						<Skeleton className="w-7">0</Skeleton>
@@ -147,7 +155,7 @@ export function TodaySkeleton() {
 							<Skeleton className="h-6 w-40" />
 							<Skeleton className="h-5 w-56 max-w-full" />
 						</div>
-						<Button variant="outline">Approve 1 that fits</Button>
+						<Button className="pending-action" variant="outline">Approve 1 that fits</Button>
 					</header>
 					<ul>
 						<li className="flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4">
@@ -159,8 +167,8 @@ export function TodaySkeleton() {
 								<Skeleton className="h-5 w-48" />
 							</div>
 							<div className="flex shrink-0 gap-2">
-								<Button className="grow sm:w-28 sm:grow-0">Approve</Button>
-								<Button className="grow sm:w-28 sm:grow-0">Reject</Button>
+								<Button className="pending-action grow sm:w-28 sm:grow-0" variant="outline">Reject</Button>
+								<Button className="pending-action grow sm:w-28 sm:grow-0">Approve</Button>
 							</div>
 						</li>
 					</ul>
@@ -173,7 +181,10 @@ export function TodaySkeleton() {
 export function EventDetailSkeleton() {
 	return (
 		<LoadingRegion className="max-w-3xl space-y-6">
-			<Skeleton className="-ml-3 h-11 w-24" />
+			<Button variant="ghost" className="-ml-3 min-h-11">
+				<ArrowLeft className="h-4 w-4" />
+				Events
+			</Button>
 			<header className="space-y-4">
 				<div className="flex items-start justify-between gap-3">
 					<div className="min-w-0 grow">
@@ -182,8 +193,12 @@ export function EventDetailSkeleton() {
 						<Skeleton className="h-5 w-36" />
 					</div>
 					<div className="flex shrink-0 gap-2">
-						<Skeleton className="size-11" />
-						<Skeleton className="size-11" />
+						<Button variant="outline" size="icon" className="size-11">
+							<Edit className="h-4 w-4" />
+						</Button>
+						<Button variant="outline" size="icon" className="size-11">
+							<Trash2 className="h-4 w-4 text-destructive" />
+						</Button>
 					</div>
 				</div>
 				<NumberTiles labels={["Scheduled", "Pending", "Open"]} />

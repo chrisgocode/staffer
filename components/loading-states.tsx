@@ -23,7 +23,7 @@ export function NextUpSkeleton() {
 			<section className="grid items-center gap-5 rounded-xl border bg-surface p-4 shadow-sm sm:p-6 lg:grid-cols-[1fr_auto]">
 				<div className="min-w-0 space-y-2">
 					<div className="flex flex-wrap items-center gap-3">
-						<h2 className="text-xs font-semibold uppercase tracking-widest">Next shift</h2>
+						<h2 className="text-xs font-semibold uppercase tracking-widest">Next up</h2>
 						<span className="inline-flex items-center gap-1 rounded-md bg-foreground/10 px-2 py-1 text-xs text-transparent">
 							<Clock3 size={14} />
 							Upcoming

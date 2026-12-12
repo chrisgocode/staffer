@@ -70,7 +70,7 @@ function Checklist({
 				<h2 id={headingId} className="text-lg font-semibold">
 					Get ready to be scheduled
 				</h2>
-				<p className="shrink-0 text-sm text-muted-foreground">
+				<p className="pending-text shrink-0 text-sm text-muted-foreground">
 					{doneCount} of {steps.length} done
 				</p>
 			</div>

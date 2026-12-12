@@ -2,13 +2,14 @@
 
 import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
 import { useMutation, useQuery } from "convex/react";
-import { Search, UserPlus } from "lucide-react";
+import { Ban, Search, UserPlus } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { useInFlight } from "@/hooks/use-in-flight";
@@ -265,15 +266,22 @@ function GrantGroupsSkeleton() {
 	return (
 		<LoadingRegion className="space-y-6">
 			<div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-				<Skeleton className="h-11 flex-1 basis-11" />
-				<div className="flex min-h-11 items-center gap-2">
-					<Checkbox disabled />
-					<Skeleton className="text-sm">Show revoked (0)</Skeleton>
+				<div className="relative min-w-0 flex-1">
+					<Search
+						aria-hidden="true"
+						className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+					/>
+					<Input type="search" placeholder="Search by name or email…" className="pl-9" />
+				</div>
+				<div className="flex min-h-11 shrink-0 items-center gap-2 text-sm text-muted-foreground">
+					<Checkbox />
+					Show revoked
+					<Skeleton className="h-5 w-6" />
 				</div>
 			</div>
 			{["Administrators", "Students"].map((group) => (
 				<section key={group} className="space-y-2">
-					<h2 className="px-1 text-xs font-semibold uppercase tracking-widest">{group}</h2>
+					<h2 className="px-1 text-xs font-semibold uppercase tracking-widest text-muted-foreground">{group}</h2>
 					<ul className="divide-y rounded-xl border bg-surface">
 						<li className="grid gap-3 p-4 lg:grid-cols-[minmax(0,1fr)_11rem_14rem_auto] lg:items-center">
 							<div>
@@ -281,14 +289,21 @@ function GrantGroupsSkeleton() {
 								<Skeleton className="h-5 w-4/5" />
 								<Skeleton className="mt-1 h-4 w-20" />
 							</div>
-							<Skeleton className="h-11 w-full" />
+							<Select>
+								<SelectTrigger className="w-full">
+									<SelectValue />
+								</SelectTrigger>
+							</Select>
 							<div className="grid grid-cols-[auto_1fr] items-center gap-x-2 text-sm">
-								<Checkbox disabled />
-								<Skeleton className="h-5 w-28" />
-								{group === "Administrators" && <p className="col-start-2 text-xs">Administrators already manage events</p>}
+								<Checkbox />
+								Manage events
+								{group === "Administrators" && (
+									<p className="col-start-2 text-xs text-muted-foreground">Administrators already manage events</p>
+								)}
 							</div>
-							<Button size="sm" variant="ghost">
-								<span className="mr-2 size-4"/>Revoke
+							<Button size="sm" variant="ghost" className="text-destructive">
+								<Ban className="mr-2 h-4 w-4" />
+								Revoke
 							</Button>
 						</li>
 					</ul>

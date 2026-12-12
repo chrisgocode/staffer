@@ -59,7 +59,7 @@ export function CalendarFeedSection({ calendarUrl }: { calendarUrl?: string }) {
 			<div className="space-y-1 p-4">
 				<p className="text-sm font-medium">Your calendar link</p>
 				<p className="font-mono text-xs text-muted-foreground [overflow-wrap:anywhere]">
-					{calendarUrl ?? <span className="block h-12 sm:h-8" />}
+					{calendarUrl ?? <span className="pending-text block h-12 sm:h-8" />}
 				</p>
 			</div>
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
+import { LoadingRegion } from "@/components/ui/skeleton";
 import { useQuery } from "convex/react";
 import { addDays, addWeeks, format, parseISO, startOfWeek } from "date-fns";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -175,7 +175,13 @@ export function ReadOnlyScheduleCalendar({ preview = false }: { preview?: boolea
 									Published weekly staffing coverage
 								</p>
 							</div>
-							{loading && <Skeleton className="h-11 w-full sm:w-48" />}
+							{loading && (
+								<Select>
+									<SelectTrigger className="w-full sm:w-48">
+										<SelectValue />
+									</SelectTrigger>
+								</Select>
+							)}
 							{data.selectedSemester && (
 								<Select
 									value={data.selectedSemester}

@@ -37,8 +37,10 @@ export default function Unauthorized() {
 					<LoadingRegion className="max-w-2xl">
 						<Skeleton className="h-[2.125rem] w-4/5 max-w-md sm:h-10" />
 						<Skeleton className="mt-4 h-7 w-2/3 max-w-xl" />
-						<div className="mt-8 border-y py-5">
-							<Skeleton className="h-10 w-3/4 max-w-sm sm:h-5" />
+						<div className="mt-8 border-y border-border py-5 text-sm">
+							<p className="flex flex-wrap items-center gap-x-1">
+								Signed in as <Skeleton className="h-5 w-72 max-w-full" />
+							</p>
 						</div>
 						<Skeleton className="mt-8 h-11 w-44" />
 					</LoadingRegion>

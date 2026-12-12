@@ -1,10 +1,13 @@
 "use client";
 
 import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
+import { Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useRef } from "react";
 import { ScheduleHeader } from "./ScheduleHeader";
 import { ScheduleGrid } from "./ScheduleGrid";
+import { cn } from "@/lib/utils";
 import { WEEKDAYS } from "@/lib/people-view";
 import type { ScheduleEditorView } from "@/lib/schedule-editor-view";
 
@@ -41,7 +44,15 @@ export function EditorSkeleton() {
 					<div className="space-y-4 md:hidden">
 						<div className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1">
 							{["People", "Day", "Coverage"].map((view) => (
-								<Skeleton key={view} className="h-11" />
+								<span
+									key={view}
+									className={cn(
+										"grid h-11 place-items-center rounded-md text-sm font-medium",
+										view === "People" ? "bg-background shadow-sm" : "text-muted-foreground",
+									)}
+								>
+									{view}
+								</span>
 							))}
 						</div>
 						<ul className="space-y-3">
@@ -51,11 +62,16 @@ export function EditorSkeleton() {
 										<Skeleton className="size-3 rounded-full" />
 										<Skeleton className="h-6 grow" />
 										<Skeleton className="h-5 w-10" />
-										<Skeleton className="size-11" />
+										<Button variant="outline" size="icon" className="size-11 shrink-0">
+											<Plus className="size-4" />
+										</Button>
 									</header>
 									<div className="mx-4 mt-2 grid grid-cols-5 gap-1">
 										{WEEKDAYS.map((day) => (
-											<Skeleton key={day} className="h-11" />
+											<div key={day} className="grid h-11 justify-items-center rounded-md bg-muted py-1 text-xs text-muted-foreground">
+												{day}
+												<Skeleton className="h-3 w-6" />
+											</div>
 										))}
 									</div>
 									<div className="mt-2 border-t">
