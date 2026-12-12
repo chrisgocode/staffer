@@ -17,7 +17,6 @@ import {
 	AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
 import {
 	Dropzone,
 	DropzoneContent,
@@ -26,6 +25,13 @@ import {
 import { api } from "@/convex/_generated/api";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { getConvexErrorMessage } from "@/lib/convex-error";
+import { formatTimeRange } from "@/lib/date-utils";
+import { daysOfWeek } from "@/lib/schedule-preferences";
+import {
+	type ClassSchedule,
+	parse12HourTo24Hour,
+	parseDaysToIndices,
+} from "@/lib/schedule-conflict-utils";
 
 const MAX_SCHEDULE_BYTES = 1024 * 1024;
 
@@ -101,53 +107,46 @@ export function ClassScheduleSection({
 	};
 
 	return (
-		<div className="space-y-2">
-			<Label className="text-sm font-medium text-muted-foreground">
-				Class Schedule
-			</Label>
-			<div className="flex flex-col gap-2">
-				{schedule?.current ? (
-					<div className="flex items-center gap-2 p-4 border rounded-md">
-						<FileText className="h-5 w-5 text-muted-foreground" />
-						<span className="flex-1 text-sm">
-							{schedule.current.filename || "schedule.pdf"}
-						</span>
-						{scheduleUrl && (
-							<Button
-								variant="outline"
-								size="sm"
-								onClick={() => window.open(scheduleUrl, "_blank")}
-							>
-								View
+		<>
+			{schedule?.current ? (
+				<div className="flex items-center gap-3 p-4">
+					<FileText className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+					<span className="min-w-0 flex-1 truncate text-sm font-medium">
+						{schedule.current.filename || "schedule.pdf"}
+					</span>
+					{scheduleUrl && (
+						<Button variant="outline" onClick={() => window.open(scheduleUrl, "_blank")}>
+							View
+						</Button>
+					)}
+					<AlertDialog>
+						<AlertDialogTrigger asChild>
+							<Button variant="outline" size="icon" aria-label="Delete class schedule">
+								<Trash2 className="size-4" />
 							</Button>
-						)}
-						<AlertDialog>
-							<AlertDialogTrigger asChild>
-								<Button variant="outline" size="icon" aria-label="Delete class schedule">
-									<Trash2 className="h-4 w-4" />
-								</Button>
-							</AlertDialogTrigger>
-							<AlertDialogContent>
-								<AlertDialogHeader>
-									<AlertDialogTitle>Delete Schedule?</AlertDialogTitle>
-									<AlertDialogDescription>
-										This will permanently delete your uploaded schedule.
-										This action cannot be undone.
-									</AlertDialogDescription>
-								</AlertDialogHeader>
-								<AlertDialogFooter>
-									<AlertDialogCancel>Cancel</AlertDialogCancel>
-									<AlertDialogAction
-										className="bg-danger text-surface hover:bg-danger/90"
-										onClick={() => void handleScheduleDelete()}
-									>
-										Delete
-									</AlertDialogAction>
-								</AlertDialogFooter>
-							</AlertDialogContent>
-						</AlertDialog>
-					</div>
-				) : (
+						</AlertDialogTrigger>
+						<AlertDialogContent>
+							<AlertDialogHeader>
+								<AlertDialogTitle>Delete Schedule?</AlertDialogTitle>
+								<AlertDialogDescription>
+									This will permanently delete your uploaded schedule. This action cannot be
+									undone.
+								</AlertDialogDescription>
+							</AlertDialogHeader>
+							<AlertDialogFooter>
+								<AlertDialogCancel>Cancel</AlertDialogCancel>
+								<AlertDialogAction
+									className="bg-danger text-surface hover:bg-danger/90"
+									onClick={() => void handleScheduleDelete()}
+								>
+									Delete
+								</AlertDialogAction>
+							</AlertDialogFooter>
+						</AlertDialogContent>
+					</AlertDialog>
+				</div>
+			) : (
+				<div className="space-y-2 p-4">
 					<Dropzone
 						accept={{ "application/pdf": [".pdf"] }}
 						maxFiles={1}
@@ -161,24 +160,60 @@ export function ClassScheduleSection({
 						<DropzoneEmptyState />
 						<DropzoneContent />
 					</Dropzone>
-				)}
-			</div>
+					<p className="text-xs text-muted-foreground">PDF from Student Link, up to 1 MB.</p>
+				</div>
+			)}
+
+			{schedule?.current && <ParsedClasses classes={schedule.current.classes} />}
+
 			{schedule?.upload?.kind === "parsing" && (
-				<p className="text-sm text-muted-foreground">
+				<p className="p-4 text-sm text-muted-foreground">
 					Reading {schedule.upload.filename ?? "your schedule"}…
 				</p>
 			)}
 			{schedule?.upload?.kind === "rejected" && (
-				<Alert variant="destructive">
-					<AlertCircleIcon />
-					<AlertTitle>Schedule not updated</AlertTitle>
-					<AlertDescription>{schedule.upload.message}</AlertDescription>
-				</Alert>
+				<div className="p-4">
+					<Alert variant="destructive">
+						<AlertCircleIcon />
+						<AlertTitle>Schedule not updated</AlertTitle>
+						<AlertDescription>{schedule.upload.message}</AlertDescription>
+					</Alert>
+				</div>
 			)}
-			<p className="text-xs text-muted-foreground">
-				Upload your class schedule from Student Link (PDF format, max
-				1MB)
-			</p>
+		</>
+	);
+}
+
+function ParsedClasses({ classes }: { classes: ClassSchedule[] }) {
+	if (classes.length === 0) {
+		return <p className="p-4 text-sm font-medium">No classes found in this schedule</p>;
+	}
+
+	return (
+		<div className="p-4">
+			<h3 className="mb-2 text-sm font-medium">Classes</h3>
+			<ul aria-label="Classes" className="space-y-2">
+				{classes.map((meeting) => (
+					<li
+						key={`${meeting.days}-${meeting.startTime}-${meeting.dates}`}
+						className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm"
+					>
+						<span>
+							<span className="font-medium">
+								{parseDaysToIndices(meeting.days)
+									.map((day) => daysOfWeek[day].short)
+									.join(", ")}
+							</span>
+							{" · "}
+							{formatTimeRange(
+								parse12HourTo24Hour(meeting.startTime) ?? meeting.startTime,
+								parse12HourTo24Hour(meeting.endTime) ?? meeting.endTime,
+							)}
+						</span>
+						<span className="text-xs text-muted-foreground">{meeting.dates}</span>
+					</li>
+				))}
+			</ul>
 		</div>
 	);
 }

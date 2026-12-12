@@ -45,8 +45,8 @@ export function StudentProfileSection({
 	};
 
 	return (
-		<div className="flex flex-row gap-12">
-			<div className="flex-1 space-y-6">
+		<div className="flex flex-col-reverse gap-6 p-4 sm:flex-row sm:gap-12">
+			<div className="min-w-0 flex-1 space-y-6">
 				<div className="space-y-2">
 					<Label
 						htmlFor="profile-name"
@@ -94,11 +94,11 @@ export function StudentProfileSection({
 						id="profile-email"
 						value={user.email}
 						disabled
-						className="bg-muted cursor-not-allowed"
+						className="cursor-not-allowed bg-muted"
 					/>
 				</div>
 			</div>
-			<div className="flex flex-col items-center space-y-4 pt-1">
+			<div className="flex flex-col items-center space-y-3 sm:pt-1">
 				<p className="text-sm font-medium text-muted-foreground">
 					Update your photo
 				</p>

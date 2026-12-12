@@ -466,6 +466,37 @@ describe("a seeded staff schedule", () => {
 	});
 });
 
+describe("a seeded class schedule", () => {
+	test("is the student's current schedule with the classes the caller gives", async () => {
+		const t = newBackend();
+		const student = await signedInAccount(t, E2E_EMAIL);
+
+		const classes = [
+			{ days: "MoWe", startTime: "10:10 am", endTime: "11:00 am", dates: "9/2 - 12/17" },
+		];
+
+		await t.mutation(internal.e2e.seedClassSchedule, { email: E2E_EMAIL, classes });
+
+		const user = await student.as.query(api.users.getCurrentUser, {});
+
+		expect(user?.schedule?.current?.filename).toBe("class-schedule.pdf");
+		expect(user?.schedule?.current?.classes).toEqual(classes);
+	});
+
+	test("needs a browser-test account", async () => {
+		const t = newBackend();
+
+		expect(
+			await rejectionOf(
+				t.mutation(internal.e2e.seedClassSchedule, {
+					email: "someone@bu.edu",
+					classes: [],
+				}),
+			),
+		).toBe("someone@bu.edu is not a browser-test account");
+	});
+});
+
 describe("a seeded access grant", () => {
 	test("is linked by the real grant matching when the account first signs in", async () => {
 		const t = newBackend();

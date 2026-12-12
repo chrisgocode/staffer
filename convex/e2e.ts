@@ -5,6 +5,7 @@ import { dateInNewYork } from "../lib/read-only-schedule";
 import { normalizeEmail } from "./accessControl";
 import { syncOpenSpots } from "./eventCapacity";
 import { saveGrant } from "./grantLifecycle";
+import { classValidator } from "./schedule/state";
 
 const BROWSER_TEST_EMAIL = /^e2e-[a-z0-9-]{1,40}@example\.com$/;
 
@@ -198,6 +199,28 @@ export const seedStaffSchedule = internalMutation({
 		);
 
 		return scheduleId;
+	},
+});
+
+export const seedClassSchedule = internalMutation({
+	args: { email: v.string(), classes: v.array(classValidator) },
+	returns: v.null(),
+	handler: async (ctx, args) => {
+		const user = await signedInUser(ctx, args.email);
+
+		const fileId = await ctx.storage.store(
+			new Blob(["%PDF-1.4"], { type: "application/pdf" }),
+		);
+
+		if (user.schedule?.current) await ctx.storage.delete(user.schedule.current.fileId);
+
+		await ctx.db.patch("users", user._id, {
+			schedule: {
+				current: { fileId, filename: "class-schedule.pdf", classes: args.classes },
+			},
+		});
+
+		return null;
 	},
 });
 
