@@ -3,7 +3,7 @@
 import { useQuery } from "convex/react";
 import { addDays, addWeeks, format, parseISO, startOfWeek } from "date-fns";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { ShiftDetailsDialog } from "@/components/admin/schedule/ShiftDetailsDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -29,7 +29,9 @@ import { calculateShiftLayout } from "@/lib/shift-layout-utils";
 import type { Shift } from "@/lib/types";
 import { formatTime, formatTimeRange } from "@/lib/date-utils";
 
-type ReadOnlyShift = {
+import { ScheduleAgenda } from "./schedule-agenda";
+
+export type ReadOnlyShift = {
 	_id: Id<"staffShifts">;
 	userId: Id<"users">;
 	userName: string;
@@ -48,16 +50,6 @@ function weekDates(date: string) {
 	const monday = startOfWeek(parseISO(date), { weekStartsOn: 1 });
 
 	return Array.from({ length: 5 }, (_, index) => addDays(monday, index));
-}
-
-function moveWeekday(date: string, direction: -1 | 1) {
-	let next = addDays(parseISO(date), direction);
-
-	while (next.getDay() === 0 || next.getDay() === 6) {
-		next = addDays(next, direction);
-	}
-
-	return toISODate(next);
 }
 
 function isWithinSemester(
@@ -96,9 +88,16 @@ function scheduleNavigation(
 		canMoveWeekBack:
 			!semesterRange || previousWeekFriday >= semesterRange.startDate,
 		canMoveWeekForward: !semesterRange || nextWeek <= semesterRange.endDate,
-		previousDay: moveWeekday(focusDate, -1),
-		nextDay: moveWeekday(focusDate, 1),
 	};
+}
+
+const phoneQuery = "(max-width: 767.98px)";
+
+function subscribeToWidth(refresh: () => void) {
+	const query = window.matchMedia(phoneQuery);
+	query.addEventListener("change", refresh);
+
+	return () => query.removeEventListener("change", refresh);
 }
 
 export function ReadOnlyScheduleCalendar() {
@@ -110,7 +109,12 @@ export function ReadOnlyScheduleCalendar() {
 		date: string;
 	} | null>(null);
 
-	const [mobileView, setMobileView] = useState<"day" | "week">("day");
+	const phone = useSyncExternalStore(
+		subscribeToWidth,
+		() => window.matchMedia(phoneQuery).matches,
+		() => false,
+	);
+
 	const [selectedShift, setSelectedShift] = useState<Shift | null>(null);
 
 	const data = useQuery(
@@ -151,15 +155,8 @@ export function ReadOnlyScheduleCalendar() {
 	const setFocusDate = (date: string) =>
 		setFocusWithinSemester({ semester: data.selectedSemester, date });
 
-	const {
-		dates,
-		previousWeek,
-		nextWeek,
-		canMoveWeekBack,
-		canMoveWeekForward,
-		previousDay,
-		nextDay,
-	} = scheduleNavigation(focusDate, semesterRange);
+	const { dates, previousWeek, nextWeek, canMoveWeekBack, canMoveWeekForward } =
+		scheduleNavigation(focusDate, semesterRange);
 
 	const openShift = (shift: ReadOnlyShift) => {
 		setSelectedShift({ ...shift, zIndex: 1 });
@@ -167,11 +164,11 @@ export function ReadOnlyScheduleCalendar() {
 
 	return (
 		<div className="space-y-4">
-			<Card className="overflow-hidden">
-				<div className="space-y-5 p-4 sm:p-6">
+			<Card className="overflow-hidden max-md:gap-0 max-md:border-0 max-md:bg-transparent max-md:py-0 max-md:shadow-none">
+				<div className="space-y-3 md:space-y-5 md:p-6">
 					<div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
 						<div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-							<div>
+							<div className="max-md:hidden">
 								<p className="text-sm text-muted-foreground">
 									Published weekly staffing coverage
 								</p>
@@ -230,83 +227,30 @@ export function ReadOnlyScheduleCalendar() {
 						</div>
 					</div>
 
-					<div className="flex items-center justify-between gap-3 md:hidden">
-						<div className="flex rounded-md border p-1">
-							<Button
-								size="sm"
-								variant={mobileView === "day" ? "default" : "ghost"}
-								onClick={() => {
-									setFocusDate(initialScheduleDate(focusDate, semesterRange));
-									setMobileView("day");
-								}}
-							>
-								Day
-							</Button>
-							<Button
-								size="sm"
-								variant={mobileView === "week" ? "default" : "ghost"}
-								onClick={() => setMobileView("week")}
-							>
-								Week
-							</Button>
-						</div>
-						{mobileView === "day" ? (
-							<DateNavigation
-								label={format(parseISO(focusDate), "EEE, MMM d")}
-								canGoBack={isWithinSemester(previousDay, selectedSemester)}
-								canGoForward={isWithinSemester(nextDay, selectedSemester)}
-								onBack={() => setFocusDate(previousDay)}
-								onForward={() => setFocusDate(nextDay)}
-							/>
-						) : (
-							<DateNavigation
-								label={`${format(dates[0], "MMM d")}–${format(dates[4], "MMM d")}`}
-								canGoBack={canMoveWeekBack}
-								canGoForward={canMoveWeekForward}
-								onBack={() => setFocusDate(previousWeek)}
-								onForward={() => setFocusDate(nextWeek)}
-							/>
-						)}
-					</div>
-
-					<section
-						className="hidden overflow-x-auto md:block"
-						aria-label="Weekly staff schedule"
-						tabIndex={0}
-					>
-						<WeekGrid
-							dates={dates}
+					{phone ? (
+						<ScheduleAgenda
+							key={data.selectedSemester}
 							semester={semesterRange}
 							shifts={shifts}
 							holidays={data.holidays}
+							published={data.schedule !== null}
 							onShiftClick={openShift}
 						/>
-					</section>
-					<div className="md:hidden">
-						{mobileView === "day" ? (
-							<DayGrid
-								date={parseISO(focusDate)}
+					) : (
+						<section
+							className="hidden overflow-x-auto md:block"
+							aria-label="Weekly staff schedule"
+							tabIndex={0}
+						>
+							<WeekGrid
+								dates={dates}
 								semester={semesterRange}
 								shifts={shifts}
 								holidays={data.holidays}
 								onShiftClick={openShift}
 							/>
-						) : (
-							<section
-								className="overflow-x-auto"
-								aria-label="Weekly staff schedule"
-								tabIndex={0}
-							>
-								<WeekGrid
-									dates={dates}
-									semester={semesterRange}
-									shifts={shifts}
-									holidays={data.holidays}
-									onShiftClick={openShift}
-								/>
-							</section>
-						)}
-					</div>
+						</section>
+					)}
 				</div>
 			</Card>
 
@@ -315,44 +259,6 @@ export function ReadOnlyScheduleCalendar() {
 				isOpen={selectedShift !== null}
 				onClose={() => setSelectedShift(null)}
 			/>
-		</div>
-	);
-}
-
-function DateNavigation({
-	label,
-	canGoBack,
-	canGoForward,
-	onBack,
-	onForward,
-}: {
-	label: string;
-	canGoBack: boolean;
-	canGoForward: boolean;
-	onBack: () => void;
-	onForward: () => void;
-}) {
-	return (
-		<div className="flex items-center gap-1">
-			<Button
-				variant="ghost"
-				size="icon"
-				aria-label="Previous"
-				disabled={!canGoBack}
-				onClick={onBack}
-			>
-				<ChevronLeft className="h-4 w-4" />
-			</Button>
-			<span className="min-w-24 text-center text-sm font-medium">{label}</span>
-			<Button
-				variant="ghost"
-				size="icon"
-				aria-label="Next"
-				disabled={!canGoForward}
-				onClick={onForward}
-			>
-				<ChevronRight className="h-4 w-4" />
-			</Button>
 		</div>
 	);
 }
@@ -412,28 +318,6 @@ function WeekGrid({
 	);
 }
 
-function DayGrid(
-	props: Omit<React.ComponentProps<typeof ScheduleDay>, "showHeader">,
-) {
-	const isoDate = toISODate(props.date);
-	const holiday = props.holidays.find((item) => item.date === isoDate);
-
-	return (
-		<div className="overflow-hidden rounded-lg border">
-			<div className="border-b bg-muted/50 p-3 text-center">
-				<div className="font-semibold">
-					{format(props.date, "EEEE, MMMM d")}
-				</div>
-				{holiday && <div className="text-sm text-primary">{holiday.name}</div>}
-			</div>
-			<div className="grid grid-cols-[72px_1fr]">
-				<TimeLabels />
-				<ScheduleDay {...props} />
-			</div>
-		</div>
-	);
-}
-
 function TimeLabels() {
 	return (
 		<div className="border-r">
@@ -461,7 +345,6 @@ function ScheduleDay({
 	shifts: ReadOnlyShift[];
 	holidays: Array<{ date: string; name: string; isSubstitution: boolean }>;
 	onShiftClick: (shift: ReadOnlyShift) => void;
-	showHeader?: boolean;
 }) {
 	const isoDate = toISODate(date);
 
