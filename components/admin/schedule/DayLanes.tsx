@@ -1,8 +1,9 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { Id } from "@/convex/_generated/dataModel";
+import { minutesOf } from "@/lib/coverage";
 import { formatTime, formatTimeRange } from "@/lib/date-utils";
 import { WEEKDAYS } from "@/lib/people-view";
 import { blockedRangesByWeekday, type SemesterDates } from "@/lib/schedule-conflict-utils";
@@ -30,6 +31,7 @@ export function DayLanes({
 	onChange,
 	onOpenShift,
 	onAddShift,
+	focus,
 }: {
 	day: number;
 	onDayChange: (day: number) => void;
@@ -40,10 +42,27 @@ export function DayLanes({
 	onChange: (shifts: Shift[]) => void;
 	onOpenShift: (shift: Shift) => void;
 	onAddShift: (staffMember: StaffMember) => void;
+	focus?: { day: number; time: string; note: string } | null;
 }) {
 	const [placingId, setPlacingId] = useState<string | null>(null);
 	const [moving, setMoving] = useState<Shift | null>(null);
-	const [message, setMessage] = useState("");
+	const [message, setMessage] = useState(focus?.note ?? "");
+
+	const focusTop = focus ? ((minutesOf(focus.time) - GRID_START_HOUR * 60) / 60) * HOUR_PX : 0;
+
+	const lanesBox = useRef<HTMLDivElement>(null);
+
+	const scrollToFocus = useCallback(
+		(root: HTMLDivElement | null) => {
+			if (!root || !focus) return;
+
+			root.scrollIntoView({ block: "start" });
+
+			if (lanesBox.current) lanesBox.current.scrollTop = focusTop;
+		},
+		[focus, focusTop],
+	);
+
 	const pressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const longPressed = useRef(false);
 
@@ -105,7 +124,7 @@ export function DayLanes({
 	};
 
 	return (
-		<div className="space-y-4">
+		<div ref={scrollToFocus} className="scroll-mt-36 space-y-4">
 			<fieldset aria-label="Day" className="grid grid-cols-5 gap-1 rounded-lg bg-muted p-1">
 				{WEEKDAYS.map((name, index) => (
 					<button
@@ -150,7 +169,7 @@ export function DayLanes({
 				)}
 			</div>
 
-			<div className="-mx-4 flex overflow-x-auto px-4">
+			<div ref={lanesBox} className="-mx-4 flex max-h-[60dvh] overflow-auto px-4">
 				<div className="sticky left-0 z-10 w-12 shrink-0 bg-card pt-8" aria-hidden>
 					{HOURS.map((hour) => (
 						<div key={hour} style={{ height: HOUR_PX }} className="-translate-y-2 text-xs text-muted-foreground">
@@ -171,7 +190,7 @@ export function DayLanes({
 
 					return (
 						<section key={member._id} aria-label={`${member.name}'s lane`} className="w-24 shrink-0 border-l">
-							<h3 className="h-8 truncate px-1 text-center text-xs font-semibold leading-8">
+							<h3 className="sticky top-0 z-[5] h-8 truncate bg-card px-1 text-center text-xs font-semibold leading-8">
 								{member.name}
 							</h3>
 							<div
@@ -186,6 +205,13 @@ export function DayLanes({
 										aria-hidden
 									/>
 								))}
+								{focus?.day === day && (
+									<div
+										className="absolute inset-x-0 bg-primary/10 ring-1 ring-inset ring-primary/40"
+										style={{ top: focusTop, height: HOUR_PX / 2 }}
+										aria-hidden
+									/>
+								)}
 								{classes.map((range) => (
 									<div
 										key={range.startTime}
