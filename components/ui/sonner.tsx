@@ -17,9 +17,9 @@ const Toaster = ({ ...props }: ToasterProps) => {
     theme === "light" || theme === "dark" ? theme : "system"
 
   const style: React.CSSProperties & Record<`--${string}`, string> = {
-    "--normal-bg": "var(--popover)",
-    "--normal-text": "var(--popover-foreground)",
-    "--normal-border": "var(--border)",
+    "--normal-bg": "var(--surface)",
+    "--normal-text": "var(--fg)",
+    "--normal-border": "var(--line)",
     "--border-radius": "var(--radius)",
   }
 

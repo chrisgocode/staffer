@@ -14,6 +14,7 @@ import { summarizeDraft } from "@/lib/schedule-draft";
 import { scheduleEditorView } from "@/lib/schedule-editor-view";
 import { gridViewOf } from "@/lib/schedule-interaction";
 import type { Shift } from "@/lib/types";
+import { CopyScheduleSheet } from "./CopyScheduleSheet";
 import { DraftBar } from "./DraftBar";
 import { ScheduleEditorPlaceholder } from "./ScheduleEditorPlaceholder";
 import { ScheduleGrid } from "./ScheduleGrid";
@@ -46,6 +47,8 @@ export function StaffScheduleCalendar() {
 	const [raisedShiftId, setRaisedShiftId] = useState<string | null>(null);
 
 	const [selectedShift, setSelectedShift] = useState<Shift | null>(null);
+
+	const [isCopying, setIsCopying] = useState(false);
 
 	const semesterDates = semesterData?.semesters.find(
 		(item) => item.semester === selectedSemester,
@@ -149,6 +152,7 @@ export function StaffScheduleCalendar() {
 						note={editorView.headerNote}
 						controls={editorView.headerControls}
 						isLocked={isPublishing || isSaving}
+						onCopy={() => setIsCopying(true)}
 					/>
 
 					<DraftBar
@@ -181,6 +185,15 @@ export function StaffScheduleCalendar() {
 					</div>
 				</div>
 			</Card>
+
+			{isCopying && (
+				<CopyScheduleSheet
+					semester={selectedSemester}
+					semesters={semesterData?.semesters.map((item) => item.semester) ?? []}
+					replacedShifts={shifts.length}
+					onClose={() => setIsCopying(false)}
+				/>
+			)}
 
 			<ShiftDetailsDialog
 				shift={selectedShift}
