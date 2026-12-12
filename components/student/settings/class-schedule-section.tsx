@@ -1,5 +1,6 @@
 "use client";
 
+import { Skeleton } from "@/components/ui/skeleton";
 import { useMutation, useQuery } from "convex/react";
 import { AlertCircleIcon, FileText, Trash2 } from "lucide-react";
 import { useState } from "react";
@@ -114,6 +115,7 @@ export function ClassScheduleSection({
 					<span className="min-w-0 flex-1 truncate text-sm font-medium">
 						{schedule.current.filename || "schedule.pdf"}
 					</span>
+					{scheduleUrl === undefined && <Skeleton className="h-11 w-16" />}
 					{scheduleUrl && (
 						<Button variant="outline" onClick={() => window.open(scheduleUrl, "_blank")}>
 							View

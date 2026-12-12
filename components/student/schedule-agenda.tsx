@@ -1,5 +1,6 @@
 "use client";
 
+import { SummarySkeleton } from "@/components/loading-states";
 import { useQuery } from "convex/react";
 import { differenceInCalendarDays, endOfMonth, format, parseISO } from "date-fns";
 import { ChevronLeft, ChevronRight, CalendarDays } from "lucide-react";
@@ -325,7 +326,7 @@ export function ScheduleAgenda({
 						</Link>
 					);
 				})}
-				{!work && <output>Loading events…</output>}
+				{!work && <SummarySkeleton />}
 				{work && empty && (
 					<p className="rounded-xl border bg-surface p-4 text-sm text-muted-foreground">
 						No shifts or upcoming events for this day.

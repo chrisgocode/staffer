@@ -1,11 +1,11 @@
 "use client";
 
+import { ProfileSkeleton } from "@/components/loading-states";
 import { useQuery } from "convex/react";
 import { ArrowLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { AdminProfileCard } from "@/components/admin/settings/admin-profile-card";
 import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
 import { api } from "@/convex/_generated/api";
 
 export default function Settings() {
@@ -13,11 +13,7 @@ export default function Settings() {
 	const router = useRouter();
 
 	if (!user) {
-		return (
-			<div className="flex min-h-[60vh] items-center justify-center">
-				<Spinner />
-			</div>
-		);
+		return <ProfileSkeleton admin />;
 	}
 
 	return (

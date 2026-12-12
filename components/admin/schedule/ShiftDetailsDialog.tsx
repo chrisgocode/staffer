@@ -1,3 +1,4 @@
+import { SummarySkeleton } from "@/components/loading-states";
 import { Button } from "@/components/ui/button";
 import {
 	Dialog,
@@ -6,7 +7,6 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/dialog";
-import { Spinner } from "@/components/ui/spinner";
 import type { Shift } from "@/lib/types";
 import { formatTime } from "@/lib/date-utils";
 
@@ -32,9 +32,7 @@ export function ShiftDetailsDialog({
 					<DialogTitle>Shift Details</DialogTitle>
 				</DialogHeader>
 				{!shift ? (
-					<div className="flex items-center justify-center py-8">
-						<Spinner className="size-6" />
-					</div>
+					<SummarySkeleton />
 				) : (
 					<div className="space-y-4">
 						<div>

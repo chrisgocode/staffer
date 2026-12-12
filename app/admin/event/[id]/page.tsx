@@ -1,5 +1,6 @@
 "use client";
 
+import { EventDetailSkeleton } from "@/components/loading-states";
 import { useQuery } from "convex/react";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
@@ -20,7 +21,6 @@ import {
 	AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
 import { api } from "@/convex/_generated/api";
 import { useEventManagement } from "@/hooks/use-event-management";
 
@@ -33,9 +33,10 @@ export default function EventDetailPage() {
 
 	const event = events?.find((e) => e._id === routeParams.id);
 
-	const eventSignups =
-		useQuery(api.signups.getEventSignups, event ? { eventId: event._id } : "skip") ??
-		[];
+	const eventSignups = useQuery(
+		api.signups.getEventSignups,
+		event ? { eventId: event._id } : "skip",
+	);
 
 	const { value, openSheet, closeSheet } = useSheetUrl("edit");
 	const editDialogOpen = value === "1";
@@ -53,18 +54,7 @@ export default function EventDetailPage() {
 		handleDeleteEvent,
 	} = useEventManagement(event?._id);
 
-	if (isLoading) {
-		return (
-			<div className="flex min-h-[60vh] flex-col items-center justify-center">
-				<div className="scale-150 mb-4">
-					<Spinner />
-				</div>
-				<div className="text-center text-muted-foreground text-xl font-medium">
-					Loading event details...
-				</div>
-			</div>
-		);
-	}
+	if (isLoading) return <EventDetailSkeleton />;
 
 	if (!event) {
 		return (
@@ -84,6 +74,8 @@ export default function EventDetailPage() {
 			</div>
 		);
 	}
+
+	if (eventSignups === undefined) return <EventDetailSkeleton />;
 
 	return (
 		<div className="max-w-3xl space-y-6">

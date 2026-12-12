@@ -5,6 +5,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { StatusChip } from "@/components/status-chip";
 import { Button } from "@/components/ui/button";
+import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
 import { Label } from "@/components/ui/label";
 import { eventTimeOptions } from "@/lib/event-dialog-mode";
 import { formatTime, formatTimeRange } from "@/lib/date-utils";
@@ -31,6 +32,31 @@ type RosterSignup = {
 };
 
 export function EventRoster({
+	signups,
+	currentUserId,
+}: {
+	signups: RosterSignup[] | undefined;
+	currentUserId: string | undefined;
+}) {
+	if (signups === undefined) {
+		return (
+			<LoadingRegion className="py-3">
+				<Skeleton className="h-5 w-28" />
+			</LoadingRegion>
+		);
+	}
+
+	return (
+		<details>
+			<summary className="min-h-11 cursor-pointer py-3 text-sm font-medium">
+				Roster ({signups.length})
+			</summary>
+			<RosterList signups={signups} currentUserId={currentUserId} />
+		</details>
+	);
+}
+
+function RosterList({
 	signups,
 	currentUserId,
 }: {

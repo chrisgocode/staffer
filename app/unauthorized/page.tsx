@@ -1,5 +1,6 @@
 "use client";
 
+import { SummarySkeleton } from "@/components/loading-states";
 import { useAuthActions } from "@convex-dev/auth/react";
 import { useQuery } from "convex/react";
 import { LogOut } from "lucide-react";
@@ -38,7 +39,7 @@ export default function Unauthorized() {
 			</header>
 
 			<main className="container mx-auto px-4 py-16 sm:py-24">
-				{view.kind !== "loading" && (
+				{view.kind === "loading" ? <SummarySkeleton /> : (
 					<div className="max-w-2xl">
 						<h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
 							{view.heading}

@@ -1,5 +1,6 @@
 "use client";
 
+import { ListSkeleton } from "@/components/loading-states";
 import { useMutation, useQuery } from "convex/react";
 import { Search, UserPlus } from "lucide-react";
 import { useId, useMemo, useState } from "react";
@@ -8,7 +9,6 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Spinner } from "@/components/ui/spinner";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { useInFlight } from "@/hooks/use-in-flight";
@@ -173,9 +173,7 @@ export function PeopleAndAccessCard() {
 			</div>
 
 			{grants === undefined ? (
-				<div className="flex justify-center py-8">
-					<Spinner />
-				</div>
+				<ListSkeleton />
 			) : (
 				<>
 					<div className="flex flex-col gap-2 sm:flex-row sm:items-center">
