@@ -72,3 +72,37 @@ export function withTimeBlockChanged(
 		),
 	};
 }
+
+function sameDay(a: DayPreference, b: DayPreference) {
+	return (
+		a.isFullDayOff === b.isFullDayOff &&
+		a.timeBlocks.length === b.timeBlocks.length &&
+		a.timeBlocks.every(
+			(block, index) =>
+				block.start === b.timeBlocks[index].start && block.end === b.timeBlocks[index].end,
+		)
+	);
+}
+
+export function unsavedDays(
+	saved: SchedulePreferences | undefined,
+	preferences: SchedulePreferences,
+) {
+	const baseline = saved ?? defaultSchedulePreferences;
+
+	return daysOfWeek.flatMap(({ key, label }) =>
+		sameDay(baseline[key], preferences[key]) ? [] : [label],
+	);
+}
+
+export type PreferencesDraft = { semester: string; preferences: SchedulePreferences } | null;
+
+export function shownPreferences(
+	savedBySemester: Record<string, SchedulePreferences> | undefined,
+	draft: PreferencesDraft,
+	semester: string,
+) {
+	if (draft?.semester === semester) return draft.preferences;
+
+	return savedBySemester?.[semester] ?? defaultSchedulePreferences;
+}
