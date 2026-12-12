@@ -24,13 +24,13 @@ test("an admin approves a signup from the event page and the student sees it sch
 
 	await admin.page.goto("/admin/events");
 	await admin.page.getByRole("button", { name: title, exact: true }).click();
-	await expect(admin.page.getByRole("button", { name: "Approve" })).toBeVisible();
+	await expect(admin.page.getByRole("button", { name: "Approve", exact: true })).toBeVisible();
 
 	if (test.info().project.name === "phone") {
 		await expectMobileBasics(admin.page);
 	}
 
-	await admin.page.getByRole("button", { name: "Approve" }).click();
+	await admin.page.getByRole("button", { name: "Approve", exact: true }).click();
 
 	await expect(admin.page.getByText("No pending signups")).toBeVisible();
 

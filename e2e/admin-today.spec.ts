@@ -48,3 +48,33 @@ test("an admin approves one signup and rejects another from Today, and Undo keep
 		upcomingEvent(rejected.page, title).getByTestId(testIds.signupStatus),
 	).toHaveText("Pending approval");
 });
+
+test("Approve N that fit approves the oldest signups up to capacity and then hides", async ({
+	signIn,
+}) => {
+	const admin = await signIn("admin");
+	const title = `Alumni Breakfast ${randomUUID().slice(0, 8)}`;
+	await seedEvent(admin.email, { title, spotsTotal: 1 });
+
+	const first = await signIn("student");
+	const second = await signIn("student");
+	await signUpForEvent(first.page, title);
+	await signUpForEvent(second.page, title);
+
+	const { page } = admin;
+	await page.goto("/admin");
+
+	const queue = page.getByRole("region", { name: title });
+	await queue.getByRole("button", { name: "Approve 1 that fits" }).click();
+
+	await expect(page.getByText("Approved 1 signup")).toBeVisible();
+	await expect(queue.getByRole("listitem")).toHaveCount(1);
+	await expect(queue.getByRole("button", { name: "Event full" })).toBeDisabled();
+	await expect(queue.getByRole("button", { name: /that fits?$/ })).toBeHidden();
+
+	await expectMobileBasics(page);
+
+	await expect(
+		upcomingEvent(first.page, title).getByTestId(testIds.signupStatus),
+	).toHaveText("Scheduled");
+});
