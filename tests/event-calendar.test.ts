@@ -18,17 +18,17 @@ describe("event calendar dates", () => {
 		]);
 	});
 
-	test("builds event weeks from Sunday through Saturday", () => {
+	test("builds event weeks from Monday through Sunday", () => {
 		expect(
 			eventWeekDates(new Date(2026, 2, 4)).map(formatCalendarDate),
 		).toEqual([
-			"2026-03-01",
 			"2026-03-02",
 			"2026-03-03",
 			"2026-03-04",
 			"2026-03-05",
 			"2026-03-06",
 			"2026-03-07",
+			"2026-03-08",
 		]);
 	});
 

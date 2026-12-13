@@ -51,6 +51,7 @@ test("a student makes a new calendar link and sees it confirmed in place", async
 	const link = page.getByText(/\/calendar\/[^/]+\.ics$/);
 	const oldLink = await link.textContent();
 
+	await page.getByText("Calendar privacy and link replacement").click();
 	await page.getByRole("button", { name: "New link" }).click();
 	await page.getByRole("button", { name: "Make new link" }).click();
 

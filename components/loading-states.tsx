@@ -1,4 +1,5 @@
 import { CalendarPlus, Clock3 } from "lucide-react";
+import { HomeGreeting } from "@/components/student/home-greeting";
 import { ChecklistSkeleton } from "@/components/student/first-run-checklist";
 import { Button } from "@/components/ui/button";
 import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
@@ -7,8 +8,9 @@ import { filters } from "@/lib/home-signups";
 export function HomeSkeleton() {
 	return (
 		<div className="space-y-4">
-			<ChecklistSkeleton />
+			<HomeGreeting />
 			<NextUpSkeleton />
+			<ChecklistSkeleton />
 			<Skeleton className="inline-flex h-11 items-center px-4 text-sm font-medium">
 				Browse events
 			</Skeleton>
@@ -29,16 +31,16 @@ export function NextUpSkeleton() {
 							Upcoming
 						</span>
 					</div>
-					<Skeleton className="h-[1lh] w-64 max-w-full text-2xl sm:text-3xl" />
+					<Skeleton className="h-[1lh] w-64 max-w-full text-3xl" />
 					<Skeleton className="h-6 w-48" />
 					<Skeleton className="h-5 w-36" />
 				</div>
 				<div className="flex flex-wrap gap-2 lg:flex-col">
-					<Button className="grow">
+					<Button variant="secondary" className="grow bg-accent-soft text-primary">
 						<CalendarPlus />
 						Add to Calendar
 					</Button>
-					<Button className="grow">View shifts</Button>
+					<Button variant="secondary" className="grow">View shifts</Button>
 				</div>
 			</section>
 		</LoadingRegion>

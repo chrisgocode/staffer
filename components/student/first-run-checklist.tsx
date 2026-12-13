@@ -2,9 +2,9 @@
 
 import { LoadingRegion } from "@/components/ui/skeleton";
 import { useMutation, useQuery } from "convex/react";
-import { CheckCircle2, Circle, LoaderCircle, MinusCircle } from "lucide-react";
+import { CheckCircle2, ChevronDown, Circle, LoaderCircle, MinusCircle } from "lucide-react";
 import Link from "next/link";
-import { useId } from "react";
+import { useId, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { api } from "@/convex/_generated/api";
@@ -23,7 +23,7 @@ const STATE_ICONS = {
 	skipped: <MinusCircle className="text-muted-foreground" aria-hidden />,
 };
 
-export function FirstRunChecklist() {
+export function FirstRunChecklist({ compact }: { compact: boolean }) {
 	const student = useQuery(api.users.getFirstRunChecklist, {});
 	const skipStep = useMutation(api.users.skipChecklistStep);
 
@@ -43,38 +43,50 @@ export function FirstRunChecklist() {
 		}
 	};
 
-	return <Checklist steps={steps} onSkip={skip} />;
+	return <Checklist compact={compact} steps={steps} onSkip={skip} />;
 }
 
 export function ChecklistSkeleton() {
 	return (
 		<LoadingRegion>
-			<Checklist steps={checklistSteps({})} />
+			<Checklist compact steps={checklistSteps({})} />
 		</LoadingRegion>
 	);
 }
 
 function Checklist({
+	compact,
 	steps,
 	onSkip,
 }: {
+	compact: boolean;
 	steps: ReturnType<typeof checklistSteps>;
 	onSkip?: (key: ChecklistStepKey) => Promise<void>;
 }) {
+	const [expanded, setExpanded] = useState<boolean>();
+	const open = expanded ?? !compact;
+	const listId = useId();
 	const headingId = useId();
 	const doneCount = steps.filter((step) => step.state === "done").length;
 
 	return (
 		<section aria-labelledby={headingId} className="rounded-xl border bg-surface">
-			<div className="flex items-baseline justify-between gap-3 p-4 pb-2">
-				<h2 id={headingId} className="text-lg font-semibold">
-					Get ready to be scheduled
-				</h2>
-				<p className="pending-text shrink-0 text-sm text-muted-foreground">
-					{doneCount} of {steps.length} done
-				</p>
-			</div>
-			<ol className="divide-y">
+			<h2 id={headingId}>
+				<button
+					type="button"
+					aria-expanded={open}
+					aria-controls={listId}
+					onClick={() => setExpanded(!open)}
+					className="flex min-h-14 w-full items-center gap-2 rounded-xl px-4 py-3 text-left text-sm focus-visible:ring-2 focus-visible:ring-primary sm:text-base"
+				>
+					<span className="grow font-semibold">Get ready to be scheduled</span>
+					<span className="pending-text shrink-0 text-xs tabular-nums text-muted-foreground sm:text-sm">
+						{doneCount} of {steps.length} done
+					</span>
+					<ChevronDown aria-hidden className={cn("size-4 shrink-0 text-muted-foreground", open && "rotate-180")} />
+				</button>
+			</h2>
+			<ol id={listId} hidden={!open} className="divide-y border-t">
 				{steps.map((step) => {
 					const isOpen = step.state === "todo" || step.state === "reading";
 

@@ -1,9 +1,11 @@
 "use client";
 
 import { useQuery } from "convex/react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type ComponentProps, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { undoLabel } from "@/components/ui/sonner";
+import { StaffSearch } from "./StaffSearch";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { api } from "@/convex/_generated/api";
 import { useDraftActions } from "@/hooks/use-draft-actions";
@@ -16,9 +18,10 @@ import { formatTime, formatTimeRange } from "@/lib/date-utils";
 import { WEEKDAYS } from "@/lib/people-view";
 import { blockedRangesByWeekday } from "@/lib/schedule-conflict-utils";
 import { summarizeDraft } from "@/lib/schedule-draft";
+import { createStaffSearch } from "@/lib/staff-search";
 import { scheduleEditorView } from "@/lib/schedule-editor-view";
 import { gridViewOf } from "@/lib/schedule-interaction";
-import type { Shift } from "@/lib/types";
+import type { Shift, StaffMember } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { CoverageHeat } from "./CoverageHeat";
 import { DraftBar } from "./DraftBar";
@@ -76,6 +79,8 @@ export function StaffScheduleCalendar() {
 		publishDraft,
 		discardDraft,
 	} = useScheduleData(selectedSemester);
+
+	const { search, setSearch, matches, noMatch } = useStaffSearch(staffMembers);
 
 	const editorView = scheduleEditorView({
 		semesters: semesterData?.semesters,
@@ -191,9 +196,9 @@ export function StaffScheduleCalendar() {
 	}
 
 	return (
-		<div className="w-full h-full bg-background md:p-6">
-			<Card className="w-full h-full bg-card border-border">
-				<div className="space-y-6 p-4 md:p-6">
+		<div className="w-full min-w-0 bg-background">
+			<Card className="w-full min-w-0 border-border py-0 max-md:border-0 max-md:bg-transparent max-md:shadow-none">
+				<div className="min-w-0 space-y-4 md:p-4">
 					<ScheduleHeader
 						selectedSemester={selectedSemester}
 						semesters={
@@ -215,7 +220,7 @@ export function StaffScheduleCalendar() {
 					/>
 
 					<div className="space-y-4 md:hidden">
-						<fieldset aria-label="Editor view" className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1">
+						<fieldset aria-label="Editor view" className="sticky top-14 z-10 grid grid-cols-3 gap-1 rounded-lg bg-muted p-1">
 							{(["People", "Day", "Coverage"] as const).map((view) => (
 								<button
 									key={view}
@@ -235,12 +240,17 @@ export function StaffScheduleCalendar() {
 							))}
 						</fieldset>
 						{phoneView === "People" && (
-							<PeopleView
-								staffMembers={staffMembers}
-								shifts={shifts}
-								onOpenShift={(shift) => shiftSheet.openSheet(shift._id)}
-								onAddShift={(member) => shiftSheet.openSheet(`new:${member._id}`)}
-							/>
+							<>
+								<StaffSearch value={search} onChange={setSearch} />
+								{noMatch ? <EmptySearch /> : (
+									<PeopleView
+										staffMembers={matches}
+										shifts={shifts}
+										onOpenShift={(shift) => shiftSheet.openSheet(shift._id)}
+										onAddShift={(member) => shiftSheet.openSheet(`new:${member._id}`)}
+									/>
+								)}
+							</>
 						)}
 						{phoneView === "Coverage" && (
 							<CoverageHeat
@@ -275,17 +285,16 @@ export function StaffScheduleCalendar() {
 						)}
 					</div>
 
-					<div
-						className="hidden grid-cols-1 gap-6 md:grid lg:grid-cols-[280px_1fr]"
-						{...pointer.trackerProps}
+					<DesktopEditor
+						search={search}
+						onSearch={setSearch}
+						noMatch={noMatch}
+						staffMembers={matches}
+						shifts={shifts}
+						onPointerDown={pointer.startStaffDrag}
+						onAddShift={(member) => shiftSheet.openSheet(`new:${member._id}`)}
+						trackerProps={pointer.trackerProps}
 					>
-						<StaffSidebar
-							staffMembers={staffMembers}
-							shifts={shifts}
-							onPointerDown={pointer.startStaffDrag}
-							onAddShift={(member) => shiftSheet.openSheet(`new:${member._id}`)}
-						/>
-
 						<ScheduleGrid
 							shifts={shifts}
 							{...gridViewOf(interaction)}
@@ -294,7 +303,7 @@ export function StaffScheduleCalendar() {
 							onShiftPointerDown={pointer.startShiftPress}
 							onResizePointerDown={pointer.startResize}
 						/>
-					</div>
+					</DesktopEditor>
 				</div>
 			</Card>
 
@@ -311,5 +320,55 @@ export function StaffScheduleCalendar() {
 				/>
 			)}
 		</div>
+	);
+}
+
+function useStaffSearch(staffMembers: StaffMember[]) {
+	const [search, setSearch] = useState("");
+	const searchStaff = useMemo(() => createStaffSearch(staffMembers), [staffMembers]);
+	const matches = useMemo(() => searchStaff(search), [searchStaff, search]);
+	const noMatch = search.trim().length > 0 && matches.length === 0;
+
+	return { search, setSearch, matches, noMatch };
+}
+
+function EmptySearch() {
+	return <output className="p-3 text-sm text-muted-foreground">No matching staff</output>;
+}
+
+function DesktopEditor({
+	search,
+	onSearch,
+	noMatch,
+	children,
+	trackerProps,
+	...sidebar
+}: ComponentProps<typeof StaffSidebar> & {
+	search: string;
+	onSearch: (query: string) => void;
+	noMatch: boolean;
+	children: ReactNode;
+	trackerProps: ReturnType<typeof useSchedulePointer>["trackerProps"];
+}) {
+	const [collapsed, setCollapsed] = useState(false);
+
+	return (
+		<>
+			<div className="hidden items-center gap-3 md:flex">
+				{!collapsed && <div className="w-64"><StaffSearch value={search} onChange={onSearch} /></div>}
+				<Button variant="outline" aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)}>
+					{collapsed ? "Show staff" : "Hide staff"}
+				</Button>
+			</div>
+			<div
+				className={cn("hidden min-w-0 grid-cols-1 gap-4 md:grid", !collapsed && "lg:grid-cols-[16rem_minmax(0,1fr)]")}
+				{...trackerProps}
+			>
+				{!collapsed && (noMatch ? <EmptySearch /> : (
+					<StaffSidebar {...sidebar} />
+				))}
+				{children}
+			</div>
+		</>
 	);
 }

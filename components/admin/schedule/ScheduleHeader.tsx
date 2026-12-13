@@ -26,7 +26,7 @@ export function ScheduleHeader({
 }: ScheduleHeaderProps) {
 	return (
 		<div className="flex flex-wrap items-center justify-between gap-4">
-			<div className="flex flex-wrap items-center gap-4">
+			<div className="flex w-full min-w-0 flex-wrap items-center gap-4">
 				<div>
 					<h2 className="text-xl font-semibold text-foreground">
 						Staff Schedule
@@ -39,7 +39,7 @@ export function ScheduleHeader({
 						onValueChange={onSemesterChange}
 						disabled={semesters.length === 0 || isLocked}
 					>
-						<SelectTrigger aria-label="Semester" className="w-[180px]">
+						<SelectTrigger aria-label="Semester" className="w-full min-w-0 sm:w-60">
 							<SelectValue placeholder="Select semester" />
 						</SelectTrigger>
 						<SelectContent>

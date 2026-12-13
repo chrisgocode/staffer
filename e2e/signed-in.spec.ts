@@ -106,6 +106,8 @@ test("the events week calendar names each event by what it shows and meets the m
 	});
 
 	await page.goto("/student/events");
+	await expect(page.getByRole("button", { name: "Agenda", exact: true })).toHaveAttribute("aria-pressed", "true");
+	await page.getByRole("button", { name: "Calendar", exact: true }).click();
 	await page.getByRole("tab", { name: "Week" }).click();
 
 	await expect(
@@ -152,6 +154,7 @@ test.describe("on a device far from New York", () => {
 		await seedEvent(admin.email, { title, daysFromToday: 0, startTime: "10:00", endTime: "11:00" });
 		await page.goto("/student/events");
 
+		await page.getByRole("button", { name: "Calendar", exact: true }).click();
 		await expect(page.getByRole("button", { name: new RegExp(`^${title} from`) }).first()).toBeVisible();
 	});
 });

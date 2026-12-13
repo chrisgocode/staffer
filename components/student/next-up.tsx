@@ -1,5 +1,7 @@
 "use client";
 
+import { FirstRunChecklist } from "@/components/student/first-run-checklist";
+import { cn } from "@/lib/utils";
 import { NextUpSkeleton } from "@/components/loading-states";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useQuery } from "convex/react";
@@ -87,69 +89,76 @@ export function NextUp() {
 		refreshDate: today,
 	});
 
-	if (!result) return <NextUpSkeleton />;
-
-	const next = result.items.find(
+	const next = result?.items.find(
 		(item) => item.status === "SCHEDULED" && item.date + "T" + item.endTime > now,
 	);
 
-	if (!next)
-		return (
-			<section className="rounded-xl border bg-surface p-6">
-				<CalendarDays className="mb-3 text-primary" aria-hidden />
-				<h2 className="text-xl font-semibold">Nothing scheduled</h2>
-				<p className="mt-1 text-muted-foreground">
-					No shifts or confirmed events in the next 60 days. Browse events to request
-					a spot.
-				</p>
-			</section>
-		);
-
 	return (
-		<section className="grid items-center gap-5 rounded-xl border bg-surface p-4 shadow-sm sm:p-6 lg:grid-cols-[1fr_auto]">
-			<div className="min-w-0 space-y-2 [overflow-wrap:anywhere]">
-				<div className="flex flex-wrap items-center gap-3">
-					<h2 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-						{next.eventId ? "Next event" : "Next shift"}
-					</h2>
-					<span className="inline-flex items-center gap-1 rounded-md bg-accent-soft px-2 py-1 text-xs font-medium text-primary">
-						<Clock3 size={14} aria-hidden />
-						{workLabel(next, now)}
-					</span>
-				</div>
-				{next.eventId && <p className="font-semibold">{next.title}</p>}
-				<p className="text-2xl font-bold tracking-tight sm:text-3xl">
-					{formatTimeRange(next.startTime, next.endTime)}
-				</p>
-				<p>
-					{next.date === today && "Today · "}
-					{format(parseLocalDate(next.date), "EEEE, MMMM d")}
-				</p>
-				<p className="flex items-center gap-2 text-sm text-muted-foreground">
-					<MapPin size={16} aria-hidden />
-					{next.location}
-				</p>
-				{next.coworkers.length > 0 && (
-					<p className="flex items-start gap-2 text-sm text-muted-foreground">
-						<Users size={16} className="shrink-0" aria-hidden />
-						With {next.coworkers.join(", ")}
-					</p>
-				)}
-			</div>
-			<div className="flex flex-wrap gap-2 lg:flex-col">
-				<CalendarFeed />
-				<Button asChild variant="secondary" className="grow">
-					{next.eventId ? (
-						<Link
-							href={{ pathname: "/student/events", query: { event: next.eventId } }}
-						>
-							View event
-						</Link>
-					) : (
-						<Link href="/student/schedule">View shifts</Link>
+		<>
+			{!result && <NextUpSkeleton />}
+			{next && (
+				<section
+					className={cn(
+						"grid items-center gap-5 rounded-xl border bg-surface p-4 shadow-sm sm:p-6 lg:grid-cols-[1fr_auto]",
+						next.date === today && "border-primary",
 					)}
-				</Button>
-			</div>
-		</section>
+				>
+					<div className="min-w-0 space-y-2 [overflow-wrap:anywhere]">
+						<div className="flex flex-wrap items-center gap-3">
+							<h2 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+								{next.eventId ? "Next event" : "Next shift"}
+							</h2>
+							<span className="inline-flex items-center gap-1 rounded-md bg-accent-soft px-2 py-1 text-xs font-medium text-primary">
+								<Clock3 size={14} aria-hidden />
+								{workLabel(next, now)}
+							</span>
+						</div>
+						{next.eventId && <p className="font-semibold">{next.title}</p>}
+						<p className="text-3xl font-bold tracking-tight">
+							{formatTimeRange(next.startTime, next.endTime)}
+						</p>
+						<p>
+							{next.date === today && "Today · "}
+							{format(parseLocalDate(next.date), "EEEE, MMMM d")}
+						</p>
+						<p className="flex items-center gap-2 text-sm text-muted-foreground">
+							<MapPin size={16} aria-hidden />
+							{next.location}
+						</p>
+						{next.coworkers.length > 0 && (
+							<p className="flex items-start gap-2 text-sm text-muted-foreground">
+								<Users size={16} className="shrink-0" aria-hidden />
+								With {next.coworkers.join(", ")}
+							</p>
+						)}
+					</div>
+					<div className="flex flex-wrap gap-2 lg:flex-col">
+						<CalendarFeed />
+						<Button asChild variant="secondary" className="grow">
+							{next.eventId ? (
+								<Link
+									href={{ pathname: "/student/events", query: { event: next.eventId } }}
+								>
+									View event
+								</Link>
+							) : (
+								<Link href="/student/schedule">View shifts</Link>
+							)}
+						</Button>
+					</div>
+				</section>
+			)}
+			<FirstRunChecklist compact={!result || Boolean(next)} />
+			{result && !next && (
+				<section className="rounded-xl border bg-surface p-6">
+					<CalendarDays className="mb-3 text-primary" aria-hidden />
+					<h2 className="text-xl font-semibold">Nothing scheduled</h2>
+					<p className="mt-1 text-muted-foreground">
+						No shifts or confirmed events in the next 60 days. Browse events to request
+						a spot.
+					</p>
+				</section>
+			)}
+		</>
 	);
 }

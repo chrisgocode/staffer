@@ -4,7 +4,8 @@ import { LoadingRegion } from "@/components/ui/skeleton";
 import { useQuery } from "convex/react";
 import { addDays, addWeeks, format, parseISO, startOfWeek } from "date-fns";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { usePhone } from "@/hooks/use-phone";
+import { useMemo, useState } from "react";
 import { ShiftDetailsDialog } from "@/components/admin/schedule/ShiftDetailsDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -91,15 +92,6 @@ function scheduleNavigation(
 	};
 }
 
-const phoneQuery = "(max-width: 767.98px)";
-
-function subscribeToWidth(refresh: () => void) {
-	const query = window.matchMedia(phoneQuery);
-	query.addEventListener("change", refresh);
-
-	return () => query.removeEventListener("change", refresh);
-}
-
 export function StudentScheduleSkeleton() {
 	return <ReadOnlyScheduleCalendar preview />;
 }
@@ -113,11 +105,7 @@ export function ReadOnlyScheduleCalendar({ preview = false }: { preview?: boolea
 		date: string;
 	} | null>(null);
 
-	const phone = useSyncExternalStore(
-		subscribeToWidth,
-		() => window.matchMedia(phoneQuery).matches,
-		() => false,
-	);
+	const phone = usePhone();
 
 	const [selectedShift, setSelectedShift] = useState<Shift | null>(null);
 

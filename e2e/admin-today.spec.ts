@@ -21,13 +21,14 @@ test("an admin approves one signup and rejects another from Today, and Undo keep
 
 	const queue = page.getByRole("region", { name: title });
 	await expect(queue.getByRole("listitem")).toHaveCount(2);
-	await expect(queue.getByText("0/3 → 1/3")).toHaveCount(2);
+	await expect(page.getByRole("button", { name: /Need staff this week/ })).toBeVisible();
+	await expect(queue.getByText("1 of 3 spots filled after approval")).toHaveCount(2);
 
 	await expectMobileBasics(page);
 
 	await queue.getByRole("button", { name: `Approve ${approved.name}` }).click();
 	await expect(queue.getByRole("listitem")).toHaveCount(1);
-	await expect(queue.getByText("1/3 → 2/3")).toBeVisible();
+	await expect(queue.getByText("2 of 3 spots filled after approval")).toBeVisible();
 
 	await queue.getByRole("button", { name: `Reject ${rejected.name}` }).click();
 	await expect(queue).toBeHidden();

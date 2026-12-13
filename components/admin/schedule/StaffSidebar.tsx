@@ -80,10 +80,10 @@ export function StaffSidebar({
 							key={staff._id}
 							data-testid={testIds.staffMember}
 							onPointerDown={(e) => onPointerDown(e, staff)}
-							className={`flex touch-none select-none items-center gap-2 p-3 rounded-lg border ${staff.color} cursor-grab active:cursor-grabbing hover:scale-[1.02] transition-transform`}
+							className={`flex touch-none select-none items-center gap-2 p-3 rounded-lg border ${staff.color} cursor-grab active:cursor-grabbing motion-safe:hover:scale-[1.02] motion-safe:transition-transform`}
 						>
 							<GripVertical className="h-4 w-4 text-muted-foreground" />
-							<div className="flex-1">
+							<div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
 								<div className="text-sm font-medium">{staff.name}</div>
 								<div className="text-xs text-muted-foreground">
 									{hours === 0
@@ -94,7 +94,7 @@ export function StaffSidebar({
 							<Button
 								variant="ghost"
 								size="icon"
-								className="size-9 shrink-0"
+								className="size-11 shrink-0"
 								aria-label={`Add a shift for ${staff.name}`}
 								onPointerDown={(e) => e.stopPropagation()}
 								onClick={() => onAddShift(staff)}
