@@ -36,6 +36,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
       }}
       style={style}
       mobileOffset={{ bottom: "calc(5rem + env(safe-area-inset-bottom))" }}
+      toastOptions={{ actionButtonStyle: { minHeight: 44, minWidth: 44 } }}
       {...props}
     />
   )
