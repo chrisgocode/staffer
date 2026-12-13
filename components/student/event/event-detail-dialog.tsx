@@ -1,5 +1,7 @@
 "use client";
 
+import { EventFitNote } from "./event-fit-note";
+
 import { useMutation, useQuery } from "convex/react";
 import { Calendar, Clock, MapPin, Users } from "lucide-react";
 import { useReducer, useState } from "react";
@@ -20,6 +22,7 @@ import {
 	type SubmissionProblem,
 } from "@/lib/event-dialog-mode";
 import type { Event } from "@/lib/types";
+import type { Timeslot } from "@/lib/timeslots";
 import { AvailabilityForm, EventRoster, YourSignup } from "./event-signup-sections";
 
 const submissionProblems = {
@@ -212,6 +215,9 @@ export function EventDetailDialog({ event, open, onOpenChange }: EventDetailDial
 					</span>
 				</div>
 
+				<SignupFit event={event} student={viewer.isStudent} past={past}
+					form={view.showsAvailabilityForm} dialog={dialog} signup={existingSignup} />
+
 				{view.showsAvailabilityForm && (
 					<AvailabilityForm
 						specific={dialog.specific}
@@ -294,4 +300,18 @@ function SignupFooter({
 			</div>
 		</div>
 	);
+}
+
+function SignupFit({ event, student, past, form, dialog, signup }: {
+	event: Event;
+	student: boolean;
+	past: boolean;
+	form: boolean;
+	dialog: ReturnType<typeof initialEventDialogState>;
+	signup?: { timeslots: Timeslot[] };
+}) {
+	if (!student || past) return null;
+	const draft = dialog.specific ? dialog.timeslots : [];
+
+	return <EventFitNote event={event} slots={form ? draft : signup?.timeslots ?? []} />;
 }
