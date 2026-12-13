@@ -122,3 +122,87 @@ test("New York midnight starts the next day, skipping ended slots and pending re
 		coworkers: ["Nora"],
 	});
 });
+
+test("event fit clips class and confirmed work to the event and ignores pending and adjacent work", async () => {
+	const t = newBackend();
+	const admin = await signIn(t, { name: "Avery Morgan", role: "ADMIN" });
+	const student = await studentWithClasses(t, "Jordan Lee", [{}, { dates: "1/20 - 2/28" }]);
+	await createSemester(t);
+	const date = "2026-03-09";
+	const eventId = await createEvent(t, admin.userId, { date, startTime: "13:00", endTime: "16:00" });
+	const other = await createEvent(t, admin.userId, { date, startTime: "13:00", endTime: "17:00" });
+	await createSignup(t, { student, eventId: other, status: "SCHEDULED", timeslots: [
+		{ startTime: "15:30", endTime: "16:30" },
+		{ startTime: "16:30", endTime: "17:00" },
+	] });
+	await createSignup(t, { student, eventId, status: "SCHEDULED", timeslots: [] });
+	const pending = await createEvent(t, admin.userId, { date, startTime: "13:00", endTime: "16:00" });
+	await createSignup(t, { student, eventId: pending, status: "PENDING", timeslots: [] });
+	await publishSchedule(admin, { shifts: [
+		{ userId: student.userId, dayOfWeek: 0, startTime: "16:00", endTime: "17:00" },
+	] });
+	expect(await student.as.query(api.upcomingWork.getMyEventFit, { eventId })).toEqual({
+		scheduleKnown: true,
+		overlaps: [
+			{ source: "class", startTime: "13:00", endTime: "13:45" },
+			{ source: "work", startTime: "15:30", endTime: "16:00" },
+		],
+	});
+	expect(await admin.as.query(api.upcomingWork.getMyEventFit, { eventId })).toBeNull();
+});
+
+test("a missing schedule stays unknown even when preferences are available", async () => {
+	const t = newBackend();
+	const admin = await signIn(t, { name: "Avery Morgan", role: "ADMIN" });
+	const student = await signIn(t, { name: "Jordan Lee", role: "STUDENT" });
+	await createSemester(t);
+	const eventId = await createEvent(t, admin.userId, { date: "2026-03-10", startTime: "09:00", endTime: "11:00" });
+	const fit = () => student.as.query(api.upcomingWork.getMyEventFit, { eventId });
+	expect(await fit()).toEqual({ scheduleKnown: false, overlaps: [] });
+	const open = { isFullDayOff: false, timeBlocks: [] };
+	await t.run((ctx) => ctx.db.patch("users", student.userId, {
+		preferences: { schedule: { "Spring 2026": {
+			monday: open, tuesday: { ...open, isFullDayOff: true }, wednesday: open,
+			thursday: open, friday: open,
+		} } },
+	}));
+	expect(await fit()).toEqual({ scheduleKnown: false, overlaps: [
+		{ source: "preference", startTime: "09:00", endTime: "11:00" },
+	] });
+	const peer = await studentWithClasses(t, "Sam Park");
+	expect(await peer.as.query(api.upcomingWork.getMyEventFit, { eventId })).toEqual({
+		scheduleKnown: true, overlaps: [],
+	});
+});
+
+test("a Tuesday substitution follows Monday classes and shifts while preferences follow Tuesday", async () => {
+	const t = newBackend();
+	const admin = await signIn(t, { name: "Avery Morgan", role: "ADMIN" });
+	const student = await studentWithClasses(t, "Jordan Lee");
+	await createSemester(t);
+	const date = "2026-02-17";
+	const eventId = await createEvent(t, admin.userId, { date, startTime: "12:00", endTime: "15:00" });
+	await publishSchedule(admin, { shifts: [
+		{ userId: student.userId, dayOfWeek: 0, startTime: "14:00", endTime: "16:00" },
+	] });
+	const open = { isFullDayOff: false, timeBlocks: [] };
+	await t.run(async (ctx) => {
+		await ctx.db.insert("holidays", {
+			date, isSubstitution: true, isMonday: false, name: "Monday schedule", scrapedAt: 0,
+		});
+		await ctx.db.patch("users", student.userId, {
+			preferences: { schedule: { "Spring 2026": {
+				monday: open, tuesday: { ...open, timeBlocks: [{ start: "11:30", end: "12:15" }] },
+				wednesday: open, thursday: open, friday: open,
+			} } },
+		});
+	});
+	expect(await student.as.query(api.upcomingWork.getMyEventFit, { eventId })).toEqual({
+		scheduleKnown: true,
+		overlaps: [
+			{ source: "preference", startTime: "12:00", endTime: "12:15" },
+			{ source: "class", startTime: "12:30", endTime: "13:45" },
+			{ source: "work", startTime: "14:00", endTime: "15:00" },
+		],
+	});
+});
