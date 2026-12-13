@@ -21,6 +21,12 @@ test("a published shift appears on Home with its countdown and calendar feed", a
 		})),
 	});
 	await expect(page.getByText("2:00 PM – 5:00 PM")).toBeVisible();
+	await expect(page.getByText("2:00 PM – 5:00 PM")).toBeInViewport({ ratio: 1 });
+	const setup = page.getByRole("button", { name: /Get ready to be scheduled/ });
+	await expect(setup).toHaveAttribute("aria-expanded", "false");
+	await setup.click();
+	await expect(page.getByRole("link", { name: "Upload your class schedule" })).toBeVisible();
+	await setup.click();
 	await expect(page.getByText(/^(In \d|Now ·|Tomorrow)/)).toBeVisible();
 
 	if (test.info().project.name === "phone") await expectMobileBasics(page);
