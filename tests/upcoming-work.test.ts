@@ -206,3 +206,26 @@ test("a Tuesday substitution follows Monday classes and shifts while preferences
 		],
 	});
 });
+
+test("the fit filter only offers open, unrequested whole events with known availability and counts what blocks the rest", async () => {
+	setNewYorkTime("2026-03-09 07:00 New York");
+	const t = newBackend();
+	const admin = await signIn(t, { name: "Avery Morgan", role: "ADMIN" });
+	const student = await studentWithClasses(t, "Jordan Lee");
+	await createSemester(t);
+	const date = "2026-03-09";
+	const clear = await createEvent(t, admin.userId, { date, startTime: "09:00", endTime: "12:30" });
+	await createEvent(t, admin.userId, { date, startTime: "12:00", endTime: "14:00" });
+	await createEvent(t, admin.userId, { date, spotsAvailable: 0 });
+	const pending = await createEvent(t, admin.userId, { date, startTime: "08:00", endTime: "09:00" });
+	await createSignup(t, { student, eventId: pending, status: "PENDING" });
+	const query = api.upcomingWork.listMyFits;
+	expect(await student.as.query(query, {})).toEqual({
+		ids: [clear], unknown: false, blocked: { class: 1, preference: 0, work: 0 },
+	});
+	const peer = await signIn(t, { name: "Sam Park", role: "STUDENT" });
+	expect(await peer.as.query(query, {})).toEqual({
+		ids: [], unknown: true, blocked: { class: 0, preference: 0, work: 0 },
+	});
+	expect(await admin.as.query(query, {})).toBeNull();
+});
