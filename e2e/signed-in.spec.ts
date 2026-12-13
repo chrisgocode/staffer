@@ -140,3 +140,18 @@ for (const role of ["eventManager", "admin"] as const) {
 		await expectMobileBasics(page);
 	});
 }
+
+test.describe("on a device far from New York", () => {
+	test.use({ timezoneId: "Pacific/Kiritimati" });
+
+	test("the events calendar opens on today in New York", async ({ signIn }) => {
+		const admin = await signIn("admin");
+		const { page } = await signIn("student");
+		const title = `Coffee Hour ${randomUUID().slice(0, 8)}`;
+
+		await seedEvent(admin.email, { title, daysFromToday: 0, startTime: "10:00", endTime: "11:00" });
+		await page.goto("/student/events");
+
+		await expect(page.getByRole("button", { name: new RegExp(`^${title} from`) }).first()).toBeVisible();
+	});
+});
