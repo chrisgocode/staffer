@@ -58,6 +58,7 @@ test("scrolling the Events page collapses its large title into the top bar", asy
 	const title = `Open House ${randomUUID().slice(0, 8)}`;
 
 	await seedEvent(manager.email, { title });
+	await seedEvent(manager.email, { title: title + " afternoon", daysFromToday: 8 });
 
 	const { page } = await signIn("student");
 

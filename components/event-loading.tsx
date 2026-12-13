@@ -1,5 +1,8 @@
 "use client";
 
+import { PhoneAgenda } from "@/components/student/event/phone-agenda";
+import { usePhone } from "@/hooks/use-phone";
+
 import { ArrowLeft, ChevronRight, Edit, Trash2 } from "lucide-react";
 import { ManagedEventsHeader } from "@/components/admin/event/managed-events-header";
 import { EventCalendar } from "@/components/event-calendar";
@@ -96,6 +99,17 @@ export function EventsSkeleton({
 	enlarged?: boolean;
 	view?: "month" | "week";
 }) {
+	const phone = usePhone();
+
+	if (phone && !managed) {
+		return (
+			<LoadingRegion>
+				<PhoneAgenda events={[]} signups={[]} onOpen={() => undefined}
+					preview={<EventList managed={false} enlarged={false} />} />
+			</LoadingRegion>
+		);
+	}
+
 	return (
 		<LoadingRegion className="space-y-6">
 			{managed ? <ManagedEventsHeader /> : <p className="text-muted-foreground">Sign up for Newbury Center events!</p>}

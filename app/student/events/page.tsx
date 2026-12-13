@@ -1,5 +1,8 @@
 "use client";
 
+import { PhoneAgenda } from "@/components/student/event/phone-agenda";
+import { usePhone } from "@/hooks/use-phone";
+
 import { EventsSkeleton } from "@/components/event-loading";
 import { useQuery } from "convex/react";
 import { useSheetUrl } from "@/hooks/use-sheet-url";
@@ -14,6 +17,7 @@ import type { Event } from "@/lib/types";
 export default function StudentEventsPage() {
 	const { value: eventId, openSheet, closeSheet } = useSheetUrl("event");
 
+	const phone = usePhone();
 	const user = useQuery(api.users.getCurrentUser);
 
 	const rawEvents = useQuery(api.events.listEvents, {});
@@ -60,51 +64,60 @@ export default function StudentEventsPage() {
 
 	return (
 		<>
-			<p className="mb-6 text-muted-foreground">Sign up for Newbury Center events!</p>
-			{isCalendarEnlarged ? (
-				<div className="space-y-6">
-					<div className="w-full">
-						<EventCalendar
-							events={events}
-							onEventClick={handleEventClick}
-							isEnlarged={isCalendarEnlarged}
-							onEnlargeToggle={handleEnlargeToggle}
-							eventSignups={eventSignups}
-							view={calendarView}
-							onViewChange={handleViewChange}
-						/>
-					</div>
-					<div className="w-full">
-						<UpcomingEventsList
-							events={events}
-							signups={userSignups}
-							onEventClick={handleEventClick}
-							isEnlarged={isCalendarEnlarged}
-						/>
-					</div>
-				</div>
+			{phone ? (
+				<PhoneAgenda events={events} signups={userSignups} onOpen={handleEventClick}
+					calendar={<EventCalendar events={events} onEventClick={handleEventClick}
+						eventSignups={eventSignups} view={calendarView} onViewChange={handleViewChange} />}
+				/>
 			) : (
-				<div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-					<div className="lg:col-span-2">
-						<EventCalendar
-							events={events}
-							onEventClick={handleEventClick}
-							isEnlarged={isCalendarEnlarged}
-							onEnlargeToggle={handleEnlargeToggle}
-							eventSignups={eventSignups}
-							view={calendarView}
-							onViewChange={handleViewChange}
-						/>
-					</div>
-					<div>
-						<UpcomingEventsList
-							events={events}
-							signups={userSignups}
-							onEventClick={handleEventClick}
-							isEnlarged={isCalendarEnlarged}
-						/>
-					</div>
-				</div>
+				<>
+					<p className="mb-6 text-muted-foreground">Sign up for Newbury Center events!</p>
+					{isCalendarEnlarged ? (
+						<div className="space-y-6">
+							<div className="w-full">
+								<EventCalendar
+									events={events}
+									onEventClick={handleEventClick}
+									isEnlarged={isCalendarEnlarged}
+									onEnlargeToggle={handleEnlargeToggle}
+									eventSignups={eventSignups}
+									view={calendarView}
+									onViewChange={handleViewChange}
+								/>
+							</div>
+							<div className="w-full">
+								<UpcomingEventsList
+									events={events}
+									signups={userSignups}
+									onEventClick={handleEventClick}
+									isEnlarged={isCalendarEnlarged}
+								/>
+							</div>
+						</div>
+					) : (
+						<div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+							<div className="lg:col-span-2">
+								<EventCalendar
+									events={events}
+									onEventClick={handleEventClick}
+									isEnlarged={isCalendarEnlarged}
+									onEnlargeToggle={handleEnlargeToggle}
+									eventSignups={eventSignups}
+									view={calendarView}
+									onViewChange={handleViewChange}
+								/>
+							</div>
+							<div>
+								<UpcomingEventsList
+									events={events}
+									signups={userSignups}
+									onEventClick={handleEventClick}
+									isEnlarged={isCalendarEnlarged}
+								/>
+							</div>
+						</div>
+					)}
+				</>
 			)}
 			<EventDetailDialog
 				key={eventId}
