@@ -43,13 +43,11 @@ export const deliver = internalAction({
 	},
 });
 
-export const sendTest = internalAction({
-	args: { userId: v.id("users") },
+export const confirm = internalAction({
+	args: { endpoint: v.string(), p256dh: v.string(), auth: v.string() },
 	returns: v.null(),
-	handler: async (ctx, { userId }) => {
-		const devices = await ctx.runQuery(internal.push.devicesFor, { userId });
-
-		await sendAll(ctx, devices, { title: "Notifications are on", body: "This device will get signup, schedule and coverage updates.", url: "/", tag: "test" });
+	handler: async (ctx, device) => {
+		await sendAll(ctx, [device], { title: "Notifications are on", body: "This device will get signup, schedule and coverage updates.", url: "/", tag: "confirm" });
 
 		return null;
 	},

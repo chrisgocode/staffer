@@ -80,7 +80,7 @@ test("a notification queues a push after the undo window, only for people with a
 	const notifications = await t.run(async (ctx) => await ctx.db.query("notifications").collect());
 	const mine = notifications.find((item) => item.userId === student.userId);
 
-	expect(await queuedPushes(t)).toEqual([{
+	expect((await queuedPushes(t)).filter(({ name }) => name === "pushNode:deliver")).toEqual([{
 		name: "pushNode:deliver",
 		seconds: 15,
 		args: [{ notificationId: mine?._id, createdAt: mine?.createdAt }],
@@ -108,11 +108,14 @@ test("a push carries the inbox message and is dropped once the notification is r
 	expect(await due(notification.createdAt)).toBeNull();
 });
 
-test("a test push goes out right away to the signed-in person's devices", async () => {
-	const { t, student } = await setup();
+test("a newly added device gets one confirmation, and opening the app again sends nothing", async () => {
+	const { t, admin, student } = await setup();
+	const confirmation = { name: "pushNode:confirm", seconds: 0, args: [{ endpoint: iphone.endpoint, ...iphone.keys }] };
 
-	expect(await rejectionOf(student.as.mutation(api.push.sendTest, {}))).toBe("Turn on notifications on this device first");
 	await student.as.mutation(api.push.subscribe, iphone);
-	await student.as.mutation(api.push.sendTest, {});
-	expect(await queuedPushes(t)).toEqual([{ name: "pushNode:sendTest", seconds: 0, args: [{ userId: student.userId }] }]);
+	await student.as.mutation(api.push.subscribe, iphone);
+	expect(await queuedPushes(t)).toEqual([confirmation]);
+
+	await admin.as.mutation(api.push.subscribe, iphone);
+	expect(await queuedPushes(t)).toEqual([confirmation, confirmation]);
 });

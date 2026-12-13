@@ -1,4 +1,4 @@
-import { ConvexError, v } from "convex/values";
+import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery, mutation, type MutationCtx, query, type QueryCtx } from "./_generated/server";
@@ -39,8 +39,12 @@ export const subscribe = mutation({
 		const { user } = await requireActiveUser(ctx);
 		const existing = await deviceAt(ctx, endpoint);
 
+		if (existing?.userId === user._id) return null;
+
 		if (existing) await ctx.db.patch("pushSubscriptions", existing._id, { userId: user._id, ...keys });
 		else await ctx.db.insert("pushSubscriptions", { userId: user._id, endpoint, ...keys, createdAt: Date.now() });
+
+		await ctx.scheduler.runAfter(0, internal.pushNode.confirm, { endpoint, ...keys });
 
 		return null;
 	},
@@ -59,20 +63,6 @@ export const unsubscribe = mutation({
 	},
 });
 
-export const sendTest = mutation({
-	args: {},
-	returns: v.null(),
-	handler: async (ctx) => {
-		const { user } = await requireActiveUser(ctx);
-
-		if ((await devicesOf(ctx, user._id)).length === 0) throw new ConvexError("Turn on notifications on this device first");
-
-		await ctx.scheduler.runAfter(0, internal.pushNode.sendTest, { userId: user._id });
-
-		return null;
-	},
-});
-
 export const due = internalQuery({
 	args: { notificationId: v.id("notifications"), createdAt: v.number() },
 	returns: v.union(v.null(), v.object({ message: pushMessage, devices: v.array(device) })),
@@ -86,12 +76,6 @@ export const due = internalQuery({
 
 		return { message: { title, body, url, tag: `${kind}:${subject}` }, devices: devices.map(({ endpoint, p256dh, auth }) => ({ endpoint, p256dh, auth })) };
 	},
-});
-
-export const devicesFor = internalQuery({
-	args: { userId: v.id("users") },
-	returns: v.array(device),
-	handler: async (ctx, { userId }) => (await devicesOf(ctx, userId)).map(({ endpoint, p256dh, auth }) => ({ endpoint, p256dh, auth })),
 });
 
 export const forgetDevice = internalMutation({

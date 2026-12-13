@@ -5,6 +5,7 @@ import type { FunctionReturnType } from "convex/server";
 import { ArrowLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { AdminProfileCard } from "@/components/admin/settings/admin-profile-card";
+import { NotificationSettings } from "@/components/notification-settings";
 import { Button } from "@/components/ui/button";
 import type { api } from "@/convex/_generated/api";
 
@@ -34,6 +35,8 @@ export function AdminSettings({
 			</div>
 
 			<AdminProfileCard user={user ?? { name: "", email: "" }} />
+
+			{user && <NotificationSettings />}
 		</div>
 	);
 }

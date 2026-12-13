@@ -12,6 +12,35 @@ type Device = {
 
 const unchanging = () => () => undefined;
 
+const INVITE_DISMISSED_KEY = "push-invite-dismissed";
+const inviteListeners = new Set<() => void>();
+
+function watchInvite(listener: () => void) {
+	inviteListeners.add(listener);
+
+	return () => {
+		inviteListeners.delete(listener);
+	};
+}
+
+function inviteDismissed() {
+	try {
+		return localStorage.getItem(INVITE_DISMISSED_KEY) === "true";
+	} catch {
+		return true;
+	}
+}
+
+function dismissInvite() {
+	try {
+		localStorage.setItem(INVITE_DISMISSED_KEY, "true");
+	} catch (error) {
+		console.warn("Could not remember that the notifications invite was dismissed", error);
+	}
+
+	for (const listener of inviteListeners) listener();
+}
+
 function standalone() {
 	return matchMedia("(display-mode: standalone)").matches || ("standalone" in navigator && navigator.standalone === true);
 }
@@ -29,6 +58,7 @@ export function usePushDevice() {
 
 	const ios = useSyncExternalStore(unchanging, () => onIos(navigator), () => false);
 	const installed = useSyncExternalStore(unchanging, standalone, () => false);
+	const dismissed = useSyncExternalStore(watchInvite, inviteDismissed, () => true);
 
 	useEffect(() => {
 		if (!pushSupported()) return;
@@ -55,6 +85,8 @@ export function usePushDevice() {
 	const turnOn = async () => {
 		if (!device || key === undefined || key === null) return;
 
+		dismissInvite();
+
 		try {
 			setProblem("");
 			const subscription = await device.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: applicationServerKey(key) });
@@ -77,5 +109,5 @@ export function usePushDevice() {
 		setDevice({ ...device, subscription: null });
 	};
 
-	return { state, problem, turnOn, turnOff };
+	return { state, problem, invited: state === "off" && !dismissed, dismissInvite, turnOn, turnOff };
 }

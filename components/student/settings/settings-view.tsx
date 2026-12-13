@@ -6,6 +6,7 @@ import { CalendarFeedSection } from "@/components/student/settings/calendar-feed
 import { ClassScheduleSection } from "@/components/student/settings/class-schedule-section";
 import { SchedulePreferencesSection } from "@/components/student/settings/schedule-preferences-section";
 import { StudentProfileSection } from "@/components/student/settings/student-profile-section";
+import { NotificationSettings } from "@/components/notification-settings";
 import { InsetSection } from "@/components/ui/inset-section";
 import type { api } from "@/convex/_generated/api";
 
@@ -53,6 +54,8 @@ export function StudentSettings({
 			>
 				<CalendarFeedSection calendarUrl={calendarUrl} />
 			</InsetSection>
+
+			{user && <NotificationSettings />}
 		</div>
 	);
 }
