@@ -3,6 +3,17 @@ import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import { checklistStepValidator, scheduleStatusValidator, scheduleValidator } from "./schedule/state";
 
+export const notificationKind = v.union(
+	v.literal("signupApproved"),
+	v.literal("signupRejected"),
+	v.literal("signupRemoved"),
+	v.literal("signupCancelled"),
+	v.literal("eventChanged"),
+	v.literal("eventCancelled"),
+	v.literal("schedulePublished"),
+	v.literal("scheduleUploadRejected"),
+);
+
 const roleValidator = v.union(v.literal("ADMIN"), v.literal("STUDENT"));
 
 export default defineSchema({
@@ -196,16 +207,7 @@ export default defineSchema({
 
 	notifications: defineTable({
 		userId: v.id("users"),
-		kind: v.union(
-			v.literal("signupApproved"),
-			v.literal("signupRejected"),
-			v.literal("signupRemoved"),
-			v.literal("signupCancelled"),
-			v.literal("eventChanged"),
-			v.literal("eventCancelled"),
-			v.literal("schedulePublished"),
-			v.literal("scheduleUploadRejected"),
-		),
+		kind: notificationKind,
 		subject: v.string(),
 		title: v.string(),
 		body: v.string(),

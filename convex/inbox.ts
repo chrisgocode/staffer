@@ -3,6 +3,7 @@ import { formatTimeRange } from "../lib/date-utils";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, type MutationCtx, query } from "./_generated/server";
 import { getUserAccess, requireActiveUser } from "./permissions";
+import { notificationKind } from "./schema";
 
 type Notification = Doc<"notifications">;
 
@@ -80,7 +81,7 @@ export async function tellStudentAboutSignup(
 
 const item = v.object({
 	_id: v.id("notifications"),
-	kind: v.string(),
+	kind: notificationKind,
 	title: v.string(),
 	body: v.string(),
 	url: v.string(),
