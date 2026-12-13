@@ -4,7 +4,7 @@ import { getBlockedRangesFromPreferences, getClassBlockedRanges, classMeetsDurin
 import { newYorkMinute } from "../lib/next-up";
 import { shiftsForDate } from "../lib/read-only-schedule";
 import type { Timeslot } from "../lib/timeslots";
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { query, type QueryCtx } from "./_generated/server";
 import { getActiveIdentity } from "./permissions";
 import { listPublishedSchedules } from "./schedule/status";
@@ -187,17 +187,28 @@ export const getMyEventFit = query({
 		const event = await ctx.db.get("events", eventId);
 
 		if (!event) return null;
-		const { user } = identity;
+		const lookup = await availabilityFor(ctx, identity.user, [event.date]);
+
+		return lookup.fit(event);
+	},
+});
+
+export async function availabilityFor(ctx: QueryCtx, user: Doc<"users">, dates: string[]) {
+	const range = { dates, userId: user._id, includePeers: false };
+
+	const [shifts, signups, terms, days] = await Promise.all([
+		shiftsInWindow(ctx, range),
+		signupsInWindow(ctx, range),
+		ctx.db.query("semesters").collect(),
+		Promise.all(dates.map(async (date) => [date, await classDayOf(ctx, date)] as const)),
+	]);
+
+	const classDays = new Map(days);
+	const workItems = [...shifts, ...signups];
+
+	function fit(event: Doc<"events">) {
 		const { date } = event;
-		const range = { dates: [date], userId: user._id, includePeers: false };
-
-		const [shifts, signups, terms, classDay] = await Promise.all([
-			shiftsInWindow(ctx, range),
-			signupsInWindow(ctx, range),
-			ctx.db.query("semesters").collect(),
-			classDayOf(ctx, date),
-		]);
-
+		const classDay = classDays.get(date) ?? null;
 		const term = terms.find((s) => s.startDate <= date && date <= s.endDate);
 		const classes = user.schedule?.current?.classes;
 
@@ -209,8 +220,8 @@ export const getMyEventFit = query({
 			user.preferences?.schedule, term.semester, weekdayIndexOf(date),
 		) : [];
 
-		const confirmed = [...shifts, ...signups].flatMap((item) =>
-			item.status === "SCHEDULED" && item.eventId !== eventId
+		const confirmed = workItems.flatMap((item) =>
+			item.date === date && item.status === "SCHEDULED" && item.eventId !== event._id
 				? [{ ...item, source: "work" as const }]
 				: [],
 		);
@@ -220,5 +231,40 @@ export const getMyEventFit = query({
 				classes.some((meeting) => classMeetsDuringSemester(meeting.dates, term))),
 			overlaps: affectedTimes(event, [...meetings, ...preferences, ...confirmed]),
 		};
+	}
+
+	return { fit, workItems };
+}
+
+export const listMyFits = query({
+	args: { refreshDate: v.optional(v.string()) },
+	returns: v.union(v.null(), v.object({ ids: v.array(v.id("events")), unknown: v.boolean() })),
+	handler: async (ctx) => {
+		const identity = await getActiveIdentity(ctx);
+
+		if (identity?.access.role !== "STUDENT") return null;
+		const now = newYorkMinute();
+
+		const events = await ctx.db.query("events")
+			.withIndex("by_date", (q) => q.gte("date", now.slice(0, 10))).collect();
+
+		const open = events.filter((event) => event.spotsAvailable > 0 && event.date + "T" + event.endTime > now);
+
+		if (!open.length) return { ids: [], unknown: false };
+		const dates = [...new Set(open.map((event) => event.date))].toSorted();
+		const lookup = await availabilityFor(ctx, identity.user, dates);
+		const requested = new Set(lookup.workItems.map((item) => item.eventId));
+		const ids: Id<"events">[] = [];
+		let unknown = false;
+
+		for (const event of open) {
+			if (requested.has(event._id)) continue;
+			const result = lookup.fit(event);
+
+			if (!result.scheduleKnown) unknown = true;
+			else if (!result.overlaps.length) ids.push(event._id);
+		}
+
+		return { ids, unknown };
 	},
 });
