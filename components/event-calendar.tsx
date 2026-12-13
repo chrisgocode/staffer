@@ -21,7 +21,8 @@ import {
 } from "@/lib/event-calendar";
 import type { Event } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { formatTime, formatTimeRange } from "@/lib/date-utils";
+import { formatTime, formatTimeRange, parseLocalDate } from "@/lib/date-utils";
+import { dateInNewYork } from "@/lib/read-only-schedule";
 
 type CalendarEventSignup = {
 	_id: Id<"signups">;
@@ -75,8 +76,8 @@ export function EventCalendar({
 	view: desktopView,
 	onViewChange,
 }: EventCalendarProps) {
-	const [currentDate, setCurrentDate] = useState(() => new Date());
-	const [today] = useState(() => formatCalendarDate(new Date()));
+	const [today] = useState(() => dateInNewYork());
+	const [currentDate, setCurrentDate] = useState(() => parseLocalDate(today));
 	const [mobileView, setMobileView] = useState<"day" | "week">("day");
 
 	const year = currentDate.getFullYear();

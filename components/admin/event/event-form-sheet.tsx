@@ -2,7 +2,7 @@
 
 import { useMutation } from "convex/react";
 import type React from "react";
-import { useReducer, useId } from "react";
+import { useReducer, useId, useState } from "react";
 import { getConvexErrorMessage } from "@/lib/convex-error";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -39,16 +39,19 @@ export function EventFormSheet({
 	);
 
 	const view = eventFormView(form);
+	const [problem, setProblem] = useState<string | null>(null);
 
 	const handleSubmit = (e: React.SubmitEvent<HTMLFormElement>) => {
 		e.preventDefault();
 
 		if (!view.canSubmit) return;
 
+		setProblem(null);
+
 		const submission = eventFormSubmission(form.values);
 
 		if (submission.kind === "invalid") {
-			toast.error(submission.message);
+			setProblem(submission.message);
 
 			return;
 		}
@@ -61,12 +64,12 @@ export function EventFormSheet({
 
 		request.then(
 			() => {
-				toast.success(event ? "Event Updated" : "Event Created");
+				if (!event) toast.success("Event created", { description: submission.event.title });
 				dispatch({ type: "saveAccepted" });
 				onClose();
 			},
 			(cause: unknown) => {
-				toast.error(getConvexErrorMessage(cause, "Failed to save event"));
+				setProblem(getConvexErrorMessage(cause, "Couldn't save the event. Try again."));
 				dispatch({ type: "saveRejected" });
 			},
 		);
@@ -83,6 +86,12 @@ export function EventFormSheet({
 				if (!next && view.canDismiss) onClose();
 			}}
 			footer={
+				<div className="space-y-3">
+				{problem && (
+					<p role="alert" className="text-sm text-danger">
+						{problem}
+					</p>
+				)}
 				<div className="flex gap-3">
 					<Button type="submit" form={id} className="flex-1" disabled={!view.canSubmit}>
 						{view.isSaving ? "Saving…" : label}
@@ -95,6 +104,7 @@ export function EventFormSheet({
 					>
 						Cancel
 					</Button>
+				</div>
 				</div>
 			}
 		>

@@ -4,7 +4,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useMutation, useQuery } from "convex/react";
 import { AlertCircleIcon, FileText, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
 	AlertDialog,
@@ -56,6 +55,9 @@ function ScheduleFileLink() {
 	);
 }
 
+const NOT_A_PDF = "That file isn't a PDF. Upload the PDF from Student Link.";
+const TOO_LARGE = "That file is over 1 MB. Upload a smaller PDF.";
+
 export function ClassScheduleSection({
 	schedule,
 }: {
@@ -65,20 +67,23 @@ export function ClassScheduleSection({
 	const uploadSchedule = useMutation(api.users.uploadSchedule);
 	const deleteSchedule = useMutation(api.users.deleteSchedule);
 	const [isUploadingSchedule, setIsUploadingSchedule] = useState(false);
+	const [problem, setProblem] = useState<string | null>(null);
 
 	const handleScheduleUpload = async (files: File[]) => {
 		const file = files.at(0);
 
 		if (!file) return;
 
+		setProblem(null);
+
 		if (file.type !== "application/pdf") {
-			toast.error("Invalid file type. Please upload a PDF file.");
+			setProblem(NOT_A_PDF);
 
 			return;
 		}
 
 		if (file.size > MAX_SCHEDULE_BYTES) {
-			toast.error("File size exceeds 1MB. Please upload a smaller file.");
+			setProblem(TOO_LARGE);
 
 			return;
 		}
@@ -104,32 +109,30 @@ export function ClassScheduleSection({
 			};
 
 			await uploadSchedule({ storageId, filename: file.name });
-
-			toast.success("Schedule uploaded. Reading your classes…");
 		} catch (error) {
 			console.error(error);
-			toast.error(
-				getConvexErrorMessage(error, "Failed to upload schedule. Please try again."),
-			);
+			setProblem(getConvexErrorMessage(error, "Couldn't upload your schedule. Try again."));
 		} finally {
 			setIsUploadingSchedule(false);
 		}
 	};
 
 	const handleScheduleDelete = async () => {
+		setProblem(null);
+
 		try {
 			await deleteSchedule();
-			toast.success("Schedule deleted successfully!");
 		} catch (error) {
 			console.error(error);
-			toast.error("Failed to delete schedule. Please try again.");
+			setProblem("Couldn't delete your schedule. Try again.");
 		}
 	};
 
 	return (
 		<>
 			{schedule?.current ? (
-				<div className="flex items-center gap-3 p-4">
+				<div className="space-y-2 p-4">
+				<div className="flex items-center gap-3">
 					<FileText className="size-5 shrink-0 text-muted-foreground" aria-hidden />
 					<span className="min-w-0 flex-1 truncate text-sm font-medium">
 						{schedule.current.filename || "schedule.pdf"}
@@ -161,6 +164,12 @@ export function ClassScheduleSection({
 						</AlertDialogContent>
 					</AlertDialog>
 				</div>
+				{problem && (
+					<p role="alert" className="text-sm text-danger">
+						{problem}
+					</p>
+				)}
+				</div>
 			) : (
 				<div className="space-y-2 p-4">
 					<Dropzone
@@ -169,14 +178,20 @@ export function ClassScheduleSection({
 						maxSize={MAX_SCHEDULE_BYTES}
 						onDrop={(files) => void handleScheduleUpload(files)}
 						disabled={isUploadingSchedule}
-						onError={(error) => {
-							toast.error(error.message);
-						}}
+						onError={(error) =>
+							setProblem(error.message.startsWith("File type") ? NOT_A_PDF : TOO_LARGE)
+						}
 					>
 						<DropzoneEmptyState />
 						<DropzoneContent />
 					</Dropzone>
-					<p className="text-xs text-muted-foreground">PDF from Student Link, up to 1 MB.</p>
+					{problem ? (
+						<p role="alert" className="text-sm text-danger">
+							{problem}
+						</p>
+					) : (
+						<p className="text-xs text-muted-foreground">PDF from Student Link, up to 1 MB.</p>
+					)}
 				</div>
 			)}
 

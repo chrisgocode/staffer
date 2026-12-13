@@ -6,6 +6,7 @@ import {
   Loader2Icon,
   OctagonXIcon,
   TriangleAlertIcon,
+  Undo2Icon,
 } from "lucide-react"
 import { useTheme } from "next-themes"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
@@ -17,9 +18,9 @@ const Toaster = ({ ...props }: ToasterProps) => {
     theme === "light" || theme === "dark" ? theme : "system"
 
   const style: React.CSSProperties & Record<`--${string}`, string> = {
-    "--normal-bg": "var(--popover)",
-    "--normal-text": "var(--popover-foreground)",
-    "--normal-border": "var(--border)",
+    "--normal-bg": "var(--surface)",
+    "--normal-text": "var(--fg)",
+    "--normal-border": "var(--line)",
     "--border-radius": "var(--radius)",
   }
 
@@ -35,9 +36,17 @@ const Toaster = ({ ...props }: ToasterProps) => {
         loading: <Loader2Icon className="size-4 animate-spin" />,
       }}
       style={style}
+      mobileOffset={{ bottom: "calc(5rem + env(safe-area-inset-bottom))" }}
       {...props}
     />
   )
 }
 
-export { Toaster }
+const undoLabel = (
+  <>
+    <Undo2Icon aria-hidden className="size-4" />
+    Undo
+  </>
+)
+
+export { Toaster, undoLabel }

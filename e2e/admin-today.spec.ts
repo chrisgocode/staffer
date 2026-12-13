@@ -31,11 +31,16 @@ test("an admin approves one signup and rejects another from Today, and Undo keep
 
 	await queue.getByRole("button", { name: `Reject ${rejected.name}` }).click();
 	await expect(queue).toBeHidden();
-	await page
-		.getByRole("listitem")
-		.filter({ hasText: `Rejected ${rejected.name}` })
-		.getByRole("button", { name: "Undo" })
-		.tap();
+
+	const undoToast = page.getByRole("listitem").filter({ hasText: `Rejected ${rejected.name}` });
+
+	await expect(undoToast).toHaveCSS("background-color", /^rgb\(/);
+
+	const toastBox = await undoToast.boundingBox();
+	const tabBarBox = await page.getByRole("navigation").filter({ visible: true }).boundingBox();
+
+	expect((toastBox?.y ?? 0) + (toastBox?.height ?? 0)).toBeLessThanOrEqual(tabBarBox?.y ?? 0);
+	await undoToast.getByRole("button", { name: "Undo" }).tap();
 	await expect(queue.getByRole("button", { name: `Reject ${rejected.name}` })).toBeVisible();
 
 	await page.reload();

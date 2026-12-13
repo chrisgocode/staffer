@@ -26,7 +26,7 @@ export function useEventManagement(eventId: Id<"events"> | undefined) {
 	const handleApprove = (signupId: Id<"signups">) => {
 		updateSignupStatus({ signupId, confirmed: true }).then(
 			() =>
-				toast.success("Signup Approved", {
+				toast.success("Signup approved", {
 					description: "The student has been scheduled for this event",
 				}),
 			(cause: unknown) =>
@@ -69,7 +69,7 @@ export function useEventManagement(eventId: Id<"events"> | undefined) {
 
 		try {
 			await deleteEvent({ eventId });
-			toast.success("Event Deleted", {
+			toast.success("Event deleted", {
 				description: "The event has been successfully deleted",
 			});
 			router.push("/admin/events");

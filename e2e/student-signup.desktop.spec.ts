@@ -59,7 +59,6 @@ test("an event link closes with Back and a whole-event request can be undone", a
 	}
 
 	await undo.click();
-	await expect(page.getByText("Signup cancelled", { exact: true })).toBeVisible();
 	await expect(upcomingEvent(page, title).getByTestId(testIds.signupStatus)).toHaveCount(
 		0,
 	);

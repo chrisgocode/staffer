@@ -280,3 +280,26 @@
     animation: pulse 2s ease-in-out infinite;
   }
 }
+
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-button]:not([data-cancel]) {
+  gap: 0.375rem;
+  height: auto;
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+  margin-right: -0.5rem;
+  padding-inline: 0.625rem;
+  border-radius: calc(var(--radius) - 2px);
+  background: transparent;
+  color: var(--accent);
+  font-size: 0.875rem;
+  font-weight: 600;
+  transition: background-color 150ms ease-out;
+}
+
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-button]:not([data-cancel]):hover {
+  background: var(--accent-soft);
+}
+
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-button]:not([data-cancel]):focus-visible {
+  box-shadow: 0 0 0 2px var(--accent);
+}

@@ -43,6 +43,6 @@ test("an admin places a shift from the staff tray and publishes the draft", asyn
 
 	await expect(page.getByText("1 unpublished change")).toBeVisible();
 	await page.getByRole("button", { name: "Publish" }).click();
-	await expect(page.getByText("Schedule published successfully!")).toBeVisible();
+	await expect(page.getByText("Schedule published", { exact: true })).toBeVisible();
 	await expect(page.getByText("1 unpublished change")).toBeHidden();
 });

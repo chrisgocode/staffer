@@ -7,6 +7,7 @@ import { CheckCircle2, Inbox, TriangleAlert } from "lucide-react";
 import { motion, useMotionValue, useReducedMotion, useTransform } from "motion/react";
 import { useReducer } from "react";
 import { toast } from "sonner";
+import { undoLabel } from "@/components/ui/sonner";
 import { Button } from "@/components/ui/button";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
@@ -28,15 +29,9 @@ const SWIPE_TO_REJECT_PX = 120;
 
 const UNDO_WINDOW_MS = 5000;
 
-const TOAST_STYLE = {
+const UNDO_TOAST = {
 	position: "top-center",
 	duration: UNDO_WINDOW_MS,
-	style: {
-		background: "var(--surface)",
-		color: "var(--fg)",
-		borderColor: "var(--line)",
-	},
-	actionButtonStyle: { minHeight: 44, minWidth: 44 },
 } as const;
 
 type QueueEvent =
@@ -165,9 +160,9 @@ export function AdminToday() {
 		const saved = confirmSignup({ signupId, confirmed: true });
 
 		const toastId = toast.success(`Approved ${studentName}`, {
-			...TOAST_STYLE,
+			...UNDO_TOAST,
 			action: {
-				label: "Undo",
+				label: undoLabel,
 				onClick: () => {
 					dispatch({ type: "restored", signupId });
 					saved
@@ -196,9 +191,9 @@ export function AdminToday() {
 		};
 
 		toast(`Rejected ${studentName}`, {
-			...TOAST_STYLE,
+			...UNDO_TOAST,
 			action: {
-				label: "Undo",
+				label: undoLabel,
 				onClick: () => {
 					undone = true;
 					putBack(signupId);
@@ -226,10 +221,10 @@ export function AdminToday() {
 				const { title, description } = bulkApprovalSummary(result);
 
 				toast.success(title, {
-					...TOAST_STYLE,
+					...UNDO_TOAST,
 					description: description ?? undefined,
 					action: {
-						label: "Undo",
+						label: undoLabel,
 						onClick: () => {
 							for (const signupId of result.approved) dispatch({ type: "restored", signupId });
 

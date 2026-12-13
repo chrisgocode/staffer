@@ -22,7 +22,7 @@ export function useDraftActions({
 
 		try {
 			await publishDraft({ semester });
-			toast.success("Schedule published successfully!");
+			toast.success("Schedule published", { description: "Students can see it now." });
 		} catch (error) {
 			console.error("Failed to publish schedule:", error);
 			toast.error(getConvexErrorMessage(error, "Failed to publish schedule"));

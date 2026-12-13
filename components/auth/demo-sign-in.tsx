@@ -2,7 +2,7 @@
 
 import { useAuthActions } from "@convex-dev/auth/react";
 import { useQuery } from "convex/react";
-import { toast } from "sonner";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
 	Card,
@@ -21,6 +21,7 @@ const demoAccounts = [
 
 export function DemoSignIn() {
 	const { signIn } = useAuthActions();
+	const [problem, setProblem] = useState<string | null>(null);
 	const enabled = useQuery(api.demoAccounts.isEnabled);
 
 	if (!enabled) return null;
@@ -30,7 +31,7 @@ export function DemoSignIn() {
 			await signIn("demo", { account });
 		} catch (error) {
 			console.error(error);
-			toast.error("Could not sign in as the demo account");
+			setProblem("Couldn't sign in to the demo account. Try again.");
 		}
 	};
 
@@ -52,6 +53,11 @@ export function DemoSignIn() {
 						{label}
 					</Button>
 				))}
+				{problem && (
+					<p role="alert" className="text-sm text-danger">
+						{problem}
+					</p>
+				)}
 			</CardContent>
 		</Card>
 	);

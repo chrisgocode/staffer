@@ -2,9 +2,10 @@
 
 import { useMutation, useQuery } from "convex/react";
 import { Calendar, Clock, MapPin, Users } from "lucide-react";
-import { useReducer } from "react";
+import { useReducer, useState } from "react";
 import { getConvexErrorMessage } from "@/lib/convex-error";
 import { toast } from "sonner";
+import { undoLabel } from "@/components/ui/sonner";
 import { Button } from "@/components/ui/button";
 import { ResponsiveSheet } from "@/components/ui/responsive-sheet";
 import { useTodayInNewYork } from "@/hooks/use-today-in-new-york";
@@ -21,20 +22,11 @@ import {
 import type { Event } from "@/lib/types";
 import { AvailabilityForm, EventRoster, YourSignup } from "./event-signup-sections";
 
-const submissionProblemToast = {
-	eventFull: {
-		title: "Event Full",
-		description: "No spots available for this event",
-	},
-	invalidTimeRange: {
-		title: "Invalid Time Range",
-		description: "Please select valid time ranges within the event hours",
-	},
-	overlappingTimeslots: {
-		title: "Overlapping Timeslots",
-		description: "Your two timeslots can't overlap",
-	},
-} satisfies Record<SubmissionProblem, { title: string; description: string }>;
+const submissionProblems = {
+	eventFull: "This event is full. No spots are left.",
+	invalidTimeRange: "Choose times within the event hours.",
+	overlappingTimeslots: "Your two timeslots can't overlap.",
+} satisfies Record<SubmissionProblem, string>;
 
 interface EventDetailDialogProps {
 	event: Event | null;
@@ -71,6 +63,8 @@ export function EventDetailDialog({ event, open, onOpenChange }: EventDetailDial
 		undefined,
 		initialEventDialogState,
 	);
+
+	const [problem, setProblem] = useState<string | null>(null);
 
 	const today = useTodayInNewYork();
 
@@ -109,13 +103,12 @@ export function EventDetailDialog({ event, open, onOpenChange }: EventDetailDial
 		if (!submission) return;
 
 		if (submission.kind === "blocked") {
-			const { title, description } = submissionProblemToast[submission.problem];
-
-			toast.error(title, { description });
+			setProblem(submissionProblems[submission.problem]);
 
 			return;
 		}
 
+		setProblem(null);
 		dispatch({ type: "saveStarted" });
 
 		const request =
@@ -123,30 +116,17 @@ export function EventDetailDialog({ event, open, onOpenChange }: EventDetailDial
 				? updateSignup({
 						signupId: existingSignup._id,
 						timeslots: submission.timeslots,
-					}).then(() => {
-						return toast.success("Signup Updated");
 					})
 				: addSignup({ eventId: event._id, timeslots: submission.timeslots }).then(
 						(signupId) => {
 							return toast.success("Pending approval", {
 								description: event.title,
 								duration: 8000,
-								position: "top-center",
-								style: {
-									background: "var(--surface)",
-									color: "var(--fg)",
-									borderColor: "var(--line)",
-								},
-								actionButtonStyle: { minHeight: 44, minWidth: 44 },
 								action: {
-									label: "Undo",
+									label: undoLabel,
 									onClick: () => {
-										deleteSignup({ signupId }).then(
-											() => toast.success("Signup cancelled"),
-											(cause: unknown) =>
-												toast.error(
-													getConvexErrorMessage(cause, "Failed to cancel signup"),
-												),
+										deleteSignup({ signupId }).catch((cause: unknown) =>
+											toast.error(getConvexErrorMessage(cause, "Couldn't undo your signup")),
 										);
 									},
 								},
@@ -161,7 +141,7 @@ export function EventDetailDialog({ event, open, onOpenChange }: EventDetailDial
 			},
 			(cause: unknown) => {
 				dispatch({ type: "saveRejected" });
-				toast.error(getConvexErrorMessage(cause, "Failed to save signup"));
+				setProblem(getConvexErrorMessage(cause, "Couldn't save your signup. Try again."));
 			},
 		);
 	};
@@ -174,16 +154,16 @@ export function EventDetailDialog({ event, open, onOpenChange }: EventDetailDial
 		}
 
 		if (!existingSignup) return;
+
+		setProblem(null);
 		deleteSignup({ signupId: existingSignup._id }).then(
 			() => {
-				toast.success("Signup Cancelled", {
-					description: "You have been removed from this event",
-				});
+				toast.success("Signup cancelled", { description: event.title });
 				dispatch({ type: "cancelConfirmed" });
 				onOpenChange(false);
 			},
 			(cause: unknown) => {
-				toast.error(getConvexErrorMessage(cause, "Failed to cancel signup"));
+				setProblem(getConvexErrorMessage(cause, "Couldn't cancel your signup. Try again."));
 				dispatch({ type: "cancelFailed" });
 			},
 		);
@@ -192,28 +172,23 @@ export function EventDetailDialog({ event, open, onOpenChange }: EventDetailDial
 	return (
 		<ResponsiveSheet
 			open={open}
-			onOpenChange={onOpenChange}
+			onOpenChange={(next) => {
+				if (!next) setProblem(null);
+				onOpenChange(next);
+			}}
 			title={event.title}
 			footer={
 				view.showsAvailabilityForm && (
-					<div className="flex flex-wrap gap-2">
-						{view.showsBack && (
-							<Button
-								variant="outline"
-								disabled={dialog.saving}
-								onClick={() => dispatch({ type: "backPressed" })}
-							>
-								Cancel
-							</Button>
-						)}
-						<Button
-							onClick={handleSignUp}
-							className="grow whitespace-normal"
-							disabled={past || !view.submitEnabled}
-						>
-							{past ? "This event has ended" : view.submitLabel}
-						</Button>
-					</div>
+					<SignupFooter
+						problem={problem}
+						showsBack={view.showsBack}
+						saving={dialog.saving}
+						past={past}
+						submitEnabled={view.submitEnabled}
+						submitLabel={view.submitLabel}
+						onBack={() => dispatch({ type: "backPressed" })}
+						onSubmit={handleSignUp}
+					/>
 				)
 			}
 		>
@@ -257,6 +232,8 @@ export function EventDetailDialog({ event, open, onOpenChange }: EventDetailDial
 					/>
 				)}
 
+				{!view.showsAvailabilityForm && <ProblemNote problem={problem} />}
+
 				{past && <p>This event has ended.</p>}
 				{event.description && (
 					<p className="whitespace-pre-wrap text-sm text-muted-foreground">
@@ -266,5 +243,55 @@ export function EventDetailDialog({ event, open, onOpenChange }: EventDetailDial
 				<EventRoster signups={eventSignups} currentUserId={user?._id} />
 			</div>
 		</ResponsiveSheet>
+	);
+}
+
+function ProblemNote({ problem }: { problem: string | null }) {
+	if (!problem) return null;
+
+	return (
+		<p role="alert" className="text-sm text-danger">
+			{problem}
+		</p>
+	);
+}
+
+function SignupFooter({
+	problem,
+	showsBack,
+	saving,
+	past,
+	submitEnabled,
+	submitLabel,
+	onBack,
+	onSubmit,
+}: {
+	problem: string | null;
+	showsBack: boolean;
+	saving: boolean;
+	past: boolean;
+	submitEnabled: boolean;
+	submitLabel: string;
+	onBack: () => void;
+	onSubmit: () => void;
+}) {
+	return (
+		<div className="space-y-3">
+			<ProblemNote problem={problem} />
+			<div className="flex flex-wrap gap-2">
+				{showsBack && (
+					<Button variant="outline" disabled={saving} onClick={onBack}>
+						Cancel
+					</Button>
+				)}
+				<Button
+					onClick={onSubmit}
+					className="grow whitespace-normal"
+					disabled={past || !submitEnabled}
+				>
+					{past ? "This event has ended" : submitLabel}
+				</Button>
+			</div>
+		</div>
 	);
 }
