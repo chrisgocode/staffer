@@ -1,3 +1,4 @@
+import { notify } from "../inbox";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import { mutation, query } from "../_generated/server";
@@ -157,6 +158,16 @@ export const publishScheduleDraft = mutation({
 			status: "PUBLISHED",
 			createdAt: Date.now(),
 			createdBy: admin._id,
+		});
+
+		const shifts = await listScheduleShifts(ctx, draft._id);
+
+		await notify(ctx, shifts.map((shift) => shift.userId), {
+			kind: "schedulePublished",
+			subject: args.semester,
+			title: "Schedule published",
+			body: `Your ${args.semester} shifts are ready.`,
+			url: "/student/schedule",
 		});
 
 		return draft._id;

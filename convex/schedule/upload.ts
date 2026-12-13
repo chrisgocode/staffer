@@ -1,3 +1,4 @@
+import { notify } from "../inbox";
 import type { Infer } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -47,16 +48,17 @@ export async function finishUpload(
 	if (upload?.kind !== "parsing" || upload.fileId !== parsed.storageId) return;
 
 	if (parsed.classes.length === 0) {
+		const message = `No classes were found in ${upload.filename ?? "that PDF"}. Your previous schedule was kept.`;
+
 		await ctx.storage.delete(parsed.storageId);
-		await ctx.db.patch("users", userId, {
-			schedule: {
-				current,
-				upload: {
-					kind: "rejected",
-					message: `No classes were found in ${upload.filename ?? "that PDF"}. Your previous schedule was kept.`,
-				},
-			},
-			});
+		await ctx.db.patch("users", userId, { schedule: { current, upload: { kind: "rejected", message } } });
+		await notify(ctx, [userId], {
+			kind: "scheduleUploadRejected",
+			subject: userId,
+			title: "Class schedule not updated",
+			body: message,
+			url: "/student/settings#schedule",
+		});
 
 		return;
 	}

@@ -11,6 +11,7 @@ import type { Id } from "./_generated/dataModel";
 import { mutation, type QueryCtx, query } from "./_generated/server";
 import { assertTime } from "./dateTimeFormat";
 import { assertHasOpenSpot, syncOpenSpots } from "./eventCapacity";
+import { eventDay, eventManagerIds, notify, retract, tellStudentAboutSignup } from "./inbox";
 import {
 	getActiveIdentity,
 	isEventManager,
@@ -170,6 +171,16 @@ export const cancelSignup = mutation({
 
 		await ctx.db.delete("signups", args.signupId);
 		await syncOpenSpots(ctx, signup.eventId);
+
+		if (eventStillExists && signup.status === "SCHEDULED") {
+			await notify(ctx, await eventManagerIds(ctx), {
+				kind: "signupCancelled",
+				subject: signup._id,
+				title: "Signup cancelled",
+				body: `${user.name} cancelled ${eventStillExists.title} on ${eventDay(eventStillExists.date)}`,
+				url: `/admin/event/${eventStillExists._id}`,
+			});
+		}
 
 		return null;
 	},
@@ -501,6 +512,10 @@ export const confirmSignup = mutation({
 		});
 		await syncOpenSpots(ctx, signup.eventId);
 
+		if (args.confirmed && signup.status === "PENDING") await tellStudentAboutSignup(ctx, "signupApproved", signup, event);
+
+		if (!args.confirmed && signup.status === "SCHEDULED") await retract(ctx, "signupApproved", signup._id);
+
 		return null;
 	},
 });
@@ -521,6 +536,10 @@ export const deleteSignup = mutation({
 
 		await ctx.db.delete("signups", args.signupId);
 		await syncOpenSpots(ctx, signup.eventId);
+
+		const event = await ctx.db.get("events", signup.eventId);
+
+		if (event) await tellStudentAboutSignup(ctx, signup.status === "PENDING" ? "signupRejected" : "signupRemoved", signup, event);
 
 		return null;
 	},
