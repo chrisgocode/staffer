@@ -238,7 +238,11 @@ export async function availabilityFor(ctx: QueryCtx, user: Doc<"users">, dates: 
 
 export const listMyFits = query({
 	args: { refreshDate: v.optional(v.string()) },
-	returns: v.union(v.null(), v.object({ ids: v.array(v.id("events")), unknown: v.boolean() })),
+	returns: v.union(v.null(), v.object({
+		ids: v.array(v.id("events")),
+		unknown: v.boolean(),
+		blocked: v.object({ class: v.number(), preference: v.number(), work: v.number() }),
+	})),
 	handler: async (ctx) => {
 		const identity = await getActiveIdentity(ctx);
 
@@ -250,7 +254,9 @@ export const listMyFits = query({
 
 		const open = events.filter((event) => event.spotsAvailable > 0 && event.date + "T" + event.endTime > now);
 
-		if (!open.length) return { ids: [], unknown: false };
+		const blocked = { class: 0, preference: 0, work: 0 };
+
+		if (!open.length) return { ids: [], unknown: false, blocked };
 		const dates = [...new Set(open.map((event) => event.date))].toSorted();
 		const lookup = await availabilityFor(ctx, identity.user, dates);
 		const requested = new Set(lookup.workItems.map((item) => item.eventId));
@@ -263,8 +269,10 @@ export const listMyFits = query({
 
 			if (!result.scheduleKnown) unknown = true;
 			else if (!result.overlaps.length) ids.push(event._id);
+
+			for (const source of new Set(result.overlaps.map((overlap) => overlap.source))) blocked[source] += 1;
 		}
 
-		return { ids, unknown };
+		return { ids, unknown, blocked };
 	},
 });

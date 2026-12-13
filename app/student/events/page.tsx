@@ -6,6 +6,7 @@ import { usePhone } from "@/hooks/use-phone";
 import { EventsSkeleton } from "@/components/event-loading";
 import { useQuery } from "convex/react";
 import { useSheetUrl } from "@/hooks/use-sheet-url";
+import Link from "next/link";
 import { CalendarCheck, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useTodayInNewYork } from "@/hooks/use-today-in-new-york";
@@ -13,20 +14,40 @@ import { useMemo, useState } from "react";
 import { EventCalendar } from "@/components/event-calendar";
 import { EventDetailDialog } from "@/components/student/event/event-detail-dialog";
 import { UpcomingEventsList } from "@/components/student/event/upcoming-events-list";
+import { FitFilterEmpty } from "@/components/student/event/fit-filter-empty";
+import { fitFilterView } from "@/lib/fit-filter";
 import { api } from "@/convex/_generated/api";
 import { useCalendarPreferences } from "@/hooks/use-calendar-preferences";
 import type { Event } from "@/lib/types";
+
+function FitSummary({ view }: { view: ReturnType<typeof fitFilterView> }) {
+	if (view.kind === "checking") return <output className="text-sm text-muted-foreground">Checking your schedule…</output>;
+
+	if (view.kind === "unavailable") return <output className="text-sm text-muted-foreground">Schedule checks are unavailable.</output>;
+
+	if (view.kind !== "results") return null;
+
+	return (
+		<output className="text-sm text-muted-foreground">
+			Open events that fit in full, including your time off.
+			{view.missingSchedule && <> Dates without a class schedule are hidden. <Link href="/student/settings#schedule"
+				className="font-medium text-primary underline-offset-4 hover:underline">Add class schedule</Link></>}
+		</output>
+	);
+}
 
 function useFitFilter(events: Event[]) {
 	const [active, setActive] = useState(false);
 	const today = useTodayInNewYork();
 	const result = useQuery(api.upcomingWork.listMyFits, active ? { refreshDate: today } : "skip");
-	const matches = new Set(result?.ids);
-	const visible = active && result ? events.filter((event) => matches.has(event._id)) : events;
+	const view = fitFilterView(result);
+	const matches = new Set<string>(view.kind === "results" ? result?.ids : []);
+	const filtering = active && view.kind === "results";
+	const empty = active && (view.kind === "noSchedule" || view.kind === "noneOpen" || view.kind === "noneFit") ? view : null;
 
 	return {
-		visible,
-		hideResults: active && (result?.ids.length ?? 0) === 0,
+		visible: filtering ? events.filter((event) => matches.has(event._id)) : events,
+		empty: empty && <FitFilterEmpty view={empty} onShowAll={() => setActive(false)} />,
 		control: (
 			<div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
 				<Button variant={active ? "default" : "outline"} aria-pressed={active}
@@ -34,24 +55,10 @@ function useFitFilter(events: Event[]) {
 					{active ? <Check aria-hidden /> : <CalendarCheck aria-hidden />}
 					Fits my schedule
 				</Button>
-				{active && <output className="text-sm text-muted-foreground">
-					{fitSummary(result)}
-				</output>}
+				{active && <FitSummary view={view} />}
 			</div>
 		),
 	};
-}
-
-function fitSummary(result?: { ids: string[]; unknown: boolean } | null) {
-	if (result === undefined) return "Checking your schedule…";
-
-	if (!result) return "Schedule checks are unavailable.";
-
-	if (!result.ids.length && result.unknown) return "Class schedule missing for some dates. Turn off this filter to see all events.";
-
-	if (!result.ids.length) return "No open events fit your full schedule. Turn off this filter to explore partial shifts.";
-
-	return "Open events that fit in full, including your time off.";
 }
 
 export default function StudentEventsPage() {
@@ -64,7 +71,7 @@ export default function StudentEventsPage() {
 
 	const events = useMemo(() => rawEvents ?? [], [rawEvents]);
 
-	const { visible, control, hideResults } = useFitFilter(events);
+	const { visible, control, empty } = useFitFilter(events);
 
 	const userSignups = useQuery(api.signups.getUserSignups, {});
 
@@ -107,7 +114,7 @@ export default function StudentEventsPage() {
 	return (
 		<>
 			{control}
-			{!hideResults && (phone ? (
+			{empty ?? (phone ? (
 				<PhoneAgenda events={visible} signups={userSignups} onOpen={handleEventClick}
 					calendar={<EventCalendar events={visible} onEventClick={handleEventClick}
 						eventSignups={eventSignups} view={calendarView} onViewChange={handleViewChange} />}
