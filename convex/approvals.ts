@@ -8,6 +8,7 @@ import { mutation, query, type QueryCtx } from "./_generated/server";
 import { confirmedCount, syncOpenSpots } from "./eventCapacity";
 import { tellStudentAboutSignup } from "./inbox";
 import { isEventManager, requireEventManager } from "./permissions";
+import { coverageSwaps } from "./schedule/coverage";
 import { listScheduleShifts } from "./schedule/shifts";
 import { listPublishedSchedules } from "./schedule/status";
 
@@ -130,14 +131,14 @@ async function studentsOnShift(ctx: QueryCtx, date: string) {
 			.collect()
 	).map((holiday) => ({ date: holiday.date, isSubstitution: holiday.isSubstitution ?? false }));
 
-	const shifts = shiftsForDate({
+	const withCoverage = await coverageSwaps(ctx, [date]);
+
+	return withCoverage(date, shiftsForDate({
 		date,
 		semester,
 		shifts: await listScheduleShifts(ctx, schedule._id),
 		holidays,
-	});
-
-	return shifts;
+	}));
 }
 
 export const getTodayTiles = query({

@@ -28,6 +28,17 @@ Throw the draft away. The published schedule is untouched.
 **Unpublished changes**
 The shifts added, changed or removed in the draft compared with the published schedule. A moved or resized shift is one change, not an add plus a remove.
 
+## Coverage
+
+**Coverage request**
+A student asking someone else to work one date of their weekly shift. It is open until the student withdraws it or an admin approves an offer. It goes stale if the schedule is republished and that shift changes or disappears.
+
+**Offer**
+Another student volunteering to cover a coverage request. They must be free then: no class and no confirmed work at that time. Preferred time off doesn't block an offer.
+
+**Covered shift**
+A shift date whose coverage an admin approved. Everywhere shifts are shown for that date, the volunteer works it instead of the original student. The weekly schedule itself is unchanged.
+
 ## Inbox
 
 **Notification**
