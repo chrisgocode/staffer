@@ -98,7 +98,7 @@ function OfferTicket({ request }: { request: Coverage["open"][number] }) {
 	const hide = async () => {
 		try {
 			await pass({ requestId: request._id });
-			toast.success("You won't see this request again", {
+			toast.success("Request hidden", {
 				description: `${request.requester}, ${format(parseISO(request.date), "EEE, MMM d")}`,
 				duration: 8000,
 				action: {
@@ -127,8 +127,8 @@ function OfferTicket({ request }: { request: Coverage["open"][number] }) {
 					{request.offered ? "Withdraw offer" : "Offer to cover"}
 				</Button>
 				{!request.offered && (
-					<Button size="sm" variant="ghost" className="min-h-11" aria-label={`Not for me: ${request.requester}'s shift`} onClick={() => void hide()}>
-						Not for me
+					<Button size="sm" variant="ghost" className="min-h-11" aria-label={`Hide ${request.requester}'s request`} onClick={() => void hide()}>
+						Hide
 					</Button>
 				)}
 			</div>

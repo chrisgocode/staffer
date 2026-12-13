@@ -30,7 +30,7 @@ test("a coworker covers a shift once an admin approves", async ({ signIn }) => {
 		.getByRole("listitem")
 		.filter({ hasText: requester.name });
 
-	await open.getByRole("button", { name: /^Not for me/ }).click();
+	await open.getByRole("button", { name: /^Hide / }).click();
 	await expect(open).toBeHidden();
 	await volunteer.page.getByRole("button", { name: "Undo" }).click();
 	await expect(open).toBeVisible();

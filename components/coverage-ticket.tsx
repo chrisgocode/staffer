@@ -15,7 +15,7 @@ export function CoverageTicket({ date, tone, children }: { date: string; tone: T
 	const day = parseISO(date);
 
 	return (
-		<article className="flex h-full min-w-0 overflow-hidden rounded-xl border bg-surface">
+		<article className="relative flex h-full min-w-0 overflow-hidden rounded-xl border bg-surface">
 			<div aria-hidden className={cn("flex w-16 shrink-0 flex-col items-center justify-center py-3 leading-none", STUBS[tone])}>
 				<span className="text-xs font-semibold">{format(day, "EEE")}</span>
 				<span className="my-1 text-3xl font-bold tracking-tight tabular-nums">{format(day, "d")}</span>
