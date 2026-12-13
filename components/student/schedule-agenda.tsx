@@ -13,6 +13,7 @@ import { useNewYorkMinute } from "@/hooks/use-today-in-new-york";
 import { formatTime } from "@/lib/date-utils";
 import { calendarDays, clampDate, movePeriod, scheduleDay } from "@/lib/my-schedule";
 import { cn } from "@/lib/utils";
+import type { CoveredDate } from "@/lib/read-only-schedule";
 import type { ReadOnlyShift } from "./read-only-schedule-calendar";
 
 type Props = {
@@ -20,6 +21,7 @@ type Props = {
 	semester?: { startDate: string; endDate: string };
 	shifts: ReadOnlyShift[];
 	holidays: { date: string; name: string; isSubstitution: boolean }[];
+	coverage: CoveredDate[];
 	published: boolean;
 	onShiftClick: (shift: ReadOnlyShift) => void;
 };
@@ -186,6 +188,7 @@ export function ScheduleAgenda({
 	semester,
 	shifts,
 	holidays,
+	coverage,
 	published,
 	preview = false,
 	onShiftClick,
@@ -210,7 +213,7 @@ export function ScheduleAgenda({
 	);
 
 	const events = work?.items.filter((item) => item.eventId) ?? [];
-	const source = { semester, shifts, holidays, events, everyone };
+	const source = { semester, shifts, holidays, events, everyone, coverage };
 	const days = calendarDays(selected, month, source);
 	const rows = scheduleDay(selected, source, now);
 	const empty = rows.every((row) => row.kind === "now");

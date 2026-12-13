@@ -128,12 +128,19 @@ export const getStudentSchedule = query({
 				isSubstitution: v.boolean(),
 			}),
 		),
+		coverage: v.array(v.object({
+			shiftId: v.id("staffShifts"),
+			date: v.string(),
+			userId: v.id("users"),
+			userName: v.string(),
+			isCurrentUser: v.boolean(),
+		})),
 	}),
 	handler: async (ctx, args) => {
 		const identity = await getActiveIdentity(ctx);
 
 		if (!identity || identity.access.role !== "STUDENT") {
-			return { visibleSemesters: [], schedule: null, holidays: [] };
+			return { visibleSemesters: [], schedule: null, holidays: [], coverage: [] };
 		}
 
 		const { user } = identity;
@@ -193,7 +200,24 @@ export const getStudentSchedule = query({
 				: { semester };
 		});
 
+		const covered = selectedSchedule && semesterDates ? await ctx.db.query("coverageRequests")
+			.withIndex("by_status_and_date", (q) => q.eq("status", "COVERED").gte("date", semesterDates.startDate).lte("date", semesterDates.endDate))
+			.collect() : [];
+
+		const coverage = (await Promise.all(covered.map(async (request) => {
+			const volunteer = request.coveredBy && await ctx.db.get("users", request.coveredBy);
+
+			return volunteer && request.scheduleId === selectedSchedule?._id ? [{
+				shiftId: request.shiftId,
+				date: request.date,
+				userId: volunteer._id,
+				userName: volunteer.name,
+				isCurrentUser: volunteer._id === user._id,
+			}] : [];
+		}))).flat();
+
 		return {
+			coverage,
 			selectedSemester: selectedSemester || undefined,
 			visibleSemesters,
 			schedule: selectedSchedule ? { shifts: enrichedShifts } : null,

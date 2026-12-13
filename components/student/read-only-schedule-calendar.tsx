@@ -20,6 +20,7 @@ import {
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import {
+	type CoveredDate,
 	dateInNewYork,
 	initialScheduleDate,
 	shiftsForDate,
@@ -118,6 +119,7 @@ export function ReadOnlyScheduleCalendar({ preview = false }: { preview?: boolea
 		selectedSemester: undefined,
 		holidays: [],
 		schedule: null,
+		coverage: [],
 	};
 
 	const selectedSemester = data.visibleSemesters.find(
@@ -230,6 +232,7 @@ export function ReadOnlyScheduleCalendar({ preview = false }: { preview?: boolea
 							semester={semesterRange}
 							shifts={shifts}
 							holidays={data.holidays}
+							coverage={data.coverage}
 							published={loading || data.schedule !== null}
 							preview={loading}
 							onShiftClick={openShift}
@@ -245,6 +248,7 @@ export function ReadOnlyScheduleCalendar({ preview = false }: { preview?: boolea
 								semester={semesterRange}
 								shifts={shifts}
 								holidays={data.holidays}
+								coverage={data.coverage}
 								onShiftClick={openShift}
 							/>
 						</section>
@@ -268,12 +272,14 @@ function WeekGrid({
 	semester,
 	shifts,
 	holidays,
+	coverage,
 	onShiftClick,
 }: {
 	dates: Date[];
 	semester?: { startDate: string; endDate: string };
 	shifts: ReadOnlyShift[];
 	holidays: Array<{ date: string; name: string; isSubstitution: boolean }>;
+	coverage: CoveredDate[];
 	onShiftClick: (shift: ReadOnlyShift) => void;
 }) {
 	return (
@@ -310,6 +316,7 @@ function WeekGrid({
 						semester={semester}
 						shifts={shifts}
 						holidays={holidays}
+						coverage={coverage}
 						onShiftClick={onShiftClick}
 					/>
 				))}
@@ -338,12 +345,14 @@ function ScheduleDay({
 	semester,
 	shifts,
 	holidays,
+	coverage,
 	onShiftClick,
 }: {
 	date: Date;
 	semester?: { startDate: string; endDate: string };
 	shifts: ReadOnlyShift[];
 	holidays: Array<{ date: string; name: string; isSubstitution: boolean }>;
+	coverage: CoveredDate[];
 	onShiftClick: (shift: ReadOnlyShift) => void;
 }) {
 	const isoDate = toISODate(date);
@@ -353,6 +362,7 @@ function ScheduleDay({
 		semester,
 		shifts,
 		holidays,
+		coverage,
 	});
 
 	const dayOfWeek = date.getDay() - 1;

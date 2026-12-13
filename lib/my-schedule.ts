@@ -10,7 +10,7 @@ import {
 	startOfMonth,
 	startOfWeek,
 } from "date-fns";
-import { shiftsForDate } from "./read-only-schedule";
+import { type CoveredDate, shiftsForDate } from "./read-only-schedule";
 import type { Timeslot } from "./timeslots";
 
 type Term = { startDate: string; endDate: string };
@@ -25,6 +25,7 @@ type Source<S extends Staff, E extends Booking> = {
 	events: E[];
 	holidays: { date: string; isSubstitution: boolean; name: string }[];
 	everyone: boolean;
+	coverage?: CoveredDate[];
 };
 
 const week = { weekStartsOn: 1 } as const;
@@ -69,6 +70,7 @@ function dayWork<S extends Staff, E extends Booking>(
 		shifts: source.shifts,
 		holidays: source.holidays,
 		semester: source.semester,
+		coverage: source.coverage,
 	}).filter((shift) => source.everyone || shift.isCurrentUser);
 
 	const events = source.events.filter((event) => event.date === date);
