@@ -18,9 +18,10 @@ import { formatTime, formatTimeRange } from "@/lib/date-utils";
 import { WEEKDAYS } from "@/lib/people-view";
 import { blockedRangesByWeekday } from "@/lib/schedule-conflict-utils";
 import { summarizeDraft } from "@/lib/schedule-draft";
+import { createStaffSearch } from "@/lib/staff-search";
 import { scheduleEditorView } from "@/lib/schedule-editor-view";
 import { gridViewOf } from "@/lib/schedule-interaction";
-import type { Shift } from "@/lib/types";
+import type { Shift, StaffMember } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { CoverageHeat } from "./CoverageHeat";
 import { DraftBar } from "./DraftBar";
@@ -58,7 +59,6 @@ export function StaffScheduleCalendar() {
 
 	const shiftSheet = useSheetUrl("shift");
 
-	const [search, setSearch] = useState("");
 	const [phoneView, setPhoneView] = useState<"People" | "Day" | "Coverage">("People");
 	const [laneFocus, setLaneFocus] = useState<{ day: number; time: string; note: string } | null>(null);
 
@@ -79,6 +79,8 @@ export function StaffScheduleCalendar() {
 		publishDraft,
 		discardDraft,
 	} = useScheduleData(selectedSemester);
+
+	const { search, setSearch, matches, noMatch } = useStaffSearch(staffMembers);
 
 	const editorView = scheduleEditorView({
 		semesters: semesterData?.semesters,
@@ -193,8 +195,6 @@ export function StaffScheduleCalendar() {
 		return <ScheduleEditorPlaceholder view={editorView} />;
 	}
 
-	const { matches, noMatch, emptySearch } = filterStaff(staffMembers, search);
-
 	return (
 		<div className="w-full min-w-0 bg-background">
 			<Card className="w-full min-w-0 border-border py-0 max-md:border-0 max-md:bg-transparent max-md:shadow-none">
@@ -242,7 +242,7 @@ export function StaffScheduleCalendar() {
 						{phoneView === "People" && (
 							<>
 								<StaffSearch value={search} onChange={setSearch} />
-								{noMatch ? emptySearch : (
+								{noMatch ? <EmptySearch /> : (
 									<PeopleView
 										staffMembers={matches}
 										shifts={shifts}
@@ -286,7 +286,10 @@ export function StaffScheduleCalendar() {
 					</div>
 
 					<DesktopEditor
-						staffMembers={staffMembers}
+						search={search}
+						onSearch={setSearch}
+						noMatch={noMatch}
+						staffMembers={matches}
 						shifts={shifts}
 						onPointerDown={pointer.startStaffDrag}
 						onAddShift={(member) => shiftSheet.openSheet(`new:${member._id}`)}
@@ -320,28 +323,39 @@ export function StaffScheduleCalendar() {
 	);
 }
 
+function useStaffSearch(staffMembers: StaffMember[]) {
+	const [search, setSearch] = useState("");
+	const searchStaff = useMemo(() => createStaffSearch(staffMembers), [staffMembers]);
+	const matches = useMemo(() => searchStaff(search), [searchStaff, search]);
+	const noMatch = search.trim().length > 0 && matches.length === 0;
 
-function filterStaff(staffMembers: ComponentProps<typeof StaffSidebar>["staffMembers"], search: string) {
-	const term = search.trim().toLowerCase();
-	const matches = staffMembers.filter((member) => member.name.toLowerCase().includes(term));
-	const noMatch = term.length > 0 && matches.length === 0;
-	const emptySearch = <output className="p-3 text-sm text-muted-foreground">No matching staff</output>;
-
-	return { matches, noMatch, emptySearch };
+	return { search, setSearch, matches, noMatch };
 }
 
-function DesktopEditor({ staffMembers, children, trackerProps, ...sidebar }: ComponentProps<typeof StaffSidebar> & {
+function EmptySearch() {
+	return <output className="p-3 text-sm text-muted-foreground">No matching staff</output>;
+}
+
+function DesktopEditor({
+	search,
+	onSearch,
+	noMatch,
+	children,
+	trackerProps,
+	...sidebar
+}: ComponentProps<typeof StaffSidebar> & {
+	search: string;
+	onSearch: (query: string) => void;
+	noMatch: boolean;
 	children: ReactNode;
 	trackerProps: ReturnType<typeof useSchedulePointer>["trackerProps"];
 }) {
-	const [search, setSearch] = useState("");
 	const [collapsed, setCollapsed] = useState(false);
-	const { matches, noMatch, emptySearch } = filterStaff(staffMembers, search);
 
 	return (
 		<>
 			<div className="hidden items-center gap-3 md:flex">
-				{!collapsed && <div className="w-64"><StaffSearch value={search} onChange={setSearch} /></div>}
+				{!collapsed && <div className="w-64"><StaffSearch value={search} onChange={onSearch} /></div>}
 				<Button variant="outline" aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)}>
 					{collapsed ? "Show staff" : "Hide staff"}
 				</Button>
@@ -350,8 +364,8 @@ function DesktopEditor({ staffMembers, children, trackerProps, ...sidebar }: Com
 				className={cn("hidden min-w-0 grid-cols-1 gap-4 md:grid", !collapsed && "lg:grid-cols-[16rem_minmax(0,1fr)]")}
 				{...trackerProps}
 			>
-				{!collapsed && (noMatch ? emptySearch : (
-					<StaffSidebar {...sidebar} staffMembers={matches} />
+				{!collapsed && (noMatch ? <EmptySearch /> : (
+					<StaffSidebar {...sidebar} />
 				))}
 				{children}
 			</div>
