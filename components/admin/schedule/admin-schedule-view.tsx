@@ -15,7 +15,7 @@ import { useScheduleDraft } from "@/hooks/use-schedule-draft";
 import { useScheduleInteraction } from "@/hooks/use-schedule-interaction";
 import { useSchedulePointer } from "@/hooks/use-schedule-pointer";
 import { formatTime, formatTimeRange } from "@/lib/date-utils";
-import { WEEKDAYS } from "@/lib/people-view";
+import { WEEKDAYS, weeklyComparisons } from "@/lib/people-view";
 import { blockedRangesByWeekday } from "@/lib/schedule-conflict-utils";
 import { summarizeDraft } from "@/lib/schedule-draft";
 import { createStaffSearch } from "@/lib/staff-search";
@@ -106,6 +106,8 @@ export function StaffScheduleCalendar() {
 			s._id === raisedShiftId ? { ...s, zIndex: maxZ + 1 } : s,
 		);
 	}, [editedShifts, raisedShiftId]);
+
+	const comparisons = useMemo(() => weeklyComparisons(staffMembers, editedShifts), [staffMembers, editedShifts]);
 
 	const { isPublishing, publish, discard } = useDraftActions({
 		semester: selectedSemester,
@@ -244,6 +246,7 @@ export function StaffScheduleCalendar() {
 								<StaffSearch value={search} onChange={setSearch} />
 								{noMatch ? <EmptySearch /> : (
 									<PeopleView
+										comparisons={comparisons}
 										staffMembers={matches}
 										shifts={shifts}
 										onOpenShift={(shift) => shiftSheet.openSheet(shift._id)}
@@ -286,6 +289,7 @@ export function StaffScheduleCalendar() {
 					</div>
 
 					<DesktopEditor
+						comparisons={comparisons}
 						search={search}
 						onSearch={setSearch}
 						noMatch={noMatch}

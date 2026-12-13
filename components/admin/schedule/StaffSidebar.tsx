@@ -4,6 +4,7 @@ import { testIds } from "@/lib/test-ids";
 import type { Shift, StaffMember } from "@/lib/types";
 
 interface StaffSidebarProps {
+	comparisons: ReadonlyMap<string, string>;
 	staffMembers: StaffMember[];
 	shifts: Shift[];
 	onPointerDown: (e: React.PointerEvent<HTMLElement>, staff: StaffMember) => void;
@@ -61,6 +62,7 @@ function calculateStaffHours(userId: string, shifts: Shift[]): number {
 }
 
 export function StaffSidebar({
+	comparisons,
 	staffMembers,
 	shifts,
 	onPointerDown,
@@ -90,6 +92,9 @@ export function StaffSidebar({
 										? "No shifts"
 										: `${hours} hour${hours !== 1 ? "s" : ""}`}
 								</div>
+								{comparisons.has(staff._id) && (
+									<p className="text-xs text-muted-foreground">{comparisons.get(staff._id)}</p>
+								)}
 							</div>
 							<Button
 								variant="ghost"

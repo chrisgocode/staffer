@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { peopleRows, QUARTER_HOURS, shiftSheetPreview } from "../lib/people-view";
+import { weeklyComparisons, peopleRows, QUARTER_HOURS, shiftSheetPreview } from "../lib/people-view";
 
 const maya = "maya";
 const jordan = "jordan";
@@ -116,4 +116,20 @@ test("times step by 15 minutes across the editor's hours", () => {
 	expect(QUARTER_HOURS.slice(0, 3)).toEqual(["08:00", "08:15", "08:30"]);
 	expect(QUARTER_HOURS.at(-1)).toBe("21:00");
 	expect(QUARTER_HOURS).toHaveLength(53);
+});
+
+test("weekly comparisons include unscheduled staff and omit ties and small teams", () => {
+	const shifts = [
+		shift("a", maya, [0, "09:00", "11:30"]),
+		shift("b", jordan, [1, "09:00", "14:00"]),
+	];
+
+	const team = [...staff, { _id: "sam", name: "Sam" }];
+	const comparisons = weeklyComparisons(team, shifts);
+
+	expect(comparisons.get("sam")).toBe("2.5 h below median");
+	expect(comparisons.has(maya)).toBe(false);
+	expect(comparisons.get(jordan)).toBe("2.5 h above median");
+	expect(weeklyComparisons(staff, shifts).size).toBe(0);
+	expect(weeklyComparisons(team, []).size).toBe(0);
 });
