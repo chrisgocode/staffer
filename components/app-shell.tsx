@@ -16,6 +16,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { type ReactNode, useId, useState } from "react";
 import { AccountMenu } from "@/components/account-menu";
+import { Inbox } from "@/components/inbox";
 import { InstallHint } from "@/components/install-hint";
 import { ModeToggle } from "@/components/ui/mode-toggle";
 import { api } from "@/convex/_generated/api";
@@ -128,6 +129,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 					{active?.label}
 				</span>
 				<div className="ml-auto flex items-center gap-2">
+					{(kind === "admin" || kind === "eventManager" || kind === "student") && <Inbox />}
 					<AccountMenu />
 					<ModeToggle />
 				</div>
