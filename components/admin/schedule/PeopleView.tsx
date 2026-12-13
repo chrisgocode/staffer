@@ -34,8 +34,8 @@ export function PeopleView({
 					>
 						<header className="flex items-center gap-3 px-4 pt-3">
 							<span className={cn("size-3 shrink-0 rounded-full border", row.color)} aria-hidden />
-							<h3 className="min-w-0 grow truncate font-semibold">{row.name}</h3>
-							<span className="text-sm tabular-nums text-muted-foreground">
+							<h3 className="min-w-0 grow [overflow-wrap:anywhere] font-semibold">{row.name}</h3>
+							<span className="shrink-0 whitespace-nowrap text-sm tabular-nums text-muted-foreground">
 								{row.weeklyHours}
 							</span>
 							<Button

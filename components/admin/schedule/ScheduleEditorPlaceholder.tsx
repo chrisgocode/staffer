@@ -3,6 +3,7 @@
 import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { StaffSearch } from "./StaffSearch";
 import { Card } from "@/components/ui/card";
 import { useRef } from "react";
 import { ScheduleHeader } from "./ScheduleHeader";
@@ -30,9 +31,9 @@ export function EditorSkeleton() {
 	const containerRef = useRef<HTMLDivElement>(null);
 
 	return (
-		<LoadingRegion className="w-full h-full bg-background md:p-6">
-			<Card className="w-full h-full bg-card border-border">
-				<div className="space-y-6 p-4 md:p-6">
+		<LoadingRegion className="w-full min-w-0 bg-background">
+			<Card className="w-full min-w-0 border-border py-0 max-md:border-0 max-md:bg-transparent max-md:shadow-none">
+				<div className="min-w-0 space-y-4 md:p-4">
 					<ScheduleHeader
 						selectedSemester=""
 						semesters={[]}
@@ -55,6 +56,7 @@ export function EditorSkeleton() {
 								</span>
 							))}
 						</div>
+						<StaffSearch value="" />
 						<ul className="space-y-3">
 							<li>
 								<section className="overflow-hidden rounded-xl border bg-surface">
@@ -84,7 +86,11 @@ export function EditorSkeleton() {
 							</li>
 						</ul>
 					</div>
-					<div className="hidden grid-cols-1 gap-6 md:grid lg:grid-cols-[280px_1fr]">
+					<div className="hidden items-center gap-3 md:flex">
+						<div className="w-64"><StaffSearch value="" /></div>
+						<Button variant="outline">Hide staff</Button>
+					</div>
+					<div className="hidden min-w-0 grid-cols-1 gap-4 md:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
 						<div className="space-y-2">
 							<h3 className="mb-3 text-sm font-semibold">Student Staff</h3>
 							<div className="pr-2">

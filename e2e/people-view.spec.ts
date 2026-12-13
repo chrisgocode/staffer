@@ -12,6 +12,10 @@ test("an admin adds a shift for a student from the People view and sees it in th
 
 	await openOwnSchedule(page, semester);
 
+	const search = page.getByRole("searchbox", { name: "Search staff" });
+	await search.fill("nobody matches");
+	await expect(page.getByText("No matching staff")).toBeVisible();
+	await search.clear();
 	const card = page.getByRole("region", { name: staff.name });
 	await expect(card.getByText("0 h")).toBeVisible();
 
