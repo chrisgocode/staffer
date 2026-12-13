@@ -36,11 +36,11 @@ export function NextUpSkeleton() {
 					<Skeleton className="h-5 w-36" />
 				</div>
 				<div className="flex flex-wrap gap-2 lg:flex-col">
-					<Button className="grow">
+					<Button variant="secondary" className="grow bg-accent-soft text-primary">
 						<CalendarPlus />
 						Add to Calendar
 					</Button>
-					<Button className="grow">View shifts</Button>
+					<Button variant="secondary" className="grow">View shifts</Button>
 				</div>
 			</section>
 		</LoadingRegion>
