@@ -19,7 +19,7 @@ test("a coworker covers a shift once an admin approves", async ({ signIn }) => {
 	const sheet = requester.page.getByRole("dialog", { name: "Ask for coverage" });
 	await sheet.getByRole("radio").last().check();
 	await sheet.getByLabel("Note for coworkers (optional)").fill("Midterm that morning");
-	await sheet.getByRole("button", { name: "Ask for coverage" }).click();
+	await sheet.getByRole("button", { name: "Send request" }).click();
 	await expect(sheet).toBeHidden();
 	await expect(requester.page.getByText("Waiting for a volunteer")).toBeVisible();
 

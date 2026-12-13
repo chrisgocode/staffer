@@ -23,7 +23,8 @@ type Props = {
 	holidays: { date: string; name: string; isSubstitution: boolean }[];
 	coverage: CoveredDate[];
 	published: boolean;
-	onShiftClick: (shift: ReadOnlyShift) => void;
+	needsCover: Set<string>;
+	onShiftClick: (shift: ReadOnlyShift, date: string) => void;
 };
 
 function DateStrip({
@@ -189,6 +190,7 @@ export function ScheduleAgenda({
 	shifts,
 	holidays,
 	coverage,
+	needsCover,
 	published,
 	preview = false,
 	onShiftClick,
@@ -265,25 +267,28 @@ export function ScheduleAgenda({
 
 					if (row.kind === "shift") {
 						const shift = row.shift;
+						const needed = needsCover.has(`${shift._id}|${selected}`);
 
 						return (
 							<button
 								type="button"
 								key={shift._id}
 								className="flex w-full gap-3 text-left"
-								onClick={() => onShiftClick({ ...shift, dayOfWeek: date.getDay() - 1 })}
+								onClick={() => onShiftClick({ ...shift, dayOfWeek: date.getDay() - 1 }, selected)}
 							>
 								<Hours {...shift} />
 								<span
 									className={cn(
 										"min-w-0 grow rounded-xl border border-l-4 bg-surface p-3",
 										shift.isCurrentUser ? "border-l-primary" : "border-l-muted-foreground",
+										needed && "border-dashed border-warn",
 									)}
 								>
 									<strong className="block break-words font-semibold">
 										{shift.isCurrentUser ? "Your shift" : shift.userName}
 									</strong>
 									<span className="text-sm text-muted-foreground">Newbury Center</span>
+									{needed && <span className="mt-1 block text-sm font-semibold text-warn">Needs cover</span>}
 								</span>
 							</button>
 						);

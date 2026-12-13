@@ -116,10 +116,10 @@ test("students see open requests from others with their own offer marked, and th
 
 	expect(await sam.as.query(api.coverage.listForStudent, {})).toEqual({
 		mine: [],
-		open: [{ _id: requestId, date: TUESDAY, startTime: "14:00", endTime: "17:00", requester: "Jordan Lee", note: "Midterm", offered: true }],
+		open: [{ _id: requestId, shiftId, date: TUESDAY, startTime: "14:00", endTime: "17:00", requester: "Jordan Lee", note: "Midterm", offered: true }],
 	});
 	expect((await jordan.as.query(api.coverage.listForStudent, {})).mine).toEqual([
-		{ _id: requestId, date: TUESDAY, startTime: "14:00", endTime: "17:00", status: "OPEN", offers: 1, coveredBy: null, stale: false },
+		{ _id: requestId, shiftId, date: TUESDAY, startTime: "14:00", endTime: "17:00", status: "OPEN", offers: 1, coveredBy: null, stale: false },
 	]);
 	await sam.as.mutation(api.coverage.withdrawOffer, { requestId });
 	expect((await sam.as.query(api.coverage.listForStudent, {})).open[0].offered).toBe(false);

@@ -193,6 +193,7 @@ export const approveCoverage = mutation({
 
 const studentOpen = v.object({
 	_id: v.id("coverageRequests"),
+	shiftId: v.id("staffShifts"),
 	date: v.string(),
 	startTime: v.string(),
 	endTime: v.string(),
@@ -203,6 +204,7 @@ const studentOpen = v.object({
 
 const studentMine = v.object({
 	_id: v.id("coverageRequests"),
+	shiftId: v.id("staffShifts"),
 	date: v.string(),
 	startTime: v.string(),
 	endTime: v.string(),
@@ -233,16 +235,16 @@ export const listForStudent = query({
 		const open = [];
 
 		for (const request of requests) {
-			const { _id, date, startTime, endTime, status, note } = request;
+			const { _id, shiftId, date, startTime, endTime, status, note } = request;
 			const offers = await offersOn(ctx, _id);
 			const stale = await isStale(ctx, request);
 
 			if (request.requesterId === user._id && status !== "CANCELLED") {
 				const coveredBy = request.coveredBy ? await nameOf(ctx, request.coveredBy) : null;
 
-				mine.push({ _id, date, startTime, endTime, status, offers: offers.length, coveredBy, stale });
+				mine.push({ _id, shiftId, date, startTime, endTime, status, offers: offers.length, coveredBy, stale });
 			} else if (status === "OPEN" && !stale) {
-				open.push({ _id, date, startTime, endTime, requester: await nameOf(ctx, request.requesterId), note, offered: offers.some((offer) => offer.volunteerId === user._id) });
+				open.push({ _id, shiftId, date, startTime, endTime, requester: await nameOf(ctx, request.requesterId), note, offered: offers.some((offer) => offer.volunteerId === user._id) });
 			}
 		}
 
