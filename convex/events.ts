@@ -4,6 +4,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { type MutationCtx, mutation, query } from "./_generated/server";
 import { assertDate, assertTime } from "./dateTimeFormat";
 import { confirmedCount, syncOpenSpots } from "./eventCapacity";
+import { eventDay, eventWhen, notify, retract, signedUpStudents, tellStudentAboutSignup } from "./inbox";
 import { getActiveIdentity, isEventManager, requireEventManager } from "./permissions";
 
 function assertValidSpotsTotal(spotsTotal: number) {
@@ -186,6 +187,19 @@ export const updateEvent = mutation({
 
 		await syncOpenSpots(ctx, eventId);
 
+		const event = await ctx.db.get("events", eventId);
+		const moved = event && (["date", "startTime", "endTime", "location"] as const).some((field) => event[field] !== existingEvent[field]);
+
+		if (moved) {
+			await notify(ctx, await signedUpStudents(ctx, eventId), {
+				kind: "eventChanged",
+				subject: eventId,
+				title: "Event changed",
+				body: `${event.title} is now ${eventWhen(event)} at ${event.location}`,
+				url: `/student/events?event=${eventId}`,
+			});
+		}
+
 		return null;
 	},
 });
@@ -270,9 +284,20 @@ export const deleteEvent = mutation({
 	handler: async (ctx, args) => {
 		await requireEventManager(ctx);
 
-		if (!(await ctx.db.get("events", args.eventId))) {
+		const event = await ctx.db.get("events", args.eventId);
+
+		if (!event) {
 			throw new ConvexError("Event not found");
 		}
+
+		await retract(ctx, "eventChanged", args.eventId);
+		await notify(ctx, await signedUpStudents(ctx, args.eventId), {
+			kind: "eventCancelled",
+			subject: args.eventId,
+			title: "Event cancelled",
+			body: `${event.title} on ${eventDay(event.date)}`,
+			url: "/student/events",
+		});
 
 		const signups = await ctx.db
 			.query("signups")
@@ -314,6 +339,7 @@ export const removeStudentFromEvent = mutation({
 
 		await ctx.db.delete("signups", signup._id);
 		await syncOpenSpots(ctx, args.eventId);
+		await tellStudentAboutSignup(ctx, "signupRemoved", signup, event);
 
 		return null;
 	},

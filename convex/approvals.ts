@@ -6,6 +6,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { eventPhase } from "../lib/event-phase";
 import { mutation, query, type QueryCtx } from "./_generated/server";
 import { confirmedCount, syncOpenSpots } from "./eventCapacity";
+import { tellStudentAboutSignup } from "./inbox";
 import { isEventManager, requireEventManager } from "./permissions";
 import { listScheduleShifts } from "./schedule/shifts";
 import { listPublishedSchedules } from "./schedule/status";
@@ -210,6 +211,7 @@ export const approveSignups = mutation({
 				await ctx.db.patch("signups", signupId, { status: "SCHEDULED" });
 				await syncOpenSpots(ctx, event._id);
 				approved.push(signupId);
+				await tellStudentAboutSignup(ctx, "signupApproved", signup, event);
 			}
 		}
 

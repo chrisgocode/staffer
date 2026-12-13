@@ -28,6 +28,17 @@ Throw the draft away. The published schedule is untouched.
 **Unpublished changes**
 The shifts added, changed or removed in the draft compared with the published schedule. A moved or resized shift is one change, not an add plus a remove.
 
+## Inbox
+
+**Notification**
+A short message to one person about something that changed and needs their attention, such as a signup decision, an event that moved, or a published schedule. It links to the place where they can act. It is unread until they open it.
+
+**Inbox**
+A person's list of their 50 most recent notifications, newest first. It is the record of what they were told. A push notification only nudges them to open it.
+
+**Retract**
+Remove a notification that is no longer true, such as "Signup approved" after the approval is undone, or "Event changed" once the event is cancelled.
+
 ## Lifecycle
 
 ```

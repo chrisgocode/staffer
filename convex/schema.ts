@@ -193,4 +193,27 @@ export default defineSchema({
 		endDate: v.string(),
 		createdAt: v.number(),
 	}).index("by_semester", ["semester"]),
+
+	notifications: defineTable({
+		userId: v.id("users"),
+		kind: v.union(
+			v.literal("signupApproved"),
+			v.literal("signupRejected"),
+			v.literal("signupRemoved"),
+			v.literal("signupCancelled"),
+			v.literal("eventChanged"),
+			v.literal("eventCancelled"),
+			v.literal("schedulePublished"),
+			v.literal("scheduleUploadRejected"),
+		),
+		subject: v.string(),
+		title: v.string(),
+		body: v.string(),
+		url: v.string(),
+		readAt: v.optional(v.number()),
+		createdAt: v.number(),
+	})
+		.index("by_user_and_created", ["userId", "createdAt"])
+		.index("by_user_and_read", ["userId", "readAt"])
+		.index("by_kind_and_subject", ["kind", "subject"]),
 });
