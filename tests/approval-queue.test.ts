@@ -36,7 +36,7 @@ function row(overrides: Partial<QueueRow> & Pick<QueueRow, "signupId">): QueueRo
 		scheduledCount: 2,
 		wouldFill: false,
 		isFull: false,
-		classConflict: null,
+		scheduleKnown: true, impacts: [],
 		...overrides,
 	};
 }
@@ -159,10 +159,10 @@ describe("the approval queue", () => {
 
 	test("a row warns when a slot overlaps the student's class that day", () => {
 		const [view] = rowViews([
-			row({ signupId: "a", classConflict: { startTime: "10:30", endTime: "11:45" } }),
+			row({ signupId: "a", impacts: [{ source: "class", startTime: "10:30", endTime: "11:00" }] }),
 		]);
 
-		expect(view.conflict).toBe("Class 10:30 AM–11:45 AM Tue");
+		expect(view.conflict).toBe("Class · 10:30 AM–11:00 AM");
 	});
 
 	test("a row lists the student's slots", () => {

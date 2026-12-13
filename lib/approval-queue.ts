@@ -1,3 +1,4 @@
+import type { Impact } from "./event-fit";
 import { formatTime } from "./date-utils";
 import type { Timeslot } from "./timeslots";
 
@@ -17,7 +18,8 @@ export type QueueRow = {
 	scheduledCount: number;
 	wouldFill: boolean;
 	isFull: boolean;
-	classConflict: Timeslot | null;
+	scheduleKnown: boolean;
+	impacts: Impact[];
 };
 
 export type QueueAction = "approve" | "reject";
@@ -42,7 +44,7 @@ export function restore(state: ApprovalQueueState, signupId: string): ApprovalQu
 	return { acted: state.acted.filter((entry) => entry.signupId !== signupId) };
 }
 
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const labels = { class: "Class", work: "Confirmed work", preference: "Preferred time off" };
 
 function timeRange(slot: Timeslot) {
 	return `${formatTime(slot.startTime)}–${formatTime(slot.endTime)}`;
@@ -76,14 +78,15 @@ function rowView(row: QueueRow, scheduled: number) {
 	const isFull = scheduled >= row.spotsTotal;
 	const consequence = consequenceOf(scheduled, row.spotsTotal);
 
-	const weekday = WEEKDAYS[new Date(`${row.event.date}T00:00:00Z`).getUTCDay()];
+	const notes = row.impacts.map((item) => `${labels[item.source]} · ${timeRange(item)}`);
 
 	return {
 		signupId: row.signupId,
 		studentName: row.studentName,
 		slots: row.timeslots.map(timeRange).join(", "),
 		consequence,
-		conflict: row.classConflict && `Class ${timeRange(row.classConflict)} ${weekday}`,
+		conflict: notes.length ? notes.join(" · ") : null,
+		scheduleKnown: row.scheduleKnown,
 		approve: isFull
 			? { enabled: false, label: "Event full" }
 			: { enabled: true, label: "Approve" },
