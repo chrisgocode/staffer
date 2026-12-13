@@ -1,0 +1,118 @@
+import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
+import { api, internal } from "../convex/_generated/api";
+import type { Id } from "../convex/_generated/dataModel";
+import { setNewYorkTime } from "./support/clock";
+import { type Backend, createEvent, createSignup, newBackend, rejectionOf, signIn } from "./support/convex";
+
+beforeEach(() => {
+	setNewYorkTime("2026-03-01 12:00 New York");
+});
+
+afterEach(() => {
+	setSystemTime();
+	delete process.env.VAPID_PUBLIC_KEY;
+});
+
+const iphone = {
+	endpoint: "https://web.push.apple.com/QGuQyavXutnMH6ZPf6xRrb",
+	keys: { p256dh: "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM", auth: "tBHItJI5svbpez7KI4CCXg" },
+};
+
+async function queuedPushes(t: Backend) {
+	const scheduled = await t.run(async (ctx) => await ctx.db.system.query("_scheduled_functions").collect());
+
+	return scheduled.map(({ name, scheduledTime, args }) => ({ name, seconds: Math.round((scheduledTime - Date.now()) / 1000), args: args.slice(0, 1) }));
+}
+
+async function setup() {
+	const t = newBackend();
+	const admin = await signIn(t, { name: "Avery Morgan", role: "ADMIN" });
+	const student = await signIn(t, { name: "Jordan Lee", role: "STUDENT" });
+	const eventId = await createEvent(t, admin.userId, { title: "Open House", date: "2026-03-10", spotsTotal: 5, spotsAvailable: 5 });
+
+	return { t, admin, student, eventId };
+}
+
+async function onlyNotification(t: Backend) {
+	const [notification] = await t.run(async (ctx) => await ctx.db.query("notifications").collect());
+
+	return notification;
+}
+
+test("the public key comes from the deployment, and is missing until it is set", async () => {
+	const { student } = await setup();
+
+	expect(await student.as.query(api.push.publicKey, {})).toBeNull();
+	process.env.VAPID_PUBLIC_KEY = "BPublicKey";
+	expect(await student.as.query(api.push.publicKey, {})).toBe("BPublicKey");
+});
+
+test("a device is saved once, follows whoever last signed in on it, and can be removed", async () => {
+	const { t, admin, student } = await setup();
+	const owners = async () => await t.run(async (ctx) => (await ctx.db.query("pushSubscriptions").collect()).map((device) => device.userId));
+
+	await student.as.mutation(api.push.subscribe, iphone);
+	await student.as.mutation(api.push.subscribe, iphone);
+	expect(await owners()).toEqual([student.userId]);
+
+	await admin.as.mutation(api.push.subscribe, iphone);
+	expect(await owners()).toEqual([admin.userId]);
+
+	await student.as.mutation(api.push.unsubscribe, { endpoint: iphone.endpoint });
+	expect(await owners()).toEqual([admin.userId]);
+	await admin.as.mutation(api.push.unsubscribe, { endpoint: iphone.endpoint });
+	expect(await owners()).toEqual([]);
+	expect(await rejectionOf(t.mutation(api.push.subscribe, iphone))).toBe("Active access required");
+});
+
+test("a notification queues a push after the undo window, only for people with a device", async () => {
+	const { t, admin, student, eventId } = await setup();
+	const other = await signIn(t, { name: "Sam Park", role: "STUDENT" });
+	await student.as.mutation(api.push.subscribe, iphone);
+
+	const signupIds = [
+		await createSignup(t, { eventId, student, status: "PENDING" }),
+		await createSignup(t, { eventId, student: other, status: "PENDING" }),
+	];
+
+	await admin.as.mutation(api.approvals.approveSignups, { signupIds });
+
+	const notifications = await t.run(async (ctx) => await ctx.db.query("notifications").collect());
+	const mine = notifications.find((item) => item.userId === student.userId);
+
+	expect(await queuedPushes(t)).toEqual([{
+		name: "pushNode:deliver",
+		seconds: 15,
+		args: [{ notificationId: mine?._id, createdAt: mine?.createdAt }],
+	}]);
+});
+
+test("a push carries the inbox message and is dropped once the notification is read, replaced or taken back", async () => {
+	const { t, admin, student, eventId } = await setup();
+	await student.as.mutation(api.push.subscribe, iphone);
+	const signupId = await createSignup(t, { eventId, student, status: "PENDING" });
+	await admin.as.mutation(api.signups.confirmSignup, { signupId, confirmed: true });
+	const notification = await onlyNotification(t);
+	const due = (createdAt: number, notificationId: Id<"notifications"> = notification._id) => t.query(internal.push.due, { notificationId, createdAt });
+
+	expect(await due(notification.createdAt)).toEqual({
+		message: { title: "Signup approved", body: "Open House on Tue, Mar 10", url: `/student/events?event=${eventId}`, tag: `signupApproved:${signupId}` },
+		devices: [{ endpoint: iphone.endpoint, ...iphone.keys }],
+	});
+	expect(await due(notification.createdAt - 1)).toBeNull();
+
+	await student.as.mutation(api.inbox.markRead, { notificationId: notification._id });
+	expect(await due(notification.createdAt)).toBeNull();
+
+	await admin.as.mutation(api.signups.confirmSignup, { signupId, confirmed: false });
+	expect(await due(notification.createdAt)).toBeNull();
+});
+
+test("a test push goes out right away to the signed-in person's devices", async () => {
+	const { t, student } = await setup();
+
+	expect(await rejectionOf(student.as.mutation(api.push.sendTest, {}))).toBe("Turn on notifications on this device first");
+	await student.as.mutation(api.push.subscribe, iphone);
+	await student.as.mutation(api.push.sendTest, {});
+	expect(await queuedPushes(t)).toEqual([{ name: "pushNode:sendTest", seconds: 0, args: [{ userId: student.userId }] }]);
+});

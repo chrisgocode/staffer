@@ -249,6 +249,16 @@ export default defineSchema({
 	})
 		.index("by_request_and_volunteer", ["requestId", "volunteerId"]),
 
+	pushSubscriptions: defineTable({
+		userId: v.id("users"),
+		endpoint: v.string(),
+		p256dh: v.string(),
+		auth: v.string(),
+		createdAt: v.number(),
+	})
+		.index("by_user", ["userId"])
+		.index("by_endpoint", ["endpoint"]),
+
 	coveragePasses: defineTable({
 		requestId: v.id("coverageRequests"),
 		userId: v.id("users"),

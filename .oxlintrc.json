@@ -39,7 +39,8 @@
     "build/**",
     "next-env.d.ts",
     "convex/_generated/**",
-    "lint/anti-slop/**"
+    "lint/anti-slop/**",
+    "public/sw.js"
   ],
   "rules": {
     "eqeqeq": [

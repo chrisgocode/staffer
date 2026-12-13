@@ -3,6 +3,8 @@
 import { useMutation, useQuery } from "convex/react";
 import {
 	Bell,
+	BellOff,
+	BellRing,
 	CalendarCheck,
 	CalendarClock,
 	CalendarDays,
@@ -14,7 +16,7 @@ import {
 	UserMinus,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ResponsiveSheet } from "@/components/ui/responsive-sheet";
@@ -22,6 +24,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/convex/_generated/api";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { usePhone } from "@/hooks/use-phone";
+import { usePushDevice } from "@/hooks/use-push-device";
 import { inboxBadge, isAppRoute, receivedAt } from "@/lib/inbox";
 import { cn } from "@/lib/utils";
 
@@ -89,6 +92,39 @@ function InboxList({ onOpen }: { onOpen: (url: string, id: Id<"notifications">, 
 	);
 }
 
+const DEVICE_COPY = {
+	off: "Get these as notifications on this device, even when the app is closed.",
+	on: "Notifications are on for this device.",
+	install: "To get notifications on iPhone, add NC Staffing to your Home Screen, then open it from there.",
+	blocked: "Notifications are blocked for NC Staffing. Allow them in your browser or phone settings.",
+};
+
+function DeviceNotifications({ push }: { push: ReturnType<typeof usePushDevice> }) {
+	const sendTest = useMutation(api.push.sendTest);
+	const [tested, setTested] = useState(false);
+
+	if (push.state === "unavailable") return null;
+
+	const Icon = push.state === "blocked" ? BellOff : BellRing;
+
+	return (
+		<section aria-label="Notifications on this device" className="mt-3 grid gap-3 rounded-lg border p-3">
+			<div className="flex items-start gap-3">
+				<Icon aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+				<p className="text-sm text-muted-foreground">{DEVICE_COPY[push.state]}</p>
+			</div>
+			{push.state === "off" && <Button className="min-h-11" onClick={() => void push.turnOn()}>Turn on notifications</Button>}
+			{push.state === "on" && (
+				<div className="flex flex-wrap gap-2">
+					<Button variant="outline" className="min-h-11" onClick={() => void sendTest().then(() => setTested(true))}>{tested ? "Test sent" : "Send a test"}</Button>
+					<Button variant="ghost" className="min-h-11" onClick={() => void push.turnOff()}>Turn off</Button>
+				</div>
+			)}
+			{push.problem && <p role="alert" className="text-sm text-destructive">{push.problem}</p>}
+		</section>
+	);
+}
+
 export function Inbox() {
 	const phone = usePhone();
 	const router = useRouter();
@@ -97,6 +133,15 @@ export function Inbox() {
 	const markRead = useMutation(api.inbox.markRead);
 	const markAllRead = useMutation(api.inbox.markAllRead);
 	const badge = inboxBadge(unread);
+	const push = usePushDevice();
+
+	useEffect(() => {
+		if (!("setAppBadge" in navigator)) return;
+
+		const update = unread > 0 ? navigator.setAppBadge(unread) : navigator.clearAppBadge();
+
+		update.catch(() => undefined);
+	}, [unread]);
 
 	const openItem = (url: string, notificationId: Id<"notifications">, read: boolean) => {
 		if (!read) void markRead({ notificationId });
@@ -128,6 +173,7 @@ export function Inbox() {
 				{trigger}
 				<ResponsiveSheet open={open} onOpenChange={setOpen} title="Notifications" footer={markAll}>
 					{open && <InboxList onOpen={openItem} />}
+					{open && <DeviceNotifications push={push} />}
 				</ResponsiveSheet>
 			</>
 		);
@@ -143,6 +189,7 @@ export function Inbox() {
 				</div>
 				<div className="max-h-[min(70vh,32rem)] overflow-y-auto p-3">
 					{open && <InboxList onOpen={openItem} />}
+					{open && <DeviceNotifications push={push} />}
 				</div>
 			</PopoverContent>
 		</Popover>
