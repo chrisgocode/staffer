@@ -132,3 +132,30 @@ export function shiftSheetPreview({
 				),
 	};
 }
+
+export function weeklyComparisons(staff: { _id: string }[], shifts: Placement[]) {
+	const comparisons = new Map<string, string>();
+
+	if (staff.length < 3) return comparisons;
+	const totals = new Map(staff.map((member) => [member._id, 0]));
+
+	for (const shift of shifts) {
+		const current = totals.get(shift.userId);
+
+		if (current === undefined) continue;
+		totals.set(shift.userId, current + minutesOf(shift.endTime) - minutesOf(shift.startTime));
+	}
+
+	const sorted = [...totals.values()].toSorted((a, b) => a - b);
+	const middle = Math.floor(sorted.length / 2);
+	const median = sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+
+	for (const [id, total] of totals) {
+		if (total === median) continue;
+		const hours = Math.round(Math.abs(total - median) / 60 * 100) / 100;
+
+		comparisons.set(id, `${hours} h ${total > median ? "above" : "below"} median`);
+	}
+
+	return comparisons;
+}

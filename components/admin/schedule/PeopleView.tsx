@@ -6,11 +6,13 @@ import type { Shift, StaffMember } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 export function PeopleView({
+	comparisons,
 	staffMembers,
 	shifts,
 	onOpenShift,
 	onAddShift,
 }: {
+	comparisons: ReadonlyMap<string, string>;
 	staffMembers: StaffMember[];
 	shifts: Shift[];
 	onOpenShift: (shift: Shift) => void;
@@ -48,6 +50,9 @@ export function PeopleView({
 								<Plus className="size-4" />
 							</Button>
 						</header>
+						{comparisons.has(row._id) && (
+							<p className="mx-4 text-xs text-muted-foreground">{comparisons.get(row._id)}</p>
+						)}
 						<dl className="mx-4 mt-2 grid grid-cols-5 gap-1 text-center">
 							{row.days.map(({ day, hours }) => (
 								<div
