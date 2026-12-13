@@ -1,58 +1,127 @@
-import { describe, expect, test } from "bun:test";
-import { coverage } from "../lib/coverage";
+import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
+import { api } from "../convex/_generated/api";
+import type { Id } from "../convex/_generated/dataModel";
+import { setNewYorkTime } from "./support/clock";
+import { type Backend, createEvent, createSemester, createSignup, newBackend, publishSchedule, rejectionOf, signIn, studentWithClasses } from "./support/convex";
 
-const shifts = [
-	{ userId: "maya", dayOfWeek: 0, startTime: "09:00", endTime: "10:00" },
-	{ userId: "jo", dayOfWeek: 0, startTime: "09:30", endTime: "11:00" },
-	{ userId: "maya", dayOfWeek: 0, startTime: "10:00", endTime: "10:15" },
-	{ userId: "jo", dayOfWeek: 2, startTime: "20:00", endTime: "21:00" },
-];
+beforeEach(() => {
+	setNewYorkTime("2026-03-01 12:00 New York");
+});
 
-describe("coverage", () => {
-	test("has a row per half hour from 8 AM to the 8:30 PM slot, each with Mon–Fri cells", () => {
-		const rows = coverage(shifts);
+afterEach(() => {
+	setSystemTime();
+});
 
-		expect(rows).toHaveLength(26);
-		expect(rows[0].time).toBe("08:00");
-		expect(rows.at(-1)?.time).toBe("20:30");
-		expect(rows[0].cells.map((cell) => cell.day)).toEqual([0, 1, 2, 3, 4]);
+type Person = { as: ReturnType<Backend["withIdentity"]>; userId: Id<"users"> };
+
+const TUESDAY = "2026-03-03";
+
+async function setup() {
+	const t = newBackend();
+	const admin = await signIn(t, { name: "Avery Morgan", role: "ADMIN" });
+	const jordan = await studentWithClasses(t, "Jordan Lee", []);
+	const sam = await studentWithClasses(t, "Sam Park", []);
+	await createSemester(t);
+	await publishSchedule(admin, { shifts: [{ userId: jordan.userId, dayOfWeek: 1, startTime: "14:00", endTime: "17:00" }] });
+
+	const shiftId = await t.run(async (ctx) => (await ctx.db.query("staffShifts").collect()).at(-1)!._id);
+
+	return { t, admin, jordan, sam, shiftId };
+}
+
+async function shiftDates(person: Person) {
+	const { items } = await person.as.query(api.upcomingWork.getMyUpcomingWork, { days: 14 });
+
+	return items.filter((item) => !item.eventId).map((item) => item.date);
+}
+
+async function inboxOf(person: Person) {
+	return (await person.as.query(api.inbox.list, {})).map(({ title, body }) => `${title}: ${body}`);
+}
+
+test("a coworker covers one date of a shift once an admin approves their offer", async () => {
+	const { admin, jordan, sam, shiftId } = await setup();
+
+	const requestId = await jordan.as.mutation(api.coverage.requestCoverage, { shiftId, date: TUESDAY, note: "Midterm" });
+	await sam.as.mutation(api.coverage.offerCoverage, { requestId });
+	expect(await inboxOf(admin)).toEqual(["Coverage offered: Sam Park offered to cover Jordan Lee on Tue, Mar 3, 2:00 PM – 5:00 PM"]);
+	await admin.as.mutation(api.coverage.approveCoverage, { requestId, volunteerId: sam.userId });
+
+	expect(await shiftDates(jordan)).toEqual(["2026-03-10"]);
+	expect(await shiftDates(sam)).toEqual([TUESDAY]);
+	expect(await inboxOf(jordan)).toEqual([
+		"Coverage approved: Sam Park is covering your shift on Tue, Mar 3, 2:00 PM – 5:00 PM",
+		"Schedule published: Your Spring 2026 shifts are ready.",
+	]);
+	expect(await inboxOf(sam)).toEqual(["Shift added: You're covering Jordan Lee on Tue, Mar 3, 2:00 PM – 5:00 PM"]);
+	setNewYorkTime("2026-03-03 09:00 New York");
+	expect((await admin.as.query(api.approvals.getTodayTiles, {}))?.roster.map((shift) => shift.name)).toEqual(["Sam Park"]);
+});
+
+test("only the shift's student can ask, once, for a future date the shift falls on", async () => {
+	const { jordan, sam, shiftId } = await setup();
+
+	expect(await rejectionOf(sam.as.mutation(api.coverage.requestCoverage, { shiftId, date: TUESDAY }))).toBe("You can only ask for coverage of your own shift");
+	expect(await rejectionOf(jordan.as.mutation(api.coverage.requestCoverage, { shiftId, date: "2026-03-04" }))).toBe("That shift doesn't happen on that date");
+	expect(await rejectionOf(jordan.as.mutation(api.coverage.requestCoverage, { shiftId, date: "2026-02-24" }))).toBe("That shift has already started");
+	await jordan.as.mutation(api.coverage.requestCoverage, { shiftId, date: TUESDAY });
+	expect(await rejectionOf(jordan.as.mutation(api.coverage.requestCoverage, { shiftId, date: TUESDAY }))).toBe("Coverage is already requested for that shift");
+});
+
+test("volunteers must be other active students who are free for the whole shift", async () => {
+	const { t, admin, jordan, shiftId } = await setup();
+	const inClass = await studentWithClasses(t, "Riley Chen", [{ days: "TuTh", startTime: "3:30 pm", endTime: "4:45 pm" }]);
+	const requestId = await jordan.as.mutation(api.coverage.requestCoverage, { shiftId, date: TUESDAY });
+
+	expect(await rejectionOf(admin.as.mutation(api.coverage.offerCoverage, { requestId }))).toBe("Student access required");
+	expect(await rejectionOf(jordan.as.mutation(api.coverage.offerCoverage, { requestId }))).toBe("You can't cover your own shift");
+	expect(await rejectionOf(inClass.as.mutation(api.coverage.offerCoverage, { requestId }))).toBe("That shift overlaps your class");
+});
+
+test("approval rechecks the volunteer and the request, so a shift is covered only once", async () => {
+	const { t, admin, jordan, sam, shiftId } = await setup();
+	const casey = await studentWithClasses(t, "Casey Diaz", []);
+	const requestId = await jordan.as.mutation(api.coverage.requestCoverage, { shiftId, date: TUESDAY });
+	await sam.as.mutation(api.coverage.offerCoverage, { requestId });
+	await casey.as.mutation(api.coverage.offerCoverage, { requestId });
+	const eventId = await createEvent(t, admin.userId, { date: TUESDAY, startTime: "16:00", endTime: "18:00" });
+	await createSignup(t, { eventId, student: sam, status: "SCHEDULED", timeslots: [{ startTime: "16:00", endTime: "18:00" }] });
+
+	expect(await rejectionOf(admin.as.mutation(api.coverage.approveCoverage, { requestId, volunteerId: sam.userId }))).toBe("Sam Park is no longer free for that shift");
+	await admin.as.mutation(api.coverage.approveCoverage, { requestId, volunteerId: casey.userId });
+	expect(await rejectionOf(admin.as.mutation(api.coverage.approveCoverage, { requestId, volunteerId: casey.userId }))).toBe("This request is no longer open");
+	expect(await inboxOf(sam)).toEqual(["Coverage filled: Casey Diaz is covering Jordan Lee on Tue, Mar 3"]);
+});
+
+test("a withdrawn request tells volunteers, and a republished schedule makes a request stale", async () => {
+	const { admin, jordan, sam, shiftId } = await setup();
+	const first = await jordan.as.mutation(api.coverage.requestCoverage, { shiftId, date: TUESDAY });
+	const second = await jordan.as.mutation(api.coverage.requestCoverage, { shiftId, date: "2026-03-10" });
+	await sam.as.mutation(api.coverage.offerCoverage, { requestId: first });
+	await sam.as.mutation(api.coverage.offerCoverage, { requestId: second });
+
+	await jordan.as.mutation(api.coverage.cancelCoverage, { requestId: first });
+	expect(await inboxOf(sam)).toEqual(["Coverage withdrawn: Jordan Lee no longer needs coverage on Tue, Mar 3"]);
+	await publishSchedule(admin, { shifts: [{ userId: jordan.userId, dayOfWeek: 1, startTime: "15:00", endTime: "17:00" }] });
+
+	expect(await rejectionOf(admin.as.mutation(api.coverage.approveCoverage, { requestId: second, volunteerId: sam.userId }))).toBe("This shift changed after coverage was requested");
+	expect((await admin.as.query(api.coverage.listForAdmin, {})).map(({ date, stale, offers }) => ({ date, stale, offers: offers.map((offer) => offer.name) })))
+		.toEqual([{ date: "2026-03-10", stale: true, offers: ["Sam Park"] }]);
+});
+
+test("students see open requests from others with their own offer marked, and their own requests apart", async () => {
+	const { t, jordan, sam, shiftId } = await setup();
+	const requestId = await jordan.as.mutation(api.coverage.requestCoverage, { shiftId, date: TUESDAY, note: "Midterm" });
+	await sam.as.mutation(api.coverage.offerCoverage, { requestId });
+
+	expect(await sam.as.query(api.coverage.listForStudent, {})).toEqual({
+		mine: [],
+		open: [{ _id: requestId, date: TUESDAY, startTime: "14:00", endTime: "17:00", requester: "Jordan Lee", note: "Midterm", offered: true }],
 	});
-
-	test("counts the students on shift during each half hour", () => {
-		const monday = coverage(shifts).map((row) => [row.time, row.cells[0].count]);
-
-		expect(monday.slice(1, 7)).toEqual([
-			["08:30", 0],
-			["09:00", 1],
-			["09:30", 2],
-			["10:00", 2],
-			["10:30", 1],
-			["11:00", 0],
-		]);
-	});
-
-	test("counts a student once even with two shifts in the same half hour", () => {
-		const twoShifts = coverage([
-			{ userId: "maya", dayOfWeek: 1, startTime: "09:00", endTime: "09:15" },
-			{ userId: "maya", dayOfWeek: 1, startTime: "09:15", endTime: "09:30" },
-		]);
-
-		expect(twoShifts[2].cells[1].count).toBe(1);
-	});
-
-	test("marks cells with no one scheduled as zero", () => {
-		const rows = coverage(shifts);
-
-		expect(rows[0].cells[0]).toEqual({ day: 0, count: 0, zero: true });
-		expect(rows[2].cells[0]).toEqual({ day: 0, count: 1, zero: false });
-		expect(rows[25].cells[2]).toEqual({ day: 2, count: 1, zero: false });
-		expect(rows[25].cells[3]).toEqual({ day: 3, count: 0, zero: true });
-	});
-
-	test("with no shifts every cell is zero", () => {
-		const cells = coverage([]).flatMap((row) => row.cells);
-
-		expect(cells).toHaveLength(130);
-		expect(cells.every((cell) => cell.zero)).toBe(true);
-	});
+	expect((await jordan.as.query(api.coverage.listForStudent, {})).mine).toEqual([
+		{ _id: requestId, date: TUESDAY, startTime: "14:00", endTime: "17:00", status: "OPEN", offers: 1, coveredBy: null, stale: false },
+	]);
+	await sam.as.mutation(api.coverage.withdrawOffer, { requestId });
+	expect((await sam.as.query(api.coverage.listForStudent, {})).open[0].offered).toBe(false);
+	expect(await rejectionOf(t.query(api.coverage.listForStudent, {}))).toBe("Active access required");
 });

@@ -6,8 +6,10 @@ import {
 	CalendarCheck,
 	CalendarClock,
 	CalendarDays,
+	CalendarPlus,
 	CalendarX2,
 	FileWarning,
+	HandHelping,
 	type LucideIcon,
 	UserMinus,
 } from "lucide-react";
@@ -32,6 +34,11 @@ const KIND_ICONS = {
 	eventCancelled: CalendarX2,
 	schedulePublished: CalendarDays,
 	scheduleUploadRejected: FileWarning,
+	coverageOffered: HandHelping,
+	coverageApproved: CalendarCheck,
+	coverageAssigned: CalendarPlus,
+	coverageFilled: CalendarX2,
+	coverageWithdrawn: CalendarX2,
 } satisfies Record<Doc<"notifications">["kind"], LucideIcon>;
 
 function InboxList({ onOpen }: { onOpen: (url: string, id: Id<"notifications">, read: boolean) => void }) {

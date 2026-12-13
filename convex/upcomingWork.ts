@@ -7,6 +7,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { query, type QueryCtx } from "./_generated/server";
 import { getActiveIdentity } from "./permissions";
 import { listPublishedSchedules } from "./schedule/status";
+import { coverageSwaps } from "./schedule/coverage";
 import { listScheduleShifts } from "./schedule/shifts";
 
 const work = v.object({
@@ -16,6 +17,7 @@ const work = v.object({
 	title: v.string(),
 	location: v.string(),
 	eventId: v.optional(v.id("events")),
+	shiftId: v.optional(v.id("staffShifts")),
 	status: v.union(v.literal("SCHEDULED"), v.literal("PENDING")),
 	coworkers: v.array(v.string()),
 });
@@ -46,6 +48,7 @@ async function shiftsInWindow(ctx: QueryCtx, { dates, userId, includePeers }: Wi
 	).map((h) => ({ date: h.date, isSubstitution: h.isSubstitution ?? false }));
 
 	const items: Work[] = [];
+	const withCoverage = await coverageSwaps(ctx, dates);
 
 	for (const schedule of schedules) {
 		const semester = semesters.find((term) => term.semester === schedule.semester);
@@ -59,12 +62,13 @@ async function shiftsInWindow(ctx: QueryCtx, { dates, userId, includePeers }: Wi
 		const shifts = await listScheduleShifts(ctx, schedule._id);
 
 		for (const date of dates) {
-			const daily = shiftsForDate({ date, semester, shifts, holidays });
+			const daily = withCoverage(date, shiftsForDate({ date, semester, shifts, holidays }));
 
 			for (const shift of daily.filter((s) => s.userId === userId)) {
 				const peers = includePeers ? daily.filter((s) => s.userId !== userId && overlaps(s, shift)) : [];
 				items.push({
 					date,
+					shiftId: shift._id,
 					startTime: shift.startTime,
 					endTime: shift.endTime,
 					title: "Newbury Center shift",
@@ -220,7 +224,7 @@ export async function availabilityFor(ctx: QueryCtx, user: Doc<"users">, dates: 
 	const classDays = new Map(days);
 	const workItems = [...shifts, ...signups];
 
-	function fit(event: Doc<"events">) {
+	function fit(event: Timeslot & { date: string; _id?: Id<"events"> }) {
 		const { date } = event;
 		const classDay = classDays.get(date) ?? null;
 		const term = terms.find((s) => s.startDate <= date && date <= s.endDate);

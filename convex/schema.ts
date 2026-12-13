@@ -12,6 +12,11 @@ export const notificationKind = v.union(
 	v.literal("eventCancelled"),
 	v.literal("schedulePublished"),
 	v.literal("scheduleUploadRejected"),
+	v.literal("coverageOffered"),
+	v.literal("coverageApproved"),
+	v.literal("coverageAssigned"),
+	v.literal("coverageFilled"),
+	v.literal("coverageWithdrawn"),
 );
 
 const roleValidator = v.union(v.literal("ADMIN"), v.literal("STUDENT"));
@@ -218,4 +223,29 @@ export default defineSchema({
 		.index("by_user_and_created", ["userId", "createdAt"])
 		.index("by_user_and_read", ["userId", "readAt"])
 		.index("by_kind_and_subject", ["kind", "subject"]),
+
+	coverageRequests: defineTable({
+		shiftId: v.id("staffShifts"),
+		scheduleId: v.id("staffSchedules"),
+		date: v.string(),
+		startTime: v.string(),
+		endTime: v.string(),
+		requesterId: v.id("users"),
+		note: v.optional(v.string()),
+		status: v.union(v.literal("OPEN"), v.literal("COVERED"), v.literal("CANCELLED")),
+		coveredBy: v.optional(v.id("users")),
+		decidedBy: v.optional(v.id("users")),
+		decidedAt: v.optional(v.number()),
+		createdAt: v.number(),
+	})
+		.index("by_status_and_date", ["status", "date"])
+		.index("by_shift_and_date", ["shiftId", "date"])
+		.index("by_requester", ["requesterId"]),
+
+	coverageOffers: defineTable({
+		requestId: v.id("coverageRequests"),
+		volunteerId: v.id("users"),
+		createdAt: v.number(),
+	})
+		.index("by_request_and_volunteer", ["requestId", "volunteerId"]),
 });
