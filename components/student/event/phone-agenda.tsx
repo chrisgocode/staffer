@@ -58,11 +58,11 @@ export function PhoneAgenda({
 
 							return (
 								<button key={key} type="button" aria-pressed={key === filter}
-									aria-label={format(date, "EEEE, MMMM d") + (hasEvent ? ", events scheduled" : "")}
 									className="flex min-w-11 flex-col items-center gap-1 rounded-lg py-2 text-xs aria-pressed:bg-accent-soft aria-pressed:text-primary"
 									onClick={() => setFilter(filter === key ? "All" : key)}>
 									{index === 0 ? "Today" : format(date, "EEE")}
 									<span className="text-base font-semibold">{format(date, "d")}</span>
+									<span className="sr-only">{format(date, "MMMM")}{hasEvent ? ", events scheduled" : ""}</span>
 									<span className={hasEvent ? "size-1 rounded-full bg-primary" : "size-1"} />
 								</button>
 							);
