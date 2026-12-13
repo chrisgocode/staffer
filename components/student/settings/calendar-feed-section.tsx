@@ -117,54 +117,59 @@ export function CalendarFeedSection({ calendarUrl }: { calendarUrl?: string }) {
 				</Button>
 			</div>
 
-			<div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-				<div className="space-y-1">
-					{replacedLink && (
-						<p className="text-sm font-medium">
-							Your old link stopped working. Subscribe again with the link above.
+			<details className="px-4">
+				<summary className="min-h-11 cursor-pointer py-3 text-sm font-medium text-primary focus-visible:ring-2 focus-visible:ring-primary">
+					Calendar privacy and link replacement
+				</summary>
+				<div className="flex flex-col gap-3 pb-4 sm:flex-row sm:items-center sm:justify-between">
+					<div className="space-y-1">
+						{replacedLink && (
+							<p className="text-sm font-medium">
+								Your old link stopped working. Subscribe again with the link above.
+							</p>
+						)}
+						<p className="text-sm text-muted-foreground">
+							Anyone with this link can read your calendar. Keep it private, and make a new one if it
+							leaks.
 						</p>
-					)}
-					<p className="text-sm text-muted-foreground">
-						Anyone with this link can read your calendar. Keep it private, and make a new one if it
-						leaks.
-					</p>
-					{linkError && (
-						<p role="alert" className="text-sm text-danger">
-							{linkError}
-						</p>
-					)}
+						{linkError && (
+							<p role="alert" className="text-sm text-danger">
+								{linkError}
+							</p>
+						)}
+					</div>
+					<AlertDialog>
+						<AlertDialogTrigger asChild>
+							<Button variant="outline" className="shrink-0">
+								{newLinkResult.shown ? (
+									<Check aria-hidden className="text-ok" />
+								) : (
+									<RefreshCcw aria-hidden />
+								)}
+								<span aria-live="polite">{newLinkResult.shown ? "New link made" : "New link"}</span>
+							</Button>
+						</AlertDialogTrigger>
+						<AlertDialogContent>
+							<AlertDialogHeader>
+								<AlertDialogTitle>Make a new calendar link?</AlertDialogTitle>
+								<AlertDialogDescription>
+									Your current link stops working. Calendars subscribed to it stop updating until you
+									subscribe again with the new link.
+								</AlertDialogDescription>
+							</AlertDialogHeader>
+							<AlertDialogFooter>
+								<AlertDialogCancel>Cancel</AlertDialogCancel>
+								<AlertDialogAction
+									className="bg-danger text-surface hover:bg-danger/90"
+									onClick={() => void makeLink()}
+								>
+									Make new link
+								</AlertDialogAction>
+							</AlertDialogFooter>
+						</AlertDialogContent>
+					</AlertDialog>
 				</div>
-				<AlertDialog>
-					<AlertDialogTrigger asChild>
-						<Button variant="outline" className="shrink-0">
-							{newLinkResult.shown ? (
-								<Check aria-hidden className="text-ok" />
-							) : (
-								<RefreshCcw aria-hidden />
-							)}
-							<span aria-live="polite">{newLinkResult.shown ? "New link made" : "New link"}</span>
-						</Button>
-					</AlertDialogTrigger>
-					<AlertDialogContent>
-						<AlertDialogHeader>
-							<AlertDialogTitle>Make a new calendar link?</AlertDialogTitle>
-							<AlertDialogDescription>
-								Your current link stops working. Calendars subscribed to it stop updating until you
-								subscribe again with the new link.
-							</AlertDialogDescription>
-						</AlertDialogHeader>
-						<AlertDialogFooter>
-							<AlertDialogCancel>Cancel</AlertDialogCancel>
-							<AlertDialogAction
-								className="bg-danger text-surface hover:bg-danger/90"
-								onClick={() => void makeLink()}
-							>
-								Make new link
-							</AlertDialogAction>
-						</AlertDialogFooter>
-					</AlertDialogContent>
-				</AlertDialog>
-			</div>
+			</details>
 		</>
 	);
 }

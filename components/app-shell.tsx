@@ -59,14 +59,14 @@ function TabLink({
 			href={{ pathname: tab.href }}
 			aria-current={current ? "page" : undefined}
 			aria-describedby={badge ? badgeLabelId : undefined}
-			className="flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium text-muted-foreground aria-[current=page]:text-primary md:min-h-11 md:flex-none md:flex-row md:justify-start md:gap-3 md:rounded-md md:px-3 md:text-sm md:hover:bg-muted md:aria-[current=page]:bg-accent-soft"
+			className="group flex min-h-14 flex-1 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary flex-col items-center justify-center gap-0.5 text-xs font-medium text-muted-foreground aria-[current=page]:text-primary md:min-h-11 md:flex-none md:flex-row md:justify-start md:gap-3 md:rounded-md md:px-3 md:text-sm md:hover:bg-muted md:aria-[current=page]:bg-accent-soft"
 		>
-			<span className="relative">
+			<span className="relative grid place-items-center rounded-full max-md:h-7 max-md:w-12 max-md:group-aria-[current=page]:bg-accent-soft">
 				<Icon aria-hidden="true" className="size-5" />
 				{badge && (
 					<span
 						aria-hidden="true"
-						className="absolute -top-1.5 left-3 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[0.625rem] font-semibold text-on-accent"
+						className="absolute -top-0.5 left-8 flex h-4 min-w-4 ring-2 ring-surface md:-top-1.5 md:left-3 items-center justify-center rounded-full bg-danger px-1 text-[0.625rem] font-semibold text-on-accent"
 					>
 						{badge.count}
 					</span>
@@ -121,7 +121,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 			<header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-border bg-background px-4 md:px-8">
 				<span
 					className={cn(
-						"text-base font-semibold transition-opacity",
+						"text-base font-semibold motion-safe:transition-opacity",
 						titleCollapsed ? "opacity-100" : "invisible opacity-0",
 					)}
 				>
@@ -133,11 +133,11 @@ export function AppShell({ children }: { children: ReactNode }) {
 				</div>
 			</header>
 			<main className="mx-auto w-full max-w-6xl px-4 pb-[calc(5rem+env(safe-area-inset-bottom))] md:px-8 md:pb-10">
-				{reserveTitle && <div aria-hidden="true" className="h-16" />}
+				{reserveTitle && <div aria-hidden="true" className="h-14 md:h-16" />}
 				{active !== null && (
 					<h1
 						ref={setTitleElement}
-						className="pt-2 pb-4 text-4xl font-bold tracking-tight"
+						className="pt-2 pb-2 text-4xl md:pb-4 font-bold tracking-tight"
 					>
 						{active.label}
 					</h1>

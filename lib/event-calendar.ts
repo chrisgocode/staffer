@@ -2,15 +2,15 @@ export function formatCalendarDate(date: Date) {
 	return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
+export function mondayOffset(date: Date) {
+	return (date.getDay() + 6) % 7;
+}
+
 export function eventWeekDates(date: Date) {
-	const sunday = new Date(date);
-	sunday.setDate(date.getDate() - date.getDay());
+	const monday = moveEventDay(date, -mondayOffset(date));
 
 	return Array.from({ length: 7 }, (_, index) => {
-		const day = new Date(sunday);
-		day.setDate(sunday.getDate() + index);
-
-		return day;
+		return moveEventDay(monday, index);
 	});
 }
 

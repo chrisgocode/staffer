@@ -17,6 +17,7 @@ import {
 	eventsForDate,
 	eventWeekDates,
 	formatCalendarDate,
+	mondayOffset,
 	moveEventDay,
 } from "@/lib/event-calendar";
 import type { Event } from "@/lib/types";
@@ -63,7 +64,7 @@ const monthNames = [
 	"December",
 ];
 
-const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const dayNames = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 export function EventCalendar({
 	loading = false,
@@ -107,7 +108,7 @@ export function EventCalendar({
 		const firstDay = new Date(year, month, 1);
 		const daysInMonth = new Date(year, month + 1, 0).getDate();
 
-		const cells = Array.from({ length: firstDay.getDay() }, (_, index) => (
+		const cells = Array.from({ length: mondayOffset(firstDay) }, (_, index) => (
 			<div key={`empty-${index}`} className="min-h-28 p-2" />
 		));
 
@@ -161,7 +162,7 @@ export function EventCalendar({
 						key={`header-${formatCalendarDate(date)}`}
 						className="border-b bg-muted p-2 text-center"
 					>
-						<div className="text-sm font-medium">{dayNames[date.getDay()]}</div>
+						<div className="text-sm font-medium">{dayNames[mondayOffset(date)]}</div>
 						<div className="text-xs text-muted-foreground">
 							{monthNames[date.getMonth()].slice(0, 3)} {date.getDate()}
 						</div>
@@ -206,12 +207,12 @@ export function EventCalendar({
 	};
 
 	const weekTitle = () => {
-		const sunday = weekDays[0];
-		const saturday = weekDays[6];
+		const weekStart = weekDays[0];
+		const weekEnd = weekDays[6];
 
-		return sunday.getMonth() === saturday.getMonth()
-			? `${monthNames[sunday.getMonth()]} ${sunday.getDate()}–${saturday.getDate()}, ${sunday.getFullYear()}`
-			: `${monthNames[sunday.getMonth()]} ${sunday.getDate()} – ${monthNames[saturday.getMonth()]} ${saturday.getDate()}, ${saturday.getFullYear()}`;
+		return weekStart.getMonth() === weekEnd.getMonth()
+			? `${monthNames[weekStart.getMonth()]} ${weekStart.getDate()}–${weekEnd.getDate()}, ${weekStart.getFullYear()}`
+			: `${monthNames[weekStart.getMonth()]} ${weekStart.getDate()} – ${monthNames[weekEnd.getMonth()]} ${weekEnd.getDate()}, ${weekEnd.getFullYear()}`;
 	};
 
 	const desktopTitle =
