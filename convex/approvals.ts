@@ -142,7 +142,7 @@ async function studentsOnShift(ctx: QueryCtx, date: string) {
 		(published) => published.semester === semester?.semester,
 	);
 
-	if (!semester || !schedule) return 0;
+	if (!semester || !schedule) return [];
 
 	const holidays = (
 		await ctx.db
@@ -158,13 +158,20 @@ async function studentsOnShift(ctx: QueryCtx, date: string) {
 		holidays,
 	});
 
-	return new Set(shifts.map((shift) => shift.userId)).size;
+	return shifts;
 }
 
 export const getTodayTiles = query({
 	args: {},
 	returns: v.union(
-		v.object({ eventsNeedingStaff: v.number(), studentsOnShiftToday: v.number() }),
+		v.object({
+			eventsNeedingStaff: v.number(),
+			studentsOnShiftToday: v.number(),
+			openEvents: v.array(v.object({
+				id: v.id("events"), title: v.string(), date: v.string(), spots: v.number(),
+			})),
+			roster: v.array(v.object({ id: v.id("staffShifts"), name: v.string(), startTime: v.string(), endTime: v.string() })),
+		}),
 		v.null(),
 	),
 	handler: async (ctx) => {
@@ -181,9 +188,17 @@ export const getTodayTiles = query({
 			.withIndex("by_date", (q) => q.gte("date", today).lte("date", lastDayOfWeek))
 			.collect();
 
+		const openEvents = thisWeek.filter((event) => event.spotsAvailable > 0);
+		const shifts = await studentsOnShift(ctx, today);
+
 		return {
-			eventsNeedingStaff: thisWeek.filter((event) => event.spotsAvailable > 0).length,
-			studentsOnShiftToday: await studentsOnShift(ctx, today),
+			eventsNeedingStaff: openEvents.length,
+			studentsOnShiftToday: new Set(shifts.map((shift) => shift.userId)).size,
+			openEvents: openEvents.map(({ _id, title, date, spotsAvailable }) => ({
+				id: _id, title, date, spots: spotsAvailable,
+			})),
+			roster: shifts.toSorted((a, b) => a.startTime.localeCompare(b.startTime))
+				.map(({ _id, userName, startTime, endTime }) => ({ id: _id, name: userName, startTime, endTime })),
 		};
 	},
 });

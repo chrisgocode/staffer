@@ -169,7 +169,6 @@ export function TodaySkeleton() {
 							<Skeleton className="h-6 w-40" />
 							<Skeleton className="h-5 w-56 max-w-full" />
 						</div>
-						<Button className="pending-action" variant="outline">Approve 1 that fits</Button>
 					</header>
 					<ul>
 						<li className="flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4">

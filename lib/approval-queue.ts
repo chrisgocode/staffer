@@ -69,7 +69,7 @@ function consequenceOf(scheduled: number, spotsTotal: number) {
 
 	if (scheduled + 1 === spotsTotal) return "Fills the last spot";
 
-	return `${scheduled}/${spotsTotal} → ${scheduled + 1}/${spotsTotal}`;
+	return `${scheduled + 1} of ${spotsTotal} spots filled after approval`;
 }
 
 function rowView(row: QueueRow, scheduled: number) {

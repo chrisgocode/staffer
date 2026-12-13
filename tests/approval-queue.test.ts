@@ -65,7 +65,7 @@ describe("the approval queue", () => {
 	});
 
 	test("a row says what approving does to the event's headcount", () => {
-		expect(rowViews([row({ signupId: "a" })])[0].consequence).toBe("2/6 → 3/6");
+		expect(rowViews([row({ signupId: "a" })])[0].consequence).toBe("3 of 6 spots filled after approval");
 
 		expect(
 			rowViews([row({ signupId: "a", scheduledCount: 5, wouldFill: true })])[0]
@@ -115,7 +115,7 @@ describe("the approval queue", () => {
 			rowViews(rows, state).map((view) => [view.studentName, view.consequence]),
 		).toEqual([
 			["Ben", "Fills the last spot"],
-			["Cal", "4/6 → 5/6"],
+			["Cal", "5 of 6 spots filled after approval"],
 		]);
 	});
 

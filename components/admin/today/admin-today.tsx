@@ -5,7 +5,9 @@ import { useMutation, useQuery } from "convex/react";
 import { format } from "date-fns";
 import { CheckCircle2, Inbox, TriangleAlert } from "lucide-react";
 import { motion, useMotionValue, useReducedMotion, useTransform } from "motion/react";
-import { useReducer } from "react";
+import Link from "next/link";
+import { useNewYorkMinute } from "@/hooks/use-today-in-new-york";
+import { useReducer, useState } from "react";
 import { toast } from "sonner";
 import { undoLabel } from "@/components/ui/sonner";
 import { Button } from "@/components/ui/button";
@@ -42,15 +44,6 @@ function reduceQueue(state: ApprovalQueueState, event: QueueEvent) {
 	return event.type === "acted"
 		? act(state, event.signupId, event.action)
 		: restore(state, event.signupId);
-}
-
-function Tile({ label, value }: { label: string; value: number }) {
-	return (
-		<div className="flex flex-col-reverse justify-end rounded-xl border bg-surface p-3 sm:p-4">
-			<dt className="text-xs text-muted-foreground sm:text-sm">{label}</dt>
-			<dd className="text-2xl font-semibold tabular-nums">{value}</dd>
-		</div>
-	);
 }
 
 function QueueRowItem({
@@ -137,6 +130,8 @@ function InboxZero() {
 }
 
 export function AdminToday() {
+	const [panel, setPanel] = useState("Pending signups");
+	const time = useNewYorkMinute().slice(11);
 	const rows = useQuery(api.approvals.listPendingSignups, {});
 	const tiles = useQuery(api.approvals.getTodayTiles, {});
 	const confirmSignup = useMutation(api.signups.confirmSignup);
@@ -251,12 +246,49 @@ export function AdminToday() {
 
 	return (
 		<div className="space-y-6 pt-2">
-			<dl className="grid grid-cols-3 gap-2 sm:gap-3">
-				<Tile label="Pending signups" value={pendingCount(rows, state)} />
-				<Tile label="Need staff this week" value={tiles.eventsNeedingStaff} />
-				<Tile label="On shift today" value={tiles.studentsOnShiftToday} />
-			</dl>
-			<section aria-labelledby="approvals-heading" className="space-y-3">
+			<div className="grid grid-cols-3 gap-2 sm:gap-3">
+				{[
+					{ label: "Pending signups", value: pendingCount(rows, state) },
+					{ label: "Need staff this week", value: tiles.eventsNeedingStaff },
+					{ label: "On shift today", value: tiles.studentsOnShiftToday },
+				].map(({ label, value }) => (
+					<button key={label} type="button" aria-pressed={panel === label}
+						onClick={() => setPanel(label)}
+						className="flex flex-col rounded-xl border bg-surface p-3 text-left aria-pressed:border-primary aria-pressed:bg-accent-soft sm:p-4">
+						<span className="text-xl font-semibold tabular-nums">{value}</span>
+						<span className="text-xs text-muted-foreground sm:text-sm">{label}</span>
+					</button>
+				))}
+			</div>
+			{panel === "Need staff this week" && (
+				<section className="space-y-3">
+					<h2 className="text-xl font-semibold">Open spots in the next 7 days</h2>
+					{tiles.openEvents.length === 0 && <p>No open spots this week.</p>}
+					{tiles.openEvents.map((event) => (
+						<Link key={event.id} href={`/admin/event/${event.id}`}
+							className="flex items-center justify-between gap-4 rounded-xl border bg-surface p-4">
+							<span className="min-w-0 font-semibold [overflow-wrap:anywhere]">{event.title}
+								<span className="block text-sm font-normal text-muted-foreground">{format(parseLocalDate(event.date), "EEE, MMM d")}</span>
+							</span>
+							<span className="shrink-0 rounded-md bg-warn-soft px-2 py-1 text-sm text-warn">{event.spots} open</span>
+						</Link>
+					))}
+				</section>
+			)}
+			{panel === "On shift today" && (
+				<section className="space-y-3">
+					<h2 className="text-xl font-semibold">Today’s roster</h2>
+					{tiles.roster.length === 0 && <p>No published shifts today.</p>}
+					{tiles.roster.map((shift) => (
+						<div key={shift.id} className="rounded-xl border bg-surface p-4">
+							<p className="font-semibold">{shift.name}</p>
+							<p className="text-sm">{formatTimeRange(shift.startTime, shift.endTime)}</p>
+							{shift.startTime <= time && time < shift.endTime && <span className="text-sm font-medium text-ok">On shift now</span>}
+						</div>
+					))}
+				</section>
+			)}
+			<section hidden={panel !== "Pending signups"} aria-labelledby="approvals-heading" className="space-y-3">
 				<h2 id="approvals-heading" className="text-lg font-semibold tracking-tight">
 					Approvals
 				</h2>
@@ -279,7 +311,7 @@ export function AdminToday() {
 										{formatTimeRange(group.event.startTime, group.event.endTime)}
 									</p>
 								</div>
-								{group.approveFitting && (
+								{group.rows.length > 1 && group.approveFitting && (
 									<Button
 										variant="outline"
 										className="min-h-11 shrink-0"
