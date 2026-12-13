@@ -193,4 +193,19 @@ export default defineSchema({
 		endDate: v.string(),
 		createdAt: v.number(),
 	}).index("by_semester", ["semester"]),
+
+	pushSubscriptions: defineTable({
+		userId: v.id("users"),
+		endpoint: v.string(),
+		p256dh: v.string(),
+		auth: v.string(),
+		createdAt: v.number(),
+	})
+		.index("by_endpoint", ["endpoint"])
+		.index("by_user", ["userId"]),
+
+	pushKeys: defineTable({
+		publicKey: v.string(),
+		privateKey: v.string(),
+	}),
 });

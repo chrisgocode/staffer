@@ -5,6 +5,7 @@ import type { FunctionReturnType } from "convex/server";
 import { CalendarFeedSection } from "@/components/student/settings/calendar-feed-section";
 import { ClassScheduleSection } from "@/components/student/settings/class-schedule-section";
 import { SchedulePreferencesSection } from "@/components/student/settings/schedule-preferences-section";
+import { NotificationsSection } from "@/components/student/settings/notifications-section";
 import { StudentProfileSection } from "@/components/student/settings/student-profile-section";
 import { InsetSection } from "@/components/ui/inset-section";
 import type { api } from "@/convex/_generated/api";
@@ -45,6 +46,12 @@ export function StudentSettings({
 			>
 				<SchedulePreferencesSection savedPreferencesBySemester={user?.preferences?.schedule} />
 			</InsetSection>
+
+			{user && (
+				<InsetSection id="notifications" title="Notifications">
+					<NotificationsSection />
+				</InsetSection>
+			)}
 
 			<InsetSection
 				id="calendar"
