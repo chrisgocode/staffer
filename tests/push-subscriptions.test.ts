@@ -57,3 +57,23 @@ test("approving a signup queues a Signup approved push only for a student with a
 		sentAt: expect.any(Number) as unknown,
 	}]);
 });
+
+test("approving one request from Today also queues a Signup approved push, but moving it back to pending does not", async () => {
+	const t = newBackend();
+	const admin = await signIn(t, { name: "Avery Morgan", role: "ADMIN" });
+	const student = await signIn(t, { name: "Jordan Lee", role: "STUDENT" });
+	const eventId = await createEvent(t, admin.userId, { title: "Open House", date: "2026-03-10", spotsTotal: 5, spotsAvailable: 5 });
+	await student.as.mutation(api.push.subscribe, iphone);
+
+	const signupId = await createSignup(t, { eventId, student, status: "PENDING" });
+
+	await admin.as.mutation(api.signups.confirmSignup, { signupId, confirmed: true });
+	await admin.as.mutation(api.signups.confirmSignup, { signupId, confirmed: false });
+	expect(await queuedPushes(t)).toEqual([{
+		userId: student.userId,
+		title: "Signup approved",
+		body: "Open House on Tue, Mar 10",
+		url: `/student/events?event=${eventId}`,
+		sentAt: expect.any(Number) as unknown,
+	}]);
+});

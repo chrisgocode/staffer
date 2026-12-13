@@ -7,7 +7,7 @@ import { eventPhase } from "../lib/event-phase";
 import { mutation, query, type QueryCtx } from "./_generated/server";
 import { confirmedCount, syncOpenSpots } from "./eventCapacity";
 import { isEventManager, requireEventManager } from "./permissions";
-import { queuePush } from "./push";
+import { queueSignupApproved } from "./push";
 import { listScheduleShifts } from "./schedule/shifts";
 import { listPublishedSchedules } from "./schedule/status";
 
@@ -212,13 +212,7 @@ export const approveSignups = mutation({
 				await syncOpenSpots(ctx, event._id);
 				approved.push(signupId);
 
-				const day = new Date(`${event.date}T12:00:00Z`).toLocaleDateString("en-US", {
-					weekday: "short", month: "short", day: "numeric", timeZone: "UTC",
-				});
-
-				await queuePush(ctx, signup.studentId, {
-					title: "Signup approved", body: `${event.title} on ${day}`, url: `/student/events?event=${event._id}`,
-				});
+				await queueSignupApproved(ctx, signup.studentId, event);
 			}
 		}
 

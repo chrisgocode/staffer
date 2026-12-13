@@ -11,6 +11,7 @@ import type { Id } from "./_generated/dataModel";
 import { mutation, type QueryCtx, query } from "./_generated/server";
 import { assertTime } from "./dateTimeFormat";
 import { assertHasOpenSpot, syncOpenSpots } from "./eventCapacity";
+import { queueSignupApproved } from "./push";
 import {
 	getActiveIdentity,
 	isEventManager,
@@ -500,6 +501,8 @@ export const confirmSignup = mutation({
 			status: args.confirmed ? "SCHEDULED" : "PENDING",
 		});
 		await syncOpenSpots(ctx, signup.eventId);
+
+		if (signup.status === "PENDING" && args.confirmed) await queueSignupApproved(ctx, signup.studentId, event);
 
 		return null;
 	},

@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery, mutation, type MutationCtx, query } from "./_generated/server";
 import { requireActiveUser } from "./permissions";
 
@@ -76,6 +76,16 @@ export async function queuePush(ctx: MutationCtx, userId: Id<"users">, content: 
 	const device = await ctx.db.query("pushSubscriptions").withIndex("by_user", (q) => q.eq("userId", userId)).first();
 
 	if (device) await ctx.scheduler.runAfter(0, internal.pushNode.deliver, { userId, ...content, sentAt: Date.now() });
+}
+
+export async function queueSignupApproved(ctx: MutationCtx, userId: Id<"users">, event: Doc<"events">) {
+	const day = new Date(`${event.date}T12:00:00Z`).toLocaleDateString("en-US", {
+		weekday: "short", month: "short", day: "numeric", timeZone: "UTC",
+	});
+
+	await queuePush(ctx, userId, {
+		title: "Signup approved", body: `${event.title} on ${day}`, url: `/student/events?event=${event._id}`,
+	});
 }
 
 export const deliveryFor = internalQuery({
