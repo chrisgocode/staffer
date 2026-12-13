@@ -6,6 +6,7 @@ import {
   Loader2Icon,
   OctagonXIcon,
   TriangleAlertIcon,
+  Undo2Icon,
 } from "lucide-react"
 import { useTheme } from "next-themes"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
@@ -36,10 +37,16 @@ const Toaster = ({ ...props }: ToasterProps) => {
       }}
       style={style}
       mobileOffset={{ bottom: "calc(5rem + env(safe-area-inset-bottom))" }}
-      toastOptions={{ actionButtonStyle: { minHeight: 44, minWidth: 44 } }}
       {...props}
     />
   )
 }
 
-export { Toaster }
+const undoLabel = (
+  <>
+    <Undo2Icon aria-hidden className="size-4" />
+    Undo
+  </>
+)
+
+export { Toaster, undoLabel }

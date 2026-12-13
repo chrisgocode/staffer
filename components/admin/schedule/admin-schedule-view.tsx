@@ -3,6 +3,7 @@
 import { useQuery } from "convex/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { undoLabel } from "@/components/ui/sonner";
 import { Card } from "@/components/ui/card";
 import { api } from "@/convex/_generated/api";
 import { useDraftActions } from "@/hooks/use-draft-actions";
@@ -148,7 +149,7 @@ export function StaffScheduleCalendar() {
 		toast("Shift deleted", {
 			description: `${shift.userName} · ${formatTimeRange(shift.startTime, shift.endTime)}`,
 			action: {
-				label: "Undo",
+				label: undoLabel,
 				onClick: () => latest.current.setShifts([...latest.current.shifts, shift]),
 			},
 		});

@@ -5,6 +5,7 @@ import { useMutation, useQuery } from "convex/react";
 import { Ban, Search, UserPlus } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { undoLabel } from "@/components/ui/sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -99,7 +100,7 @@ export function PeopleAndAccessCard() {
 			toast.success("Access revoked", {
 				description: emailAddress,
 				action: role && {
-					label: "Undo",
+					label: undoLabel,
 					onClick: () => void handleRestore(emailAddress, role),
 				},
 			});

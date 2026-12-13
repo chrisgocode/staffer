@@ -5,6 +5,7 @@ import { Calendar, Clock, MapPin, Users } from "lucide-react";
 import { useReducer, useState } from "react";
 import { getConvexErrorMessage } from "@/lib/convex-error";
 import { toast } from "sonner";
+import { undoLabel } from "@/components/ui/sonner";
 import { Button } from "@/components/ui/button";
 import { ResponsiveSheet } from "@/components/ui/responsive-sheet";
 import { useTodayInNewYork } from "@/hooks/use-today-in-new-york";
@@ -122,7 +123,7 @@ export function EventDetailDialog({ event, open, onOpenChange }: EventDetailDial
 								description: event.title,
 								duration: 8000,
 								action: {
-									label: "Undo",
+									label: undoLabel,
 									onClick: () => {
 										deleteSignup({ signupId }).catch((cause: unknown) =>
 											toast.error(getConvexErrorMessage(cause, "Couldn't undo your signup")),

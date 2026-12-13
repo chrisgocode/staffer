@@ -7,6 +7,7 @@ import { CheckCircle2, Inbox, TriangleAlert } from "lucide-react";
 import { motion, useMotionValue, useReducedMotion, useTransform } from "motion/react";
 import { useReducer } from "react";
 import { toast } from "sonner";
+import { undoLabel } from "@/components/ui/sonner";
 import { Button } from "@/components/ui/button";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
@@ -161,7 +162,7 @@ export function AdminToday() {
 		const toastId = toast.success(`Approved ${studentName}`, {
 			...UNDO_TOAST,
 			action: {
-				label: "Undo",
+				label: undoLabel,
 				onClick: () => {
 					dispatch({ type: "restored", signupId });
 					saved
@@ -192,7 +193,7 @@ export function AdminToday() {
 		toast(`Rejected ${studentName}`, {
 			...UNDO_TOAST,
 			action: {
-				label: "Undo",
+				label: undoLabel,
 				onClick: () => {
 					undone = true;
 					putBack(signupId);
@@ -223,7 +224,7 @@ export function AdminToday() {
 					...UNDO_TOAST,
 					description: description ?? undefined,
 					action: {
-						label: "Undo",
+						label: undoLabel,
 						onClick: () => {
 							for (const signupId of result.approved) dispatch({ type: "restored", signupId });
 
