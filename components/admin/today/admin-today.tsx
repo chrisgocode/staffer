@@ -82,9 +82,11 @@ function QueueRowItem({
 						<p className="text-sm tabular-nums text-muted-foreground">{row.slots}</p>
 					</div>
 					<p className="text-sm font-medium tabular-nums">{row.consequence}</p>
+					{!row.scheduleKnown && <p className="text-sm text-muted-foreground">Class schedule unavailable</p>}
+					{row.scheduleKnown && !row.conflict && <p className="text-sm text-muted-foreground">No conflicts found</p>}
 					{row.conflict && (
 						<p className="flex items-center gap-1 text-sm text-danger">
-							<TriangleAlert size={14} aria-hidden />
+							<TriangleAlert className="shrink-0" size={14} aria-hidden />
 							{row.conflict}
 						</p>
 					)}

@@ -153,8 +153,8 @@ describe("the pending signups queue", () => {
 
 		const queue = await admin.as.query(api.approvals.listPendingSignups, {});
 
-		expect(queue.map((row) => [row.studentName, row.classConflict])).toEqual([
-			["Cora Class", { startTime: "10:30", endTime: "11:45" }],
+		expect(queue.map((row) => [row.studentName, row.impacts.at(0) ?? null])).toEqual([
+			["Cora Class", { source: "class", startTime: "10:30", endTime: "11:00" }],
 			["Fran Free", null],
 			["Lee Later", null],
 		]);
@@ -183,7 +183,7 @@ describe("the pending signups queue", () => {
 
 		const [row] = await admin.as.query(api.approvals.listPendingSignups, {});
 
-		expect(row.classConflict).toBeNull();
+		expect(row.impacts.at(0) ?? null).toBeNull();
 	});
 });
 

@@ -1,5 +1,4 @@
 import { ConvexError, v, type Infer } from "convex/values";
-import { classDayOf, weekdayIndexOf } from "./approvals";
 import { getBlockedRangesFromPreferences, getClassBlockedRanges, classMeetsDuringSemester } from "../lib/schedule-conflict-utils";
 import { newYorkMinute } from "../lib/next-up";
 import { shiftsForDate } from "../lib/read-only-schedule";
@@ -160,7 +159,22 @@ export const getMyUpcomingWork = query({
 	},
 });
 
-const impact = v.object({
+function weekdayIndexOf(date: string) {
+	return new Date(`${date}T00:00:00Z`).getUTCDay() - 1;
+}
+
+async function classDayOf(ctx: QueryCtx, date: string) {
+	const holiday = await ctx.db
+		.query("holidays")
+		.withIndex("by_date", (q) => q.eq("date", date))
+		.first();
+
+	if (!holiday) return weekdayIndexOf(date);
+
+	return holiday.isSubstitution ? 0 : null;
+}
+
+export const impact = v.object({
 	source: v.union(v.literal("class"), v.literal("preference"), v.literal("work")),
 	startTime: v.string(),
 	endTime: v.string(),

@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import { dateInNewYork, shiftsForDate } from "../lib/read-only-schedule";
-import { getClassBlockedRanges } from "../lib/schedule-conflict-utils";
-import type { Timeslot } from "../lib/timeslots";
+import { availabilityFor, impact } from "./upcomingWork";
+import { selectedOverlaps } from "../lib/event-fit";
 import type { Doc, Id } from "./_generated/dataModel";
 import { eventPhase } from "../lib/event-phase";
 import { mutation, query, type QueryCtx } from "./_generated/server";
@@ -29,47 +29,16 @@ const pendingSignup = v.object({
 	scheduledCount: v.number(),
 	wouldFill: v.boolean(),
 	isFull: v.boolean(),
-	classConflict: v.union(timeslot, v.null()),
+	scheduleKnown: v.boolean(),
+	impacts: v.array(impact),
 });
 
-export function weekdayIndexOf(date: string) {
-	return new Date(`${date}T00:00:00Z`).getUTCDay() - 1;
-}
+async function requestFit(ctx: QueryCtx, studentId: Id<"users">, dates: string[]) {
+	const student = await ctx.db.get("users", studentId);
 
-export async function classDayOf(ctx: QueryCtx, date: string) {
-	const holiday = await ctx.db
-		.query("holidays")
-		.withIndex("by_date", (q) => q.eq("date", date))
-		.first();
+	if (!student) return null;
 
-	if (!holiday) return weekdayIndexOf(date);
-
-	return holiday.isSubstitution ? 0 : null;
-}
-
-async function classConflictOf(
-	ctx: QueryCtx,
-	student: Doc<"users"> | null,
-	date: string,
-	timeslots: Timeslot[],
-) {
-	const classes = student?.schedule?.current?.classes ?? [];
-	const dayOfWeek = classes.length > 0 ? await classDayOf(ctx, date) : null;
-
-	if (dayOfWeek === null) return null;
-
-	const meetings = getClassBlockedRanges(classes, dayOfWeek, {
-		startDate: date,
-		endDate: date,
-	});
-
-	const conflict = meetings.find((meeting) =>
-		timeslots.some(
-			(slot) => slot.startTime < meeting.endTime && meeting.startTime < slot.endTime,
-		),
-	);
-
-	return conflict ? { startTime: conflict.startTime, endTime: conflict.endTime } : null;
+	return (await availabilityFor(ctx, student, dates)).fit;
 }
 
 export const listPendingSignups = query({
@@ -82,6 +51,20 @@ export const listPendingSignups = query({
 			.query("events")
 			.withIndex("by_date", (q) => q.gte("date", dateInNewYork()))
 			.collect();
+
+		const dates = [...new Set(upcomingEvents.map((event) => event.date))];
+		const fits = new Map<Id<"users">, ReturnType<typeof requestFit>>();
+
+		async function guidance(event: Doc<"events">, signup: Doc<"signups">) {
+			const lookup = fits.get(signup.studentId) ?? requestFit(ctx, signup.studentId, dates);
+			fits.set(signup.studentId, lookup);
+			const fit = (await lookup)?.(event);
+
+			return {
+				scheduleKnown: fit?.scheduleKnown ?? false,
+				impacts: selectedOverlaps(fit?.overlaps ?? [], signup.timeslots),
+			};
+		}
 
 		const rows = await Promise.all(
 			upcomingEvents.map(async (event) => {
@@ -114,12 +97,7 @@ export const listPendingSignups = query({
 							scheduledCount,
 							wouldFill: scheduledCount + 1 === event.spotsTotal,
 							isFull: scheduledCount >= event.spotsTotal,
-							classConflict: await classConflictOf(
-								ctx,
-								await ctx.db.get("users", signup.studentId),
-								event.date,
-								signup.timeslots,
-							),
+							...await guidance(event, signup),
 						})),
 				);
 			}),
