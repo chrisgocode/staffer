@@ -32,11 +32,11 @@ const pendingSignup = v.object({
 	classConflict: v.union(timeslot, v.null()),
 });
 
-function weekdayIndexOf(date: string) {
+export function weekdayIndexOf(date: string) {
 	return new Date(`${date}T00:00:00Z`).getUTCDay() - 1;
 }
 
-async function classDayOf(ctx: QueryCtx, date: string) {
+export async function classDayOf(ctx: QueryCtx, date: string) {
 	const holiday = await ctx.db
 		.query("holidays")
 		.withIndex("by_date", (q) => q.eq("date", date))

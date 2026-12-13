@@ -1,4 +1,6 @@
 import { ConvexError, v, type Infer } from "convex/values";
+import { classDayOf, weekdayIndexOf } from "./approvals";
+import { getBlockedRangesFromPreferences, getClassBlockedRanges, classMeetsDuringSemester } from "../lib/schedule-conflict-utils";
 import { newYorkMinute } from "../lib/next-up";
 import { shiftsForDate } from "../lib/read-only-schedule";
 import type { Timeslot } from "../lib/timeslots";
@@ -21,7 +23,7 @@ const work = v.object({
 
 type Work = Infer<typeof work>;
 
-type Window = { dates: string[]; userId: Id<"users"> };
+type Window = { dates: string[]; userId: Id<"users">; includePeers: boolean };
 
 function overlaps(a: Timeslot, b: Timeslot) {
 	return a.startTime < b.endTime && b.startTime < a.endTime;
@@ -31,7 +33,7 @@ function firstNames(names: string[]) {
 	return [...new Set(names.map((name) => name.trim().split(/\s+/)[0]))];
 }
 
-async function shiftsInWindow(ctx: QueryCtx, { dates, userId }: Window) {
+async function shiftsInWindow(ctx: QueryCtx, { dates, userId, includePeers }: Window) {
 	const semesters = await ctx.db.query("semesters").collect();
 	const schedules = await listPublishedSchedules(ctx);
 
@@ -61,7 +63,7 @@ async function shiftsInWindow(ctx: QueryCtx, { dates, userId }: Window) {
 			const daily = shiftsForDate({ date, semester, shifts, holidays });
 
 			for (const shift of daily.filter((s) => s.userId === userId)) {
-				const peers = daily.filter((s) => s.userId !== userId && overlaps(s, shift));
+				const peers = includePeers ? daily.filter((s) => s.userId !== userId && overlaps(s, shift)) : [];
 				items.push({
 					date,
 					startTime: shift.startTime,
@@ -78,7 +80,7 @@ async function shiftsInWindow(ctx: QueryCtx, { dates, userId }: Window) {
 	return items;
 }
 
-async function signupsInWindow(ctx: QueryCtx, { dates, userId }: Window) {
+async function signupsInWindow(ctx: QueryCtx, { dates, userId, includePeers }: Window) {
 	const mine = await ctx.db
 		.query("signups")
 		.withIndex("by_student_id", (q) => q.eq("studentId", userId))
@@ -91,10 +93,10 @@ async function signupsInWindow(ctx: QueryCtx, { dates, userId }: Window) {
 
 		if (!event || !dates.includes(event.date)) continue;
 
-		const roster = await ctx.db
+		const roster = includePeers ? await ctx.db
 			.query("signups")
 			.withIndex("by_event_id", (q) => q.eq("eventId", event._id))
-			.collect();
+			.collect() : [];
 
 		const peers = roster.filter(
 			(s) => s.studentId !== userId && s.status === "SCHEDULED",
@@ -140,7 +142,7 @@ export const getMyUpcomingWork = query({
 			new Date(start + index * 86400000).toISOString().slice(0, 10),
 		);
 
-		const range = { dates, userId: identity.user._id };
+		const range = { dates, userId: identity.user._id, includePeers: true };
 
 		const [shifts, signups] = await Promise.all([
 			shiftsInWindow(ctx, range),
@@ -155,5 +157,68 @@ export const getMyUpcomingWork = query({
 			);
 
 		return { items, next: items.find((item) => item.status === "SCHEDULED") ?? null };
+	},
+});
+
+const impact = v.object({
+	source: v.union(v.literal("class"), v.literal("preference"), v.literal("work")),
+	startTime: v.string(),
+	endTime: v.string(),
+});
+
+function affectedTimes(event: Timeslot, ranges: Infer<typeof impact>[]) {
+	return ranges.flatMap((range) => overlaps(event, range) ? [{
+		source: range.source,
+		startTime: range.startTime < event.startTime ? event.startTime : range.startTime,
+		endTime: range.endTime > event.endTime ? event.endTime : range.endTime,
+	}] : []).toSorted((a, b) => a.startTime.localeCompare(b.startTime));
+}
+
+export const getMyEventFit = query({
+	args: { eventId: v.id("events") },
+	returns: v.union(v.null(), v.object({
+		scheduleKnown: v.boolean(),
+		overlaps: v.array(impact),
+	})),
+	handler: async (ctx, { eventId }) => {
+		const identity = await getActiveIdentity(ctx);
+
+		if (identity?.access.role !== "STUDENT") return null;
+		const event = await ctx.db.get("events", eventId);
+
+		if (!event) return null;
+		const { user } = identity;
+		const { date } = event;
+		const range = { dates: [date], userId: user._id, includePeers: false };
+
+		const [shifts, signups, terms, classDay] = await Promise.all([
+			shiftsInWindow(ctx, range),
+			signupsInWindow(ctx, range),
+			ctx.db.query("semesters").collect(),
+			classDayOf(ctx, date),
+		]);
+
+		const term = terms.find((s) => s.startDate <= date && date <= s.endDate);
+		const classes = user.schedule?.current?.classes;
+
+		const meetings = classDay === null ? [] : getClassBlockedRanges(
+			classes ?? [], classDay, { startDate: date, endDate: date },
+		);
+
+		const preferences = term ? getBlockedRangesFromPreferences(
+			user.preferences?.schedule, term.semester, weekdayIndexOf(date),
+		) : [];
+
+		const confirmed = [...shifts, ...signups].flatMap((item) =>
+			item.status === "SCHEDULED" && item.eventId !== eventId
+				? [{ ...item, source: "work" as const }]
+				: [],
+		);
+
+		return {
+			scheduleKnown: !!term && !!classes && (classes.length === 0 ||
+				classes.some((meeting) => classMeetsDuringSemester(meeting.dates, term))),
+			overlaps: affectedTimes(event, [...meetings, ...preferences, ...confirmed]),
+		};
 	},
 });
