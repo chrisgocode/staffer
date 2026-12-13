@@ -4,7 +4,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useMutation, useQuery } from "convex/react";
 import { AlertCircleIcon, FileText, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
 	AlertDialog,
@@ -65,20 +64,23 @@ export function ClassScheduleSection({
 	const uploadSchedule = useMutation(api.users.uploadSchedule);
 	const deleteSchedule = useMutation(api.users.deleteSchedule);
 	const [isUploadingSchedule, setIsUploadingSchedule] = useState(false);
+	const [problem, setProblem] = useState<string | null>(null);
 
 	const handleScheduleUpload = async (files: File[]) => {
 		const file = files.at(0);
 
 		if (!file) return;
 
+		setProblem(null);
+
 		if (file.type !== "application/pdf") {
-			toast.error("Invalid file type. Please upload a PDF file.");
+			setProblem("That file isn't a PDF. Upload the PDF from Student Link.");
 
 			return;
 		}
 
 		if (file.size > MAX_SCHEDULE_BYTES) {
-			toast.error("File size exceeds 1MB. Please upload a smaller file.");
+			setProblem("That file is over 1 MB. Upload a smaller PDF.");
 
 			return;
 		}
@@ -104,25 +106,22 @@ export function ClassScheduleSection({
 			};
 
 			await uploadSchedule({ storageId, filename: file.name });
-
-			toast.success("Schedule uploaded. Reading your classes…");
 		} catch (error) {
 			console.error(error);
-			toast.error(
-				getConvexErrorMessage(error, "Failed to upload schedule. Please try again."),
-			);
+			setProblem(getConvexErrorMessage(error, "Couldn't upload your schedule. Try again."));
 		} finally {
 			setIsUploadingSchedule(false);
 		}
 	};
 
 	const handleScheduleDelete = async () => {
+		setProblem(null);
+
 		try {
 			await deleteSchedule();
-			toast.success("Schedule deleted successfully!");
 		} catch (error) {
 			console.error(error);
-			toast.error("Failed to delete schedule. Please try again.");
+			setProblem("Couldn't delete your schedule. Try again.");
 		}
 	};
 
@@ -169,15 +168,19 @@ export function ClassScheduleSection({
 						maxSize={MAX_SCHEDULE_BYTES}
 						onDrop={(files) => void handleScheduleUpload(files)}
 						disabled={isUploadingSchedule}
-						onError={(error) => {
-							toast.error(error.message);
-						}}
+						onError={(error) => setProblem(error.message)}
 					>
 						<DropzoneEmptyState />
 						<DropzoneContent />
 					</Dropzone>
 					<p className="text-xs text-muted-foreground">PDF from Student Link, up to 1 MB.</p>
 				</div>
+			)}
+
+			{problem && (
+				<p role="alert" className="px-4 pb-4 text-sm text-danger">
+					{problem}
+				</p>
 			)}
 
 			{schedule?.current && <ParsedClasses classes={schedule.current.classes} />}

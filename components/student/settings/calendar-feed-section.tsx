@@ -1,8 +1,8 @@
 "use client";
 
 import { useMutation } from "convex/react";
-import { Copy, RefreshCcw } from "lucide-react";
-import { toast } from "sonner";
+import { Check, Copy, RefreshCcw } from "lucide-react";
+import { useRef, useState } from "react";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -16,38 +16,66 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { api } from "@/convex/_generated/api";
+import { useAcknowledgement } from "@/hooks/use-acknowledgement";
+
+const COPY_LABELS = {
+	idle: "Copy link",
+	copied: "Copied",
+	failed: "Link selected",
+} as const;
 
 export function CalendarFeedSection({ calendarUrl }: { calendarUrl?: string }) {
 	const generateCalendarToken = useMutation(api.calendar.generateCalendarToken);
+	const linkText = useRef<HTMLParagraphElement>(null);
+	const copyResult = useAcknowledgement<"copied" | "failed">();
+	const newLinkResult = useAcknowledgement<"made">();
+	const [replacedLink, setReplacedLink] = useState(false);
+	const [linkError, setLinkError] = useState<string | null>(null);
 
-	const handleRegenerateToken = async () => {
+	const makeLink = async () => {
+		setLinkError(null);
+
 		try {
 			await generateCalendarToken();
-			toast.success("New calendar link created. Subscribe again with it.");
+
+			if (calendarUrl) {
+				setReplacedLink(true);
+				newLinkResult.show("made");
+			}
 		} catch (error) {
 			console.error(error);
-			toast.error("Failed to create a new link. Please try again.");
+			setLinkError("Couldn't make a new link. Try again.");
 		}
 	};
 
-	const copyLink = () => {
-		if (!("clipboard" in navigator)) {
-			toast.error("Clipboard unavailable. Select the link and copy it.");
+	const selectLink = () => {
+		const selection = window.getSelection();
 
-			return;
+		if (!linkText.current || !selection) return;
+
+		selection.selectAllChildren(linkText.current);
+	};
+
+	const copyLink = async () => {
+		try {
+			await navigator.clipboard.writeText(calendarUrl ?? "");
+			copyResult.show("copied");
+		} catch {
+			selectLink();
+			copyResult.show("failed");
 		}
-
-		navigator.clipboard.writeText(calendarUrl ?? "").then(
-			() => toast.success("Calendar URL copied"),
-			() => toast.error("Copy failed. Check clipboard permissions."),
-		);
 	};
 
 	if (calendarUrl === "") {
 		return (
 			<div className="space-y-3 p-4">
 				<p className="text-sm">You don&apos;t have a calendar link yet.</p>
-				<Button onClick={() => void handleRegenerateToken()}>Create calendar link</Button>
+				<Button onClick={() => void makeLink()}>Create calendar link</Button>
+				{linkError && (
+					<p role="alert" className="text-sm text-danger">
+						{linkError}
+					</p>
+				)}
 			</div>
 		);
 	}
@@ -58,7 +86,10 @@ export function CalendarFeedSection({ calendarUrl }: { calendarUrl?: string }) {
 		<>
 			<div className="space-y-1 p-4">
 				<p className="text-sm font-medium">Your calendar link</p>
-				<p className="font-mono text-xs text-muted-foreground [overflow-wrap:anywhere]">
+				<p
+					ref={linkText}
+					className="font-mono text-xs text-muted-foreground [overflow-wrap:anywhere]"
+				>
 					{calendarUrl ?? <span className="pending-text block h-12 sm:h-8" />}
 				</p>
 			</div>
@@ -76,22 +107,42 @@ export function CalendarFeedSection({ calendarUrl }: { calendarUrl?: string }) {
 						Add to Google Calendar
 					</a>
 				</Button>
-				<Button variant="outline" onClick={copyLink}>
-					<Copy aria-hidden />
-					Copy link
+				<Button variant="outline" onClick={() => void copyLink()}>
+					{copyResult.shown === "copied" ? (
+						<Check aria-hidden className="text-ok" />
+					) : (
+						<Copy aria-hidden />
+					)}
+					<span aria-live="polite">{COPY_LABELS[copyResult.shown ?? "idle"]}</span>
 				</Button>
 			</div>
 
 			<div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-				<p className="text-sm text-muted-foreground">
-					Anyone with this link can read your calendar. Keep it private, and make a new one if it
-					leaks.
-				</p>
+				<div className="space-y-1">
+					{replacedLink && (
+						<p className="text-sm font-medium">
+							Your old link stopped working. Subscribe again with the link above.
+						</p>
+					)}
+					<p className="text-sm text-muted-foreground">
+						Anyone with this link can read your calendar. Keep it private, and make a new one if it
+						leaks.
+					</p>
+					{linkError && (
+						<p role="alert" className="text-sm text-danger">
+							{linkError}
+						</p>
+					)}
+				</div>
 				<AlertDialog>
 					<AlertDialogTrigger asChild>
 						<Button variant="outline" className="shrink-0">
-							<RefreshCcw aria-hidden />
-							New link
+							{newLinkResult.shown ? (
+								<Check aria-hidden className="text-ok" />
+							) : (
+								<RefreshCcw aria-hidden />
+							)}
+							<span aria-live="polite">{newLinkResult.shown ? "New link made" : "New link"}</span>
 						</Button>
 					</AlertDialogTrigger>
 					<AlertDialogContent>
@@ -106,7 +157,7 @@ export function CalendarFeedSection({ calendarUrl }: { calendarUrl?: string }) {
 							<AlertDialogCancel>Cancel</AlertDialogCancel>
 							<AlertDialogAction
 								className="bg-danger text-surface hover:bg-danger/90"
-								onClick={() => void handleRegenerateToken()}
+								onClick={() => void makeLink()}
 							>
 								Make new link
 							</AlertDialogAction>

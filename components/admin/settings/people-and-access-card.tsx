@@ -71,12 +71,10 @@ export function PeopleAndAccessCard() {
 	const handleRoleChange = async (
 		emailAddress: string,
 		nextRole: "ADMIN" | "STUDENT",
-		successMessage = "Role updated",
 		fallbackError = "Could not update role",
 	) => {
 		try {
 			await grantAccess({ email: emailAddress, role: nextRole });
-			toast.success(successMessage);
 		} catch (error) {
 			console.error(error);
 			toast.error(getConvexErrorMessage(error, fallbackError));
@@ -87,16 +85,24 @@ export function PeopleAndAccessCard() {
 		if (!inFlight.begin(emailAddress, "restore")) return;
 
 		try {
-			await handleRoleChange(emailAddress, role, "Access restored", "Could not restore access");
+			await handleRoleChange(emailAddress, role, "Could not restore access");
 		} finally {
 			inFlight.end(emailAddress);
 		}
 	};
 
 	const handleRevoke = async (emailAddress: string) => {
+		const role = grants?.find((grant) => grant.email === emailAddress)?.role;
+
 		try {
 			await revokeAccess({ email: emailAddress });
-			toast.success("Access revoked");
+			toast.success("Access revoked", {
+				description: emailAddress,
+				action: role && {
+					label: "Undo",
+					onClick: () => void handleRestore(emailAddress, role),
+				},
+			});
 		} catch (error) {
 			console.error(error);
 			toast.error(getConvexErrorMessage(error, "Could not revoke access"));
@@ -121,7 +127,6 @@ export function PeopleAndAccessCard() {
 
 		try {
 			await setCanManageEvents({ userId, canManageEvents });
-			toast.success(canManageEvents ? "Event access granted" : "Event access removed");
 		} catch (error) {
 			console.error(error);
 			toast.error("Could not update event access");

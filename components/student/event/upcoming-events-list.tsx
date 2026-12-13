@@ -10,7 +10,6 @@ import {
 	MapPin,
 } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { StatusChip } from "@/components/status-chip";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -66,24 +65,12 @@ export function UpcomingEventsList({
 	const displayEvents = isEnlarged ? upcomingEvents : paginatedEvents;
 
 	const navigateToPage = (value: string) => {
-		const pageNum = Number.parseInt(value);
+		const pageNum = Number(value);
+		const valid = Number.isInteger(pageNum) && pageNum >= 1 && pageNum <= totalPages;
+		const page = valid ? pageNum : currentPage;
 
-		if (isNaN(pageNum) || value.trim() === "") {
-			toast.error("Please enter a valid number");
-			setPageInput(currentPage.toString());
-
-			return;
-		}
-
-		if (pageNum < 1 || pageNum > totalPages) {
-			toast.error(`Please enter a number between 1 and ${totalPages}`);
-			setPageInput(currentPage.toString());
-
-			return;
-		}
-
-		setCurrentPage(pageNum);
-		setPageInput(pageNum.toString());
+		setCurrentPage(page);
+		setPageInput(page.toString());
 	};
 
 	const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -215,7 +202,11 @@ export function UpcomingEventsList({
 
 						<div className="flex items-center gap-2">
 							<Input
-								type="text"
+								type="number"
+								inputMode="numeric"
+								min={1}
+								max={totalPages}
+								aria-label="Page"
 								value={pageInput}
 								onChange={(e) => setPageInput(e.target.value)}
 								onBlur={() => navigateToPage(pageInput)}

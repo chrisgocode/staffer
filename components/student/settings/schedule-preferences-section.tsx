@@ -3,7 +3,6 @@
 import { LoadingRegion } from "@/components/ui/skeleton";
 import { useMutation, useQuery } from "convex/react";
 import { useState } from "react";
-import { toast } from "sonner";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -60,6 +59,7 @@ export function SchedulePreferencesSection({
 	const [selectedDay, setSelectedDay] = useState<DayOfWeek | null>(null);
 	const [chosenSemester, setChosenSemester] = useState<string | null>(null);
 	const [pendingSemester, setPendingSemester] = useState<string | null>(null);
+	const [saveFailed, setSaveFailed] = useState(false);
 
 	const semesters = semesterData?.semesters.map(({ semester }) => semester) ?? [];
 
@@ -105,16 +105,17 @@ export function SchedulePreferencesSection({
 	const handleSavePreferences = async () => {
 		if (!selectedSemester) return;
 
+		setSaveFailed(false);
+
 		try {
 			await updateSchedulePreferences({
 				semester: selectedSemester,
 				preferences: schedulePreferences,
 			});
 			setUnsavedDraft(null);
-			toast.success("Schedule preferences saved successfully!");
 		} catch (error) {
 			console.error(error);
-			toast.error("Failed to save preferences. Please try again.");
+			setSaveFailed(true);
 		}
 	};
 
@@ -148,6 +149,7 @@ export function SchedulePreferencesSection({
 
 			<SaveRow
 				unsaved={unsaved}
+				failed={saveFailed}
 				disabled={!selectedSemester || unsaved.length === 0}
 				onSave={() => void handleSavePreferences()}
 			/>
@@ -206,10 +208,12 @@ function SemesterPicker({
 
 function SaveRow({
 	unsaved,
+	failed,
 	disabled,
 	onSave,
 }: {
 	unsaved: string[];
+	failed: boolean;
 	disabled: boolean;
 	onSave: () => void;
 }) {
@@ -219,6 +223,7 @@ function SaveRow({
 		<div className="flex flex-wrap items-center justify-between gap-3 pt-2">
 			<output className={hasUnsaved ? "text-sm font-medium text-warn" : "text-sm text-muted-foreground"}>
 				{hasUnsaved ? `Unsaved changes to ${unsaved.join(", ")}` : "All changes saved"}
+				{failed && <span className="block text-danger">Couldn&apos;t save. Try again.</span>}
 			</output>
 			<Button onClick={onSave} disabled={disabled}>
 				Save preferences

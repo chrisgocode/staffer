@@ -30,7 +30,9 @@ test("a student sees their parsed classes and copies the calendar feed URL", asy
 	await expectMobileBasics(page);
 
 	await page.getByRole("button", { name: "Copy link" }).click();
-	await expect(page.getByText("Calendar URL copied")).toBeVisible();
+	await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
+	await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
+	await expect(page.getByRole("button", { name: "Copy link" })).toBeVisible();
 
 	const copied = await page.evaluate(() => navigator.clipboard.readText());
 
@@ -39,4 +41,23 @@ test("a student sees their parsed classes and copies the calendar feed URL", asy
 		"href",
 		copied.replace(/^https?:/, "webcal:"),
 	);
+});
+
+test("a student makes a new calendar link and sees it confirmed in place", async ({ signIn }) => {
+	const { page } = await signIn("student");
+
+	await page.goto("/student/settings#calendar");
+
+	const link = page.getByText(/\/calendar\/[^/]+\.ics$/);
+	const oldLink = await link.textContent();
+
+	await page.getByRole("button", { name: "New link" }).click();
+	await page.getByRole("button", { name: "Make new link" }).click();
+
+	await expect(page.getByRole("button", { name: "New link made" })).toBeVisible();
+	await expect(page.getByText("Your old link stopped working. Subscribe again with the link above.")).toBeVisible();
+	await expect(link).not.toHaveText(oldLink ?? "");
+	await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
+	await expectMobileBasics(page);
+	await expect(page.getByRole("button", { name: "New link", exact: true })).toBeVisible();
 });

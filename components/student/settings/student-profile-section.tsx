@@ -2,14 +2,12 @@
 
 import { useMutation } from "convex/react";
 import { Check, Pen } from "lucide-react";
-import { toast } from "sonner";
 import AvatarUpload from "@/components/ui/avatar-upload";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api } from "@/convex/_generated/api";
 import { useNameEditor } from "@/hooks/use-name-editor";
-import { getConvexErrorMessage } from "@/lib/convex-error";
 
 export function StudentProfileSection({
 	user,
@@ -17,7 +15,7 @@ export function StudentProfileSection({
 	user: { name: string; email: string; imageUrl?: string };
 }) {
 	const updateUserName = useMutation(api.users.updateUserName);
-	const nameEditor = useNameEditor(user.name);
+	const nameEditor = useNameEditor(user.name, (name) => updateUserName({ name }));
 
 	const handleEditClick = (e: React.MouseEvent) => {
 		e.preventDefault();
@@ -26,22 +24,7 @@ export function StudentProfileSection({
 
 	const handleSubmit = (e: React.MouseEvent) => {
 		e.preventDefault();
-
-		if (nameEditor.draft === null) return;
-
-		if (nameEditor.draft !== user.name) {
-			updateUserName({ name: nameEditor.draft }).then(
-				() => toast.success("Your name has been successfully updated!"),
-				(cause: unknown) => {
-					console.error(cause);
-					toast.error(
-						getConvexErrorMessage(cause, "Something went wrong, please try again."),
-					);
-				},
-			);
-		}
-
-		nameEditor.stop();
+		void nameEditor.save();
 	};
 
 	return (
@@ -58,6 +41,8 @@ export function StudentProfileSection({
 						<Input
 							id="profile-name"
 							className="flex-1"
+							aria-invalid={nameEditor.error !== null}
+							aria-describedby={nameEditor.error ? "profile-name-error" : undefined}
 							disabled={!nameEditor.isEditing}
 							value={nameEditor.value}
 							onChange={(e) => nameEditor.change(e.target.value)}
@@ -82,6 +67,11 @@ export function StudentProfileSection({
 							</Button>
 						)}
 					</div>
+					{nameEditor.error && (
+						<p id="profile-name-error" role="alert" className="text-sm text-danger">
+							{nameEditor.error}
+						</p>
+					)}
 				</div>
 				<div className="space-y-2">
 					<Label
