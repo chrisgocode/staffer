@@ -221,6 +221,56 @@ The prototype must subscribe on a real iPhone Home Screen app and on Android Chr
 11. Measure the OpenNext upload size with and without the push client code, against #59. The service worker itself is an asset and doesn't count towards the Worker size limit ([OpenNext](https://opennext.js.org/cloudflare)).
 12. Is the EU Home Screen web app status still the post-March-2024 one? This is low priority for staffer.
 
+## Prototype results
+
+Throwaway prototype in [#246](https://github.com/chrisgocode/staffer/pull/246), tested on 2026-12-13 on a real iPhone. The app was installed to the Home Screen from the `pr-246` preview, behind Cloudflare Access. Android was not tested because no device was available.
+
+| Check | Result |
+|---|---|
+| Subscribe from a tap in the Home Screen app | Worked. `subscribe()` was called straight from the click handler, with the VAPID key loaded beforehand. |
+| Service worker behind Cloudflare Access | Registered and received pushes after signing in to Access in Safari before installing. |
+| Test push from Me → Notifications | Delivered. |
+| "Signup approved" with the app closed | Delivered. Two runs took **4.3 s** and **0.7 s** from approval to display, measured from the Convex mutation time to the device clock. |
+| Worker upload size | 6,783 → 6,788 KiB (gzip 1,458 → 1,460 KiB), so **+5.4 KiB (+1.6 KiB gzip)**. That's under the 7,670 KiB recorded in #59. `sw.js` is a static asset and doesn't count. |
+
+What the prototype taught us:
+
+- **Trigger from the domain change, not from one mutation.** Approval has two paths: `approvals.approveSignups` for bulk approval and Today's single-request `signups.confirmSignup`. The first build hooked only one, so approving a single request sent nothing. The real feature should queue notifications from one helper per domain change, such as "signup approved", and every path should call it. Seam A tests should cover each path.
+- **Undo needs a delayed push.** Today's approve offers Undo, but the push went out straight away, so a student could be told "approved" about a signup that was then undone. Schedule the push to send after the undo window, and cancel the scheduled function (`ctx.scheduler.cancel`) when Undo runs. Alternatively, send only once the inbox row is still valid at send time.
+- **Per-deployment keys stored in Convex** made previews work without any setup. Production should keep the VAPID private key in an environment variable instead.
+
+Still unverified, so check these during the follow-up:
+- tapping a notification after the Access session expires;
+- whether a subscription survives deleting and re-adding the app;
+- recovering from a denied permission;
+- `tag` stacking;
+- Declarative Web Push;
+- Android and Doze.
+
+## Follow-up spec outline
+
+**Recommendation: go, push only.** Leave offline mode for later.
+
+- **Architecture:**
+  - the #232 inbox table is the source of truth;
+  - a `notify(ctx, userId, kind, target)` helper writes the inbox row and schedules a Convex `"use node"` action that sends with `web-push`;
+  - a hand-written `public/sw.js` handles only push and click.
+- **Schema:**
+  - `notifications` for the inbox, with user, kind, target, read time and created time;
+  - `pushSubscriptions`, with user, endpoint, keys, created time and last success;
+  - per-user notification preferences, by kind.
+- **Triggers, in order:**
+  1. signup approved or rejected, to the student, sent after the undo window;
+  2. new pending signup, to event managers, batched;
+  3. schedule published or changed, to affected students;
+  4. coverage offers from #232;
+  5. shift reminders, later and only if wanted, because they need projected shift dates and a scheduler.
+- **Client:**
+  - a pre-permission explainer in Me → Notifications, shown only in the Home Screen app on iOS;
+  - re-sync the subscription on every app open;
+  - an unread badge with `setAppBadge`.
+- **Size:** about 5 KiB of Worker code. Expect a medium-sized change: one schema migration, two Convex modules, the service worker, one settings section, and hooks into four to five mutations.
+
 ## Sources
 
 Apple and WebKit
