@@ -55,6 +55,9 @@ function ScheduleFileLink() {
 	);
 }
 
+const NOT_A_PDF = "That file isn't a PDF. Upload the PDF from Student Link.";
+const TOO_LARGE = "That file is over 1 MB. Upload a smaller PDF.";
+
 export function ClassScheduleSection({
 	schedule,
 }: {
@@ -74,13 +77,13 @@ export function ClassScheduleSection({
 		setProblem(null);
 
 		if (file.type !== "application/pdf") {
-			setProblem("That file isn't a PDF. Upload the PDF from Student Link.");
+			setProblem(NOT_A_PDF);
 
 			return;
 		}
 
 		if (file.size > MAX_SCHEDULE_BYTES) {
-			setProblem("That file is over 1 MB. Upload a smaller PDF.");
+			setProblem(TOO_LARGE);
 
 			return;
 		}
@@ -128,7 +131,8 @@ export function ClassScheduleSection({
 	return (
 		<>
 			{schedule?.current ? (
-				<div className="flex items-center gap-3 p-4">
+				<div className="space-y-2 p-4">
+				<div className="flex items-center gap-3">
 					<FileText className="size-5 shrink-0 text-muted-foreground" aria-hidden />
 					<span className="min-w-0 flex-1 truncate text-sm font-medium">
 						{schedule.current.filename || "schedule.pdf"}
@@ -160,6 +164,12 @@ export function ClassScheduleSection({
 						</AlertDialogContent>
 					</AlertDialog>
 				</div>
+				{problem && (
+					<p role="alert" className="text-sm text-danger">
+						{problem}
+					</p>
+				)}
+				</div>
 			) : (
 				<div className="space-y-2 p-4">
 					<Dropzone
@@ -168,19 +178,21 @@ export function ClassScheduleSection({
 						maxSize={MAX_SCHEDULE_BYTES}
 						onDrop={(files) => void handleScheduleUpload(files)}
 						disabled={isUploadingSchedule}
-						onError={(error) => setProblem(error.message)}
+						onError={(error) =>
+							setProblem(error.message.startsWith("File type") ? NOT_A_PDF : TOO_LARGE)
+						}
 					>
 						<DropzoneEmptyState />
 						<DropzoneContent />
 					</Dropzone>
-					<p className="text-xs text-muted-foreground">PDF from Student Link, up to 1 MB.</p>
+					{problem ? (
+						<p role="alert" className="text-sm text-danger">
+							{problem}
+						</p>
+					) : (
+						<p className="text-xs text-muted-foreground">PDF from Student Link, up to 1 MB.</p>
+					)}
 				</div>
-			)}
-
-			{problem && (
-				<p role="alert" className="px-4 pb-4 text-sm text-danger">
-					{problem}
-				</p>
 			)}
 
 			{schedule?.current && <ParsedClasses classes={schedule.current.classes} />}
