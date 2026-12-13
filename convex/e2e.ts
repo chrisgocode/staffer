@@ -6,6 +6,7 @@ import { normalizeEmail } from "./accessControl";
 import { syncOpenSpots } from "./eventCapacity";
 import { saveGrant } from "./grantLifecycle";
 import { classValidator } from "./schedule/state";
+import { effectiveStatus, schedulesOfSemester } from "./schedule/status";
 
 const BROWSER_TEST_EMAIL = /^e2e-[a-z0-9-]{1,40}@example\.com$/;
 
@@ -184,11 +185,16 @@ export const seedStaffSchedule = internalMutation({
 			})),
 		);
 
+		const semester = taggedSemester(args.ownerEmail, args.semester ?? DEFAULT_SEMESTER);
+
+		for (const schedule of await schedulesOfSemester(ctx, semester)) {
+			if (effectiveStatus(schedule) === "PUBLISHED") {
+				await ctx.db.patch("staffSchedules", schedule._id, { status: "SUPERSEDED", isActive: undefined });
+			}
+		}
+
 		const scheduleId = await ctx.db.insert("staffSchedules", {
-			semester: taggedSemester(
-				args.ownerEmail,
-				args.semester ?? DEFAULT_SEMESTER,
-			),
+			semester,
 			createdAt: Date.now(),
 			createdBy: owner._id,
 			status: "PUBLISHED",

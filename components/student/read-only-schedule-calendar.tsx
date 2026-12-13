@@ -6,7 +6,7 @@ import { addDays, addWeeks, format, parseISO, startOfWeek } from "date-fns";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { usePhone } from "@/hooks/use-phone";
 import { useMemo, useState } from "react";
-import { ShiftDetailsDialog } from "@/components/admin/schedule/ShiftDetailsDialog";
+import { ShiftSheet, type OpenedShift } from "@/components/student/shift-sheet";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -20,14 +20,15 @@ import {
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import {
+	type CoveredDate,
 	dateInNewYork,
 	initialScheduleDate,
 	shiftsForDate,
 } from "@/lib/read-only-schedule";
+import { coverageMarks } from "@/lib/coverage-requests";
 import { getStaffColor } from "@/lib/schedule-colors";
 import { daysOfWeek, getShiftPosition, timeSlots } from "@/lib/schedule-utils";
 import { calculateShiftLayout } from "@/lib/shift-layout-utils";
-import type { Shift } from "@/lib/types";
 import { formatTime, formatTimeRange } from "@/lib/date-utils";
 
 import { ScheduleAgenda } from "./schedule-agenda";
@@ -107,7 +108,7 @@ export function ReadOnlyScheduleCalendar({ preview = false }: { preview?: boolea
 
 	const phone = usePhone();
 
-	const [selectedShift, setSelectedShift] = useState<Shift | null>(null);
+	const [selectedShift, setSelectedShift] = useState<OpenedShift | null>(null);
 
 	const query = chosenSemester ? { semester: chosenSemester } : {};
 	const result = useQuery(api.schedule.schedule.getStudentSchedule, preview ? "skip" : query);
@@ -118,7 +119,12 @@ export function ReadOnlyScheduleCalendar({ preview = false }: { preview?: boolea
 		selectedSemester: undefined,
 		holidays: [],
 		schedule: null,
+		coverage: [],
 	};
+
+	const requests = useQuery(api.coverage.listForStudent, preview ? "skip" : {});
+
+	const marked = coverageMarks(requests);
 
 	const selectedSemester = data.visibleSemesters.find(
 		(item) => item.semester === data.selectedSemester,
@@ -148,8 +154,8 @@ export function ReadOnlyScheduleCalendar({ preview = false }: { preview?: boolea
 	const { dates, previousWeek, nextWeek, canMoveWeekBack, canMoveWeekForward } =
 		scheduleNavigation(focusDate, semesterRange);
 
-	const openShift = (shift: ReadOnlyShift) => {
-		setSelectedShift({ ...shift, zIndex: 1 });
+	const openShift = (shift: ReadOnlyShift, date: string) => {
+		setSelectedShift({ shift, date });
 	};
 
 	const content = (
@@ -230,6 +236,8 @@ export function ReadOnlyScheduleCalendar({ preview = false }: { preview?: boolea
 							semester={semesterRange}
 							shifts={shifts}
 							holidays={data.holidays}
+							coverage={data.coverage}
+							needsCover={marked}
 							published={loading || data.schedule !== null}
 							preview={loading}
 							onShiftClick={openShift}
@@ -245,6 +253,8 @@ export function ReadOnlyScheduleCalendar({ preview = false }: { preview?: boolea
 								semester={semesterRange}
 								shifts={shifts}
 								holidays={data.holidays}
+								coverage={data.coverage}
+								needsCover={marked}
 								onShiftClick={openShift}
 							/>
 						</section>
@@ -252,11 +262,7 @@ export function ReadOnlyScheduleCalendar({ preview = false }: { preview?: boolea
 				</div>
 			</Card>
 
-			<ShiftDetailsDialog
-				shift={selectedShift}
-				isOpen={selectedShift !== null}
-				onClose={() => setSelectedShift(null)}
-			/>
+			{selectedShift && <ShiftSheet opened={selectedShift} onClose={() => setSelectedShift(null)} />}
 		</div>
 	);
 
@@ -268,13 +274,17 @@ function WeekGrid({
 	semester,
 	shifts,
 	holidays,
+	coverage,
+	needsCover,
 	onShiftClick,
 }: {
 	dates: Date[];
 	semester?: { startDate: string; endDate: string };
 	shifts: ReadOnlyShift[];
 	holidays: Array<{ date: string; name: string; isSubstitution: boolean }>;
-	onShiftClick: (shift: ReadOnlyShift) => void;
+	coverage: CoveredDate[];
+	needsCover: Set<string>;
+	onShiftClick: (shift: ReadOnlyShift, date: string) => void;
 }) {
 	return (
 		<div className="min-w-[900px] overflow-hidden rounded-lg border">
@@ -310,6 +320,8 @@ function WeekGrid({
 						semester={semester}
 						shifts={shifts}
 						holidays={holidays}
+						coverage={coverage}
+						needsCover={needsCover}
 						onShiftClick={onShiftClick}
 					/>
 				))}
@@ -338,13 +350,17 @@ function ScheduleDay({
 	semester,
 	shifts,
 	holidays,
+	coverage,
+	needsCover,
 	onShiftClick,
 }: {
 	date: Date;
 	semester?: { startDate: string; endDate: string };
 	shifts: ReadOnlyShift[];
 	holidays: Array<{ date: string; name: string; isSubstitution: boolean }>;
-	onShiftClick: (shift: ReadOnlyShift) => void;
+	coverage: CoveredDate[];
+	needsCover: Set<string>;
+	onShiftClick: (shift: ReadOnlyShift, date: string) => void;
 }) {
 	const isoDate = toISODate(date);
 
@@ -353,6 +369,7 @@ function ScheduleDay({
 		semester,
 		shifts,
 		holidays,
+		coverage,
 	});
 
 	const dayOfWeek = date.getDay() - 1;
@@ -374,20 +391,21 @@ function ScheduleDay({
 				{displayShifts.map((shift) => {
 					const position = getShiftPosition(shift.startTime, shift.endTime);
 					const layout = layouts.get(shift._id);
+					const needed = needsCover.has(`${shift._id}|${isoDate}`);
 
 					return (
 						<button
 							key={shift._id}
 							type="button"
-							className={`pointer-events-auto absolute rounded-md border-l-2 p-2 text-left shadow-sm transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${shift.color} ${shift.isCurrentUser ? "ring-2 ring-primary" : ""}`}
+							className={`pointer-events-auto absolute rounded-md border-l-2 p-2 text-left shadow-sm transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${shift.color} ${shift.isCurrentUser ? "ring-2 ring-primary" : ""} ${needed ? "outline-2 outline-offset-1 outline-dashed outline-warn" : ""}`}
 							style={{
 								top: position.top,
 								height: position.height,
 								left: layout?.left ?? "4px",
 								width: layout?.width ?? "calc(100% - 8px)",
 							}}
-							onClick={() => onShiftClick(shift)}
-							aria-label={`${shift.userName}, ${formatTime(shift.startTime)} to ${formatTime(shift.endTime)}`}
+							onClick={() => onShiftClick(shift, isoDate)}
+							aria-label={`${shift.userName}, ${formatTime(shift.startTime)} to ${formatTime(shift.endTime)}${needed ? ", needs cover" : ""}`}
 						>
 							<div className="flex min-w-0 items-center gap-1">
 								<span className="truncate text-xs font-semibold">
@@ -400,6 +418,7 @@ function ScheduleDay({
 							<div className="truncate text-xs opacity-75">
 								{formatTimeRange(shift.startTime, shift.endTime)}
 							</div>
+							{needed && <div className="truncate text-xs font-semibold text-warn">Needs cover</div>}
 						</button>
 					);
 				})}

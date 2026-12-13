@@ -157,6 +157,48 @@ export const withdrawOffer = mutation({
 	},
 });
 
+async function passOf(ctx: QueryCtx, userId: Id<"users">, requestId: Id<"coverageRequests">) {
+	return await ctx.db.query("coveragePasses")
+		.withIndex("by_user_and_request", (q) => q.eq("userId", userId).eq("requestId", requestId))
+		.first();
+}
+
+export const passOnCoverage = mutation({
+	args: { requestId: v.id("coverageRequests") },
+	returns: v.null(),
+	handler: async (ctx, { requestId }) => {
+		const { user } = await requireStudent(ctx);
+		const request = await ctx.db.get("coverageRequests", requestId);
+
+		if (!request) throw new ConvexError("Coverage request not found");
+
+		if (request.requesterId === user._id) throw new ConvexError("You can't pass on your own request");
+
+		const offer = await ctx.db.query("coverageOffers")
+			.withIndex("by_request_and_volunteer", (q) => q.eq("requestId", requestId).eq("volunteerId", user._id))
+			.first();
+
+		if (offer) await ctx.db.delete("coverageOffers", offer._id);
+
+		if (!await passOf(ctx, user._id, requestId)) await ctx.db.insert("coveragePasses", { requestId, userId: user._id, createdAt: Date.now() });
+
+		return null;
+	},
+});
+
+export const undoPassOnCoverage = mutation({
+	args: { requestId: v.id("coverageRequests") },
+	returns: v.null(),
+	handler: async (ctx, { requestId }) => {
+		const { user } = await requireStudent(ctx);
+		const pass = await passOf(ctx, user._id, requestId);
+
+		if (pass) await ctx.db.delete("coveragePasses", pass._id);
+
+		return null;
+	},
+});
+
 export const approveCoverage = mutation({
 	args: { requestId: v.id("coverageRequests"), volunteerId: v.id("users") },
 	returns: v.null(),
@@ -193,6 +235,7 @@ export const approveCoverage = mutation({
 
 const studentOpen = v.object({
 	_id: v.id("coverageRequests"),
+	shiftId: v.id("staffShifts"),
 	date: v.string(),
 	startTime: v.string(),
 	endTime: v.string(),
@@ -203,6 +246,7 @@ const studentOpen = v.object({
 
 const studentMine = v.object({
 	_id: v.id("coverageRequests"),
+	shiftId: v.id("staffShifts"),
 	date: v.string(),
 	startTime: v.string(),
 	endTime: v.string(),
@@ -233,16 +277,16 @@ export const listForStudent = query({
 		const open = [];
 
 		for (const request of requests) {
-			const { _id, date, startTime, endTime, status, note } = request;
+			const { _id, shiftId, date, startTime, endTime, status, note } = request;
 			const offers = await offersOn(ctx, _id);
 			const stale = await isStale(ctx, request);
 
 			if (request.requesterId === user._id && status !== "CANCELLED") {
 				const coveredBy = request.coveredBy ? await nameOf(ctx, request.coveredBy) : null;
 
-				mine.push({ _id, date, startTime, endTime, status, offers: offers.length, coveredBy, stale });
-			} else if (status === "OPEN" && !stale) {
-				open.push({ _id, date, startTime, endTime, requester: await nameOf(ctx, request.requesterId), note, offered: offers.some((offer) => offer.volunteerId === user._id) });
+				mine.push({ _id, shiftId, date, startTime, endTime, status, offers: offers.length, coveredBy, stale });
+			} else if (status === "OPEN" && !stale && !await passOf(ctx, user._id, _id)) {
+				open.push({ _id, shiftId, date, startTime, endTime, requester: await nameOf(ctx, request.requesterId), note, offered: offers.some((offer) => offer.volunteerId === user._id) });
 			}
 		}
 

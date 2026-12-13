@@ -65,3 +65,13 @@ describe("read-only schedule dates", () => {
 		expect(() => dateInNewYork(new Date(Number.NaN))).toThrow("Invalid date");
 	});
 });
+
+test("a covered date shows the volunteer in place of the shift's student, and only on that date", () => {
+	const shift = { _id: "shift-1", dayOfWeek: 1, userId: "jordan", userName: "Jordan Lee", isCurrentUser: true };
+	const coverage = [{ shiftId: "shift-1", date: "2026-03-03", userId: "sam", userName: "Sam Park", isCurrentUser: false }];
+
+	expect(shiftsForDate({ date: "2026-03-03", shifts: [shift], holidays: [], coverage })).toEqual([
+		{ ...shift, userId: "sam", userName: "Sam Park", isCurrentUser: false },
+	]);
+	expect(shiftsForDate({ date: "2026-03-10", shifts: [shift], holidays: [], coverage })).toEqual([shift]);
+});
