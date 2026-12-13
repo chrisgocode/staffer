@@ -248,4 +248,11 @@ export default defineSchema({
 		createdAt: v.number(),
 	})
 		.index("by_request_and_volunteer", ["requestId", "volunteerId"]),
+
+	coveragePasses: defineTable({
+		requestId: v.id("coverageRequests"),
+		userId: v.id("users"),
+		createdAt: v.number(),
+	})
+		.index("by_user_and_request", ["userId", "requestId"]),
 });

@@ -24,7 +24,16 @@ test("a coworker covers a shift once an admin approves", async ({ signIn }) => {
 	await expect(requester.page.getByText("Waiting for a volunteer")).toBeVisible();
 
 	await volunteer.page.goto("/student/schedule");
-	const open = volunteer.page.getByRole("listitem").filter({ hasText: requester.name });
+
+	const open = volunteer.page
+		.getByRole("region", { name: "Shift coverage" })
+		.getByRole("listitem")
+		.filter({ hasText: requester.name });
+
+	await open.getByRole("button", { name: /^Not for me/ }).click();
+	await expect(open).toBeHidden();
+	await volunteer.page.getByRole("button", { name: "Undo" }).click();
+	await expect(open).toBeVisible();
 	await open.getByRole("button", { name: "Offer to cover" }).click();
 	await expect(open.getByRole("button", { name: "Withdraw offer" })).toBeVisible();
 

@@ -3,11 +3,13 @@
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { format, parseISO } from "date-fns";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
+import { toast } from "sonner";
 import { CoverageTicket } from "@/components/coverage-ticket";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { ResponsiveSheet } from "@/components/ui/responsive-sheet";
+import { undoLabel } from "@/components/ui/sonner";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/convex/_generated/api";
 import { askableShifts, requestStatus, requestTone } from "@/lib/coverage-requests";
@@ -80,6 +82,8 @@ function AskSheet({ open, onOpenChange, mine }: { open: boolean; onOpenChange: (
 function OfferTicket({ request }: { request: Coverage["open"][number] }) {
 	const offer = useMutation(api.coverage.offerCoverage);
 	const withdraw = useMutation(api.coverage.withdrawOffer);
+	const pass = useMutation(api.coverage.passOnCoverage);
+	const undoPass = useMutation(api.coverage.undoPassOnCoverage);
 	const [problem, setProblem] = useState("");
 
 	const act = async () => {
@@ -91,16 +95,43 @@ function OfferTicket({ request }: { request: Coverage["open"][number] }) {
 		}
 	};
 
+	const hide = async () => {
+		try {
+			await pass({ requestId: request._id });
+			toast.success("You won't see this request again", {
+				description: `${request.requester}, ${format(parseISO(request.date), "EEE, MMM d")}`,
+				duration: 8000,
+				action: {
+					label: undoLabel,
+					onClick: () => {
+						undoPass({ requestId: request._id }).catch((cause: unknown) =>
+							toast.error(getConvexErrorMessage(cause, "Couldn't bring the request back")),
+						);
+					},
+				},
+			});
+		} catch (cause) {
+			setProblem(getConvexErrorMessage(cause, "Couldn't hide that. Try again."));
+		}
+	};
+
 	return (
 		<CoverageTicket date={request.date} tone={request.offered ? "offered" : "open"}>
-			<p className="font-semibold tabular-nums">{formatTimeRange(request.startTime, request.endTime)}</p>
-			<p className="text-sm">{request.requester}</p>
+			<p className="font-semibold">{request.requester} needs cover</p>
+			<p className="text-sm tabular-nums">{formatTimeRange(request.startTime, request.endTime)}</p>
 			{request.note && <p className="line-clamp-2 text-sm text-muted-foreground">“{request.note}”</p>}
 			{request.offered && <p className="text-sm font-medium text-primary">You offered. An admin will confirm.</p>}
 			{problem && <p role="alert" className="text-sm text-destructive">{problem}</p>}
-			<Button size="sm" variant={request.offered ? "ghost" : "outline"} className="mt-auto min-h-11 self-start" onClick={() => void act()}>
-				{request.offered ? "Withdraw offer" : "Offer to cover"}
-			</Button>
+			<div className="mt-auto flex flex-wrap gap-2 pt-1">
+				<Button size="sm" variant={request.offered ? "ghost" : "outline"} className="min-h-11" onClick={() => void act()}>
+					{request.offered ? "Withdraw offer" : "Offer to cover"}
+				</Button>
+				{!request.offered && (
+					<Button size="sm" variant="ghost" className="min-h-11" aria-label={`Not for me: ${request.requester}'s shift`} onClick={() => void hide()}>
+						Not for me
+					</Button>
+				)}
+			</div>
 		</CoverageTicket>
 	);
 }
@@ -111,7 +142,8 @@ function MineTicket({ request }: { request: Coverage["mine"][number] }) {
 
 	return (
 		<CoverageTicket date={request.date} tone={tone}>
-			<p className="font-semibold tabular-nums">{formatTimeRange(request.startTime, request.endTime)}</p>
+			<p className="font-semibold">Your shift</p>
+			<p className="text-sm tabular-nums">{formatTimeRange(request.startTime, request.endTime)}</p>
 			<p className={cn("text-sm", { open: "text-muted-foreground", covered: "font-medium text-ok", changed: "font-medium text-warn" }[tone])}>
 				{requestStatus(request)}
 			</p>
@@ -124,20 +156,14 @@ function MineTicket({ request }: { request: Coverage["mine"][number] }) {
 	);
 }
 
-function Rail({ title, children }: { title: string; children: ReactNode }) {
-	return (
-		<div className="space-y-2">
-			<h3 className="text-sm font-semibold text-muted-foreground">{title}</h3>
-			<ul className="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 md:mx-0 md:grid md:grid-cols-2 md:overflow-visible md:px-0 xl:grid-cols-3">
-				{children}
-			</ul>
-		</div>
-	);
-}
+const TICKET = "w-[85%] max-w-sm shrink-0 snap-start only:w-full only:max-w-none md:w-auto md:max-w-none";
+
+const ONE_ROW = "md:max-xl:[&>li:nth-child(n+3)]:hidden xl:[&>li:nth-child(n+4)]:hidden";
 
 export function CoverageSection() {
 	const coverage = useQuery(api.coverage.listForStudent);
 	const [asking, setAsking] = useState(false);
+	const [expanded, setExpanded] = useState(false);
 
 	if (!coverage) return null;
 
@@ -146,8 +172,9 @@ export function CoverageSection() {
 	);
 
 	const sheet = <AskSheet open={asking} onOpenChange={setAsking} mine={coverage.mine} />;
+	const total = coverage.mine.length + coverage.open.length;
 
-	if (coverage.mine.length === 0 && coverage.open.length === 0)
+	if (total === 0)
 		return (
 			<section aria-label="Shift coverage" className="mb-4 flex items-center justify-between gap-3">
 				<p className="text-sm text-muted-foreground">Can&apos;t make a shift?</p>
@@ -157,29 +184,22 @@ export function CoverageSection() {
 		);
 
 	return (
-		<section aria-labelledby="coverage-heading" className="mb-6 space-y-4">
+		<section aria-labelledby="coverage-heading" className="mb-6 space-y-3">
 			<div className="flex items-center justify-between gap-3">
 				<h2 id="coverage-heading" className="text-lg font-semibold tracking-tight">Shift coverage</h2>
-				{ask}
+				<div className="flex items-center gap-2">
+					{total > 2 && (
+						<Button variant="ghost" className={cn("hidden min-h-11 md:inline-flex", total === 3 && "xl:hidden")} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+							{expanded ? "Show less" : `Show all ${total}`}
+						</Button>
+					)}
+					{ask}
+				</div>
 			</div>
-			{coverage.open.length > 0 && (
-				<Rail title="Up for grabs">
-					{coverage.open.map((request) => (
-						<li key={request._id} className="w-[85%] max-w-sm shrink-0 snap-start only:w-full only:max-w-none md:w-auto md:max-w-none">
-							<OfferTicket request={request} />
-						</li>
-					))}
-				</Rail>
-			)}
-			{coverage.mine.length > 0 && (
-				<Rail title="Your requests">
-					{coverage.mine.map((request) => (
-						<li key={request._id} className="w-[85%] max-w-sm shrink-0 snap-start only:w-full only:max-w-none md:w-auto md:max-w-none">
-							<MineTicket request={request} />
-						</li>
-					))}
-				</Rail>
-			)}
+			<ul className={cn("-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 md:mx-0 md:grid md:grid-cols-2 md:overflow-visible md:px-0 xl:grid-cols-3", !expanded && ONE_ROW)}>
+				{coverage.mine.map((request) => <li key={request._id} className={TICKET}><MineTicket request={request} /></li>)}
+				{coverage.open.map((request) => <li key={request._id} className={TICKET}><OfferTicket request={request} /></li>)}
+			</ul>
 			{sheet}
 		</section>
 	);

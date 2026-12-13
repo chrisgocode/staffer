@@ -125,3 +125,19 @@ test("students see open requests from others with their own offer marked, and th
 	expect((await sam.as.query(api.coverage.listForStudent, {})).open[0].offered).toBe(false);
 	expect(await rejectionOf(t.query(api.coverage.listForStudent, {}))).toBe("Active access required");
 });
+
+test("a student who passes on a request stops seeing it until they undo", async () => {
+	const { t, jordan, sam, shiftId } = await setup();
+	const requestId = await jordan.as.mutation(api.coverage.requestCoverage, { shiftId, date: TUESDAY });
+	await sam.as.mutation(api.coverage.offerCoverage, { requestId });
+
+	await sam.as.mutation(api.coverage.passOnCoverage, { requestId });
+	await sam.as.mutation(api.coverage.passOnCoverage, { requestId });
+	expect((await sam.as.query(api.coverage.listForStudent, {})).open).toEqual([]);
+	expect((await jordan.as.query(api.coverage.listForStudent, {})).mine[0].offers).toBe(0);
+
+	await sam.as.mutation(api.coverage.undoPassOnCoverage, { requestId });
+	expect((await sam.as.query(api.coverage.listForStudent, {})).open.map((request) => request.offered)).toEqual([false]);
+	expect(await rejectionOf(jordan.as.mutation(api.coverage.passOnCoverage, { requestId }))).toBe("You can't pass on your own request");
+	expect(await t.run(async (ctx) => (await ctx.db.query("coveragePasses").collect()).length)).toBe(0);
+});
