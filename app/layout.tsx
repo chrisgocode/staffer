@@ -17,7 +17,8 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-	title: "NC Staffing",
+	title: "NC Staffer",
+	applicationName: "NC Staffer",
 	description:
 		"Manage event staffing, shift scheduling, and more soon to come!",
 	manifest: "/manifest.webmanifest",
@@ -27,7 +28,7 @@ export const metadata: Metadata = {
 	},
 	appleWebApp: {
 		capable: true,
-		title: "NC Staffing",
+		title: "NC Staffer",
 	},
 };
 

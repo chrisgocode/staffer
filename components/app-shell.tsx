@@ -111,7 +111,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 			>
 				<div className="mb-3 hidden items-center gap-2 px-3 py-2 md:flex">
 					<Image src="/favicon.svg" alt="" width={32} height={32} />
-					<span className="text-base font-semibold">NC Event Staffing</span>
+					<span className="text-base font-semibold">NC Staffer</span>
 				</div>
 				{navigationTabs(kind).map((tab) => (
 					<TabLink

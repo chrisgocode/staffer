@@ -1,4 +1,4 @@
-const fallback = { title: "NC Staffing", body: "You have a new update.", url: "/", tag: "update" };
+const fallback = { title: "NC Staffer", body: "You have a new update.", url: "/", tag: "update" };
 
 function readMessage(data) {
 	try {

@@ -27,7 +27,7 @@ describe("unauthorized page", () => {
 		expect(unauthorizedView(noGrant)).toEqual({
 			kind: "noGrant",
 			heading: "This account hasn't been approved yet.",
-			explanation: "It isn't on the NC Event Staffing access list.",
+			explanation: "It isn't on the NC Staffer access list.",
 			howToAsk:
 				"Ask a Newbury Center admin to add this email under People, then sign in again.",
 			signedInAs: "pat@bu.edu",
@@ -39,7 +39,7 @@ describe("unauthorized page", () => {
 		expect(unauthorizedView(revokedStudent)).toEqual({
 			kind: "revoked",
 			heading: "Your access has been removed.",
-			explanation: "An admin turned off this account's access to NC Event Staffing.",
+			explanation: "An admin turned off this account's access to NC Staffer.",
 			howToAsk:
 				"Ask a Newbury Center admin to restore this email under People, then sign in again.",
 			signedInAs: "pat@bu.edu",

@@ -6,8 +6,8 @@ import { Switch } from "@/components/ui/switch";
 import { usePushDevice } from "@/hooks/use-push-device";
 
 const UNAVAILABLE_HINTS = {
-	blocked: { status: "Blocked", hint: "Allow notifications for NC Staffing in your browser or phone settings." },
-	install: { status: "Needs Home Screen", hint: "Add NC Staffing to your Home Screen, then open it from there to turn this on." },
+	blocked: { status: "Blocked", hint: "Allow notifications for NC Staffer in your browser or phone settings." },
+	install: { status: "Needs Home Screen", hint: "Add NC Staffer to your Home Screen, then open it from there to turn this on." },
 };
 
 export function NotificationSettings() {
