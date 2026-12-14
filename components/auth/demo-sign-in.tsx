@@ -28,7 +28,9 @@ export function DemoSignIn() {
 
 	const handleSignIn = async (account: string) => {
 		try {
-			await signIn("demo", { account });
+			const { signingIn } = await signIn("demo", { account });
+
+			if (signingIn) window.location.replace("/");
 		} catch (error) {
 			console.error(error);
 			setProblem("Couldn't sign in to the demo account. Try again.");
