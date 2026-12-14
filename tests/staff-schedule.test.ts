@@ -261,3 +261,18 @@ describe("class times", () => {
 		).toContain("Shift conflicts with class time for Max Morning");
 	});
 });
+
+test("a linked shift opens its published semester without exposing hidden semesters", async () => {
+	setNewYorkTime("2026-03-01 12:00 New York");
+	const { t, admin, student } = await setup();
+	await createSemester(t);
+	await createSemester(t, { semester: "Summer 2026", startDate: "2026-05-10", endDate: "2026-08-14" });
+	await publishSchedule(admin, {
+		semester: "Summer 2026",
+		shifts: [{ userId: student.userId, dayOfWeek: 0, startTime: "09:00", endTime: "12:00" }],
+	});
+	const linked = await student.as.query(api.schedule.schedule.getStudentSchedule, { date: "2026-05-11" });
+	expect(linked.selectedSemester).toBe("Summer 2026");
+	const fallback = await student.as.query(api.schedule.schedule.getStudentSchedule, { date: "2027-01-11" });
+	expect(fallback.selectedSemester).toBe("Spring 2026");
+});

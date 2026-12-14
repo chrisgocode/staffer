@@ -1,5 +1,6 @@
 "use client";
 
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { PhoneAgenda } from "@/components/student/event/phone-agenda";
 import { usePhone } from "@/hooks/use-phone";
 
@@ -132,6 +133,17 @@ export default function StudentEventsPage() {
 					</div>
 				</div>
 			))}
+			{eventId !== null && !selectedEvent && (
+				<Dialog open onOpenChange={handleDialogClose}>
+					<DialogContent className="bg-surface">
+						<DialogTitle>Event unavailable</DialogTitle>
+						<DialogDescription>
+							This event may have been removed or the link may be out of date.
+						</DialogDescription>
+						<Button onClick={closeSheet}>Browse events</Button>
+					</DialogContent>
+				</Dialog>
+			)}
 			<EventDetailDialog
 				key={eventId}
 				event={selectedEvent}

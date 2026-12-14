@@ -143,3 +143,28 @@ export function scheduleDay<S extends Staff, E extends Booking>(
 		a.startTime.localeCompare(b.startTime),
 	);
 }
+
+export function nextShiftDate<S extends Staff, E extends Booking>(after: string, source: Source<S, E>) {
+	const start = parseISO(after);
+	const personal = { ...source, everyone: false };
+	const covered = source.coverage ?? [];
+	const hasRecurringShift = source.shifts.some((shift) => shift.isCurrentUser);
+
+	if (!hasRecurringShift) {
+		return covered.map((item) => item.date).toSorted().find((date) =>
+			date > after && dayWork(date, personal).shifts.length > 0,
+		) ?? null;
+	}
+
+	const maxSkippedWeeks = source.holidays.length + covered.length;
+
+	for (let offset = 1; offset <= (maxSkippedWeeks + 1) * 7; offset++) {
+		const date = iso(addDays(start, offset));
+
+		if (source.semester && date > source.semester.endDate) break;
+
+		if (dayWork(date, personal).shifts.length) return date;
+	}
+
+	return null;
+}

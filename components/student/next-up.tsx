@@ -30,7 +30,7 @@ function CalendarFeed() {
 		return (
 			<Skeleton className="flex h-11 grow items-center gap-2 px-3 text-sm font-medium">
 				<CalendarPlus className="size-4" />
-				Add to Calendar
+				Sync calendar
 			</Skeleton>
 		);
 	}
@@ -40,13 +40,13 @@ function CalendarFeed() {
 	return (
 		<Dialog onOpenChange={() => setMessage("")}>
 			<DialogTrigger asChild>
-				<Button variant="secondary" className="grow bg-accent-soft text-primary">
+				<Button variant="secondary" className="grow">
 					<CalendarPlus />
-					Add to Calendar
+					Sync calendar
 				</Button>
 			</DialogTrigger>
 			<DialogContent className="bg-surface">
-				<DialogTitle className="pr-10">Add to Calendar</DialogTitle>
+				<DialogTitle className="pr-10">Subscribe to calendar</DialogTitle>
 				<DialogDescription>
 					Subscribe to your shifts and scheduled events. Keep your personal feed URL
 					private.
@@ -134,7 +134,7 @@ export function NextUp() {
 					</div>
 					<div className="flex flex-wrap gap-2 lg:flex-col">
 						<CalendarFeed />
-						<Button asChild variant="secondary" className="grow">
+						<Button asChild variant="secondary" className="grow bg-accent-soft text-primary">
 							{next.eventId ? (
 								<Link
 									href={{ pathname: "/student/events", query: { event: next.eventId } }}
@@ -142,7 +142,7 @@ export function NextUp() {
 									View event
 								</Link>
 							) : (
-								<Link href="/student/schedule">View shifts</Link>
+								<Link href={{ pathname: "/student/schedule", query: { date: next.date } }}>View shift</Link>
 							)}
 						</Button>
 					</div>

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { calendarDays, movePeriod, scheduleDay } from "../lib/my-schedule";
+import { calendarDays, movePeriod, nextShiftDate, scheduleDay } from "../lib/my-schedule";
 
 const mine = {
 	dayOfWeek: 0,
@@ -86,4 +86,17 @@ test("the month marks only scheduled work and stops at semester boundaries", () 
 	expect(movePeriod("2026-02-17", 1, false, semester)).toBe("2026-02-24");
 	expect(movePeriod("2026-02-24", 1, false, semester)).toBeNull();
 	expect(movePeriod("2026-02-17", -1, true, semester)).toBeNull();
+});
+
+test("the next shift skips closed days, coworkers and days past semester end", () => {
+	const term = { startDate: "2026-02-01", endDate: "2026-02-22" };
+	expect(nextShiftDate("2026-02-15", { ...source, semester: term })).toBe("2026-02-17");
+	expect(nextShiftDate("2026-02-18", { ...source, semester: term })).toBeNull();
+	expect(nextShiftDate("2026-02-15", { ...source, everyone: true, shifts: [coworker] })).toBeNull();
+});
+
+test("a student covering one coworker shift can jump to it without a recurring shift", () => {
+	const coverage = [{ shiftId: "staff", date: "2026-03-09", userId: "me", userName: "Sam", isCurrentUser: true }];
+
+	expect(nextShiftDate("2026-02-18", { ...source, shifts: [{ ...coworker, _id: "staff" }], coverage })).toBe("2026-03-09");
 });

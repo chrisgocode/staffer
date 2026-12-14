@@ -3,7 +3,7 @@
 import { SignupsSkeleton } from "@/components/loading-states";
 import { useQuery } from "convex/react";
 import { format } from "date-fns";
-import { CheckCircle2, ChevronRight, CircleDashed } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -14,43 +14,11 @@ import {
 	capacity,
 	filters,
 	needsStaff,
-	tracker,
 	type HomeFilter,
 } from "@/lib/home-signups";
 import { sortTimeslots } from "@/lib/timeslots";
 import type { Event, SignupSummary } from "@/lib/types";
-import { cn } from "@/lib/utils";
-
-function Progress({ status }: { status: SignupSummary["status"] }) {
-	const { scheduled, label } = tracker(status);
-	const Icon = scheduled ? CheckCircle2 : CircleDashed;
-
-	return (
-		<div className="mt-2 space-y-1">
-			<div className="flex flex-wrap items-center gap-1 text-xs font-medium text-ok">
-				<CheckCircle2 size={14} aria-hidden />
-				Requested
-				<span
-					aria-hidden
-					className={cn(
-						"mx-1 w-5 border-t",
-						!scheduled && "border-dashed border-muted-foreground",
-					)}
-				/>
-				<span
-					className={cn(
-						"inline-flex items-center gap-1",
-						!scheduled && "text-muted-foreground",
-					)}
-				>
-					<Icon size={14} aria-hidden />
-					Scheduled
-				</span>
-			</div>
-			<p className={cn("text-xs", scheduled ? "text-ok" : "text-warn")}>{label}</p>
-		</div>
-	);
-}
+import { StatusChip } from "@/components/status-chip";
 
 function OpenSpots({ event }: { event: Event }) {
 	const { label, filled } = capacity(event);
@@ -106,7 +74,7 @@ function EventRow({ event, signup }: { event: Event; signup?: SignupSummary }) {
 							.join(", ")}
 					</p>
 					<p className="text-sm text-muted-foreground">{event.location}</p>
-					{signup ? <Progress status={signup.status} /> : <OpenSpots event={event} />}
+					{signup ? <StatusChip className="mt-2" status={signup.status} /> : <OpenSpots event={event} />}
 				</div>
 			</Link>
 		</li>

@@ -181,12 +181,13 @@ export function EventDetailDialog({ event, open, onOpenChange }: EventDetailDial
 			}}
 			title={event.title}
 			footer={
-				view.showsAvailabilityForm && (
+				past ? (
+					<Button className="w-full" onClick={() => onOpenChange(false)}>Browse events</Button>
+				) : view.showsAvailabilityForm && (
 					<SignupFooter
 						problem={problem}
 						showsBack={view.showsBack}
 						saving={dialog.saving}
-						past={past}
 						submitEnabled={view.submitEnabled}
 						submitLabel={view.submitLabel}
 						onBack={() => dispatch({ type: "backPressed" })}
@@ -208,17 +209,19 @@ export function EventDetailDialog({ event, open, onOpenChange }: EventDetailDial
 					<MapPin className="h-4 w-4 text-muted-foreground" />
 					<span>{event.location}</span>
 				</div>
-				<div className="flex items-center gap-2 text-sm">
-					<Users className="h-4 w-4 text-muted-foreground" />
-					<span>
-						{event.spotsAvailable} of {event.spotsTotal} spots available
-					</span>
-				</div>
+				{past ? <p className="rounded-lg bg-muted p-3 text-sm font-medium">This event has ended.</p> : (
+					<div className="flex items-center gap-2 text-sm">
+						<Users className="h-4 w-4 text-muted-foreground" />
+						<span>
+							{event.spotsAvailable} of {event.spotsTotal} spots available
+						</span>
+					</div>
+				)}
 
 				<SignupFit event={event} student={viewer.isStudent} past={past}
 					form={view.showsAvailabilityForm} dialog={dialog} signup={existingSignup} />
 
-				{view.showsAvailabilityForm && (
+				{!past && view.showsAvailabilityForm && (
 					<AvailabilityForm
 						specific={dialog.specific}
 						view={view}
@@ -240,7 +243,6 @@ export function EventDetailDialog({ event, open, onOpenChange }: EventDetailDial
 
 				{!view.showsAvailabilityForm && <ProblemNote problem={problem} />}
 
-				{past && <p>This event has ended.</p>}
 				{event.description && (
 					<p className="whitespace-pre-wrap text-sm text-muted-foreground">
 						{event.description}
@@ -266,7 +268,6 @@ function SignupFooter({
 	problem,
 	showsBack,
 	saving,
-	past,
 	submitEnabled,
 	submitLabel,
 	onBack,
@@ -275,7 +276,6 @@ function SignupFooter({
 	problem: string | null;
 	showsBack: boolean;
 	saving: boolean;
-	past: boolean;
 	submitEnabled: boolean;
 	submitLabel: string;
 	onBack: () => void;
@@ -293,9 +293,9 @@ function SignupFooter({
 				<Button
 					onClick={onSubmit}
 					className="grow whitespace-normal"
-					disabled={past || !submitEnabled}
+					disabled={!submitEnabled}
 				>
-					{past ? "This event has ended" : submitLabel}
+					{submitLabel}
 				</Button>
 			</div>
 		</div>

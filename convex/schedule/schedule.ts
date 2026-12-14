@@ -95,7 +95,7 @@ export const listSemesters = query({
 });
 
 export const getStudentSchedule = query({
-	args: { semester: v.optional(v.string()) },
+	args: { semester: v.optional(v.string()), date: v.optional(v.string()) },
 	returns: v.object({
 		selectedSemester: v.optional(v.string()),
 		visibleSemesters: v.array(
@@ -158,7 +158,14 @@ export const getStudentSchedule = query({
 			throw new ConvexError("This semester is not available");
 		}
 
-		const selectedSemester = args.semester ?? visibility.defaultSemester;
+		const date = args.date;
+
+		const linked = date ? semesters.find((term) =>
+			visibility.allowedSemesters.includes(term.semester) &&
+			term.startDate <= date && date <= term.endDate,
+		) : undefined;
+
+		const selectedSemester = args.semester ?? linked?.semester ?? visibility.defaultSemester;
 
 		const semesterDates = semesters.find(
 			(semester) => semester.semester === selectedSemester,
