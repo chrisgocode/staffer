@@ -241,6 +241,7 @@ export default defineSchema({
 	})
 		.index("by_status_and_date", ["status", "date"])
 		.index("by_shift_and_date", ["shiftId", "date"])
+		.index("by_volunteer", ["coveredBy"])
 		.index("by_requester", ["requesterId"]),
 
 	coverageOffers: defineTable({

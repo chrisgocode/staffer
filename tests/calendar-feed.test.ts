@@ -50,6 +50,43 @@ function vevents(ics: string) {
 }
 
 describe("calendar ICS feed", () => {
+	test.each([
+		{ weekday: 1, substitute: false },
+		{ weekday: 0, substitute: true },
+	])("approved coverage moves just one calendar occurrence (substitution $substitute)", async ({ weekday, substitute }) => {
+		const { t, admin, student, fetchFeed } = await setup();
+		const volunteer = await signIn(t, { name: "Lee Park", role: "STUDENT" });
+		const { token } = await volunteer.as.mutation(api.calendar.generateCalendarToken, {});
+		const date = "2026-03-03";
+		await createSemester(t);
+		await publishSchedule(admin, { shifts: [
+			{ userId: student.userId, dayOfWeek: weekday, startTime: "14:00", endTime: "17:00" },
+		] });
+
+		if (substitute) {
+			await t.run((ctx) => ctx.db.insert("holidays", {
+				date, name: "Monday schedule", isMonday: false, isSubstitution: true, scrapedAt: 0,
+			}));
+		}
+
+		const shift = (await student.as.query(api.upcomingWork.getMyUpcomingWork, { days: 7 })).items.find((item) => item.date === date)!;
+		const requestId = await student.as.mutation(api.coverage.requestCoverage, { shiftId: shift.shiftId!, date });
+		await volunteer.as.mutation(api.coverage.offerCoverage, { requestId });
+		await admin.as.mutation(api.coverage.approveCoverage, { requestId, volunteerId: volunteer.userId });
+
+		const owner = vevents((await fetchFeed()).ics);
+		expect(owner).toHaveLength(1);
+		expect(owner[0].some((line) => line.startsWith("RRULE:"))).toBe(true);
+
+		if (!substitute) expect(owner[0]).toContain("EXDATE;TZID=America/New_York:20260303T140000");
+
+		const cover = vevents((await fetchFeed(token)).ics);
+		expect(cover).toHaveLength(1);
+		expect(cover[0]).toContain("DTSTART;TZID=America/New_York:20260303T140000");
+		expect(cover[0]).toContain("DTEND;TZID=America/New_York:20260303T170000");
+		expect(cover[0].some((line) => line.startsWith("RRULE:"))).toBe(false);
+	});
+
 	test("serves an empty, uncached calendar for a student with nothing scheduled", async () => {
 		const { fetchFeed } = await setup();
 		const { response, ics } = await fetchFeed();
