@@ -279,7 +279,10 @@ describe("approving signups in bulk", () => {
 	});
 
 	test("approves in the order given and stops each event at capacity", async () => {
-		const { t, admin, sam, olive, pat } = await setup();
+		const { t, admin, pat } = await setup();
+		await createSemester(t);
+		const sam = await studentWithClasses(t, "Sam Lee", []);
+		const olive = await studentWithClasses(t, "Olive Park", []);
 
 		const oneSpotLeft = await createEvent(t, admin.userId, {
 			title: "One Spot Left",
@@ -288,7 +291,7 @@ describe("approving signups in bulk", () => {
 		});
 
 		const roomy = await createEvent(t, admin.userId, {
-			title: "Roomy",
+			title: "Roomy", date: "2026-03-11",
 			spotsTotal: 5,
 			spotsAvailable: 5,
 		});
@@ -356,4 +359,33 @@ test("batch guidance keeps confirmed work separate per student and date", async 
 	expect(rows.map((row) => row.impacts)).toEqual([
 		[{ source: "work", startTime: "10:00", endTime: "11:00" }], [], [],
 	]);
+});
+
+test("bulk approval leaves unknown schedules and overlapping commitments for individual review", async () => {
+	const { t, admin, sam } = await setup();
+	await createSemester(t);
+	const student = await studentWithClasses(t, "Ari Lee", []);
+	const eventId = await createEvent(t, admin.userId);
+	const other = await createEvent(t, admin.userId);
+	const unknown = await createSignup(t, { eventId, student: sam, status: "PENDING" });
+	const conflict = await createSignup(t, { eventId, student, status: "PENDING" });
+	await createSignup(t, { eventId: other, student, status: "SCHEDULED" });
+	expect(await admin.as.mutation(api.approvals.approveSignups, { signupIds: [unknown, conflict] })).toEqual({
+		approved: [],
+		skipped: [{ signupId: unknown, reason: "review" }, { signupId: conflict, reason: "review" }],
+	});
+	expect(await statusOf(t, conflict)).toBe("PENDING");
+});
+
+test("approving one event in a batch makes an overlapping request in the same batch ineligible", async () => {
+	const { t, admin } = await setup();
+	await createSemester(t);
+	const student = await studentWithClasses(t, "Taylor Brooks", []);
+	const first = await createSignup(t, { eventId: await createEvent(t, admin.userId), student, status: "PENDING" });
+	const second = await createSignup(t, { eventId: await createEvent(t, admin.userId), student, status: "PENDING" });
+
+	expect(await admin.as.mutation(api.approvals.approveSignups, { signupIds: [first, second] })).toEqual({
+		approved: [first],
+		skipped: [{ signupId: second, reason: "review" }],
+	});
 });

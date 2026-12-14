@@ -197,7 +197,7 @@ describe("Approve N that fit", () => {
 		];
 
 		expect(queueGroups(rows, initialApprovalQueue)[0].approveFitting).toEqual({
-			label: "Approve 2 that fit",
+			label: "Approve 2 available students",
 			signupIds: ["a", "b"],
 		});
 	});
@@ -209,7 +209,7 @@ describe("Approve N that fit", () => {
 		];
 
 		expect(queueGroups(rows, initialApprovalQueue)[0].approveFitting?.label).toBe(
-			"Approve 1 that fits",
+			"Approve 1 available student",
 		);
 	});
 
@@ -228,11 +228,11 @@ describe("Approve N that fit", () => {
 
 		expect(
 			queueGroups(rows, act(initialApprovalQueue, "a", "approve"))[0].approveFitting,
-		).toEqual({ label: "Approve 1 that fits", signupIds: ["b"] });
+		).toEqual({ label: "Approve 1 available student", signupIds: ["b"] });
 	});
 
 	test("on an event page the pending signups that fit are the oldest ones up to the open spots", () => {
-		const pending = [{ signupId: "a" }, { signupId: "b" }, { signupId: "c" }];
+		const pending = ["a", "b", "c"].map((signupId) => row({ signupId }));
 
 		expect(fittingSignups(pending, 2)).toEqual(["a", "b"]);
 		expect(fittingSignups(pending, 0)).toEqual([]);
@@ -266,4 +266,14 @@ describe("Approve N that fit", () => {
 			description: "Skipped 1 because the event is over",
 		});
 	});
+});
+
+test("bulk approval fills spots only from students with known, conflict-free schedules", () => {
+	const rows = [
+		row({ signupId: "unknown", scheduleKnown: false }),
+		row({ signupId: "busy", impacts: [{ source: "class", startTime: "10:00", endTime: "11:00" }] }),
+		row({ signupId: "free" }),
+	];
+
+	expect(fittingSignups(rows, 1)).toEqual(["free"]);
 });

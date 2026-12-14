@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
 import { api, internal } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
 import { setNewYorkTime } from "./support/clock";
-import { type Backend, createEvent, createSignup, newBackend, rejectionOf, signIn } from "./support/convex";
+import { type Backend, createSemester, createEvent, createSignup, newBackend, rejectionOf, signIn } from "./support/convex";
 
 beforeEach(() => {
 	setNewYorkTime("2026-03-01 12:00 New York");
@@ -27,7 +27,7 @@ async function queuedPushes(t: Backend) {
 async function setup() {
 	const t = newBackend();
 	const admin = await signIn(t, { name: "Avery Morgan", role: "ADMIN" });
-	const student = await signIn(t, { name: "Jordan Lee", role: "STUDENT" });
+	const student = await signIn(t, { name: "Jordan Lee", role: "STUDENT", classSchedule: [] });
 	const eventId = await createEvent(t, admin.userId, { title: "Open House", date: "2026-03-10", spotsTotal: 5, spotsAvailable: 5 });
 
 	return { t, admin, student, eventId };
@@ -67,7 +67,7 @@ test("a device is saved once, follows whoever last signed in on it, and can be r
 
 test("a notification queues a push after the undo window, only for people with a device", async () => {
 	const { t, admin, student, eventId } = await setup();
-	const other = await signIn(t, { name: "Sam Park", role: "STUDENT" });
+	const other = await signIn(t, { name: "Sam Park", role: "STUDENT", classSchedule: [] });
 	await student.as.mutation(api.push.subscribe, iphone);
 
 	const signupIds = [
@@ -75,6 +75,7 @@ test("a notification queues a push after the undo window, only for people with a
 		await createSignup(t, { eventId, student: other, status: "PENDING" }),
 	];
 
+	await createSemester(t);
 	await admin.as.mutation(api.approvals.approveSignups, { signupIds });
 
 	const notifications = await t.run(async (ctx) => await ctx.db.query("notifications").collect());

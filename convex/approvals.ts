@@ -87,33 +87,40 @@ async function approvalFits(ctx: QueryCtx, rosters: Roster[]) {
 	return fits;
 }
 
+async function approvalContext(ctx: QueryCtx, date?: string) {
+	const upcomingEvents = await ctx.db
+		.query("events")
+		.withIndex("by_date", (q) => date ? q.eq("date", date) : q.gte("date", dateInNewYork()))
+		.collect();
+
+	const rosters = await Promise.all(upcomingEvents.map(async (event) => ({
+		event,
+		signups: await ctx.db.query("signups")
+			.withIndex("by_event_id", (q) => q.eq("eventId", event._id)).collect(),
+	})));
+
+	const fits = await approvalFits(ctx, rosters);
+
+	function guidance(event: Doc<"events">, signup: Doc<"signups">) {
+		const fit = fits.get(signup.studentId)?.(event);
+
+		return {
+			scheduleKnown: fit?.scheduleKnown ?? false,
+			impacts: selectedOverlaps(fit?.overlaps ?? [], signup.timeslots),
+		};
+	}
+
+	return { rosters, guidance };
+}
+
 export const listPendingSignups = query({
-	args: {},
+	args: { date: v.optional(v.string()) },
 	returns: v.array(pendingSignup),
-	handler: async (ctx) => {
+	handler: async (ctx, { date }) => {
 		if (!(await isEventManager(ctx))) return [];
 
-		const upcomingEvents = await ctx.db
-			.query("events")
-			.withIndex("by_date", (q) => q.gte("date", dateInNewYork()))
-			.collect();
-
-		const rosters = await Promise.all(upcomingEvents.map(async (event) => ({
-			event,
-			signups: await ctx.db.query("signups")
-				.withIndex("by_event_id", (q) => q.eq("eventId", event._id)).collect(),
-		})));
-
-		const fits = await approvalFits(ctx, rosters);
-
-		function guidance(event: Doc<"events">, signup: Doc<"signups">) {
-			const fit = fits.get(signup.studentId)?.(event);
-
-			return {
-				scheduleKnown: fit?.scheduleKnown ?? false,
-				impacts: selectedOverlaps(fit?.overlaps ?? [], signup.timeslots),
-			};
-		}
+		if (date && date < dateInNewYork()) return [];
+		const { rosters, guidance } = await approvalContext(ctx, date);
 
 		const rows = rosters.map(({ event, signups }) => {
 			const scheduledCount = signups.filter(
@@ -193,7 +200,7 @@ export const getTodayTiles = query({
 	},
 });
 
-const skipReason = v.union(v.literal("full"), v.literal("past"), v.literal("missing"));
+const skipReason = v.union(v.literal("full"), v.literal("past"), v.literal("missing"), v.literal("review"));
 
 export const approveSignups = mutation({
 	args: { signupIds: v.array(v.id("signups")) },
@@ -208,6 +215,18 @@ export const approveSignups = mutation({
 		const approved: Id<"signups">[] = [];
 		const skipped: Array<{ signupId: Id<"signups">; reason: typeof skipReason.type }> = [];
 
+		let current: { eventId: Id<"events">; context: Awaited<ReturnType<typeof approvalContext>> } | undefined;
+
+		async function needsReview(event: Doc<"events">, signup: Doc<"signups">) {
+			if (current?.eventId !== event._id) {
+				current = { eventId: event._id, context: await approvalContext(ctx, event.date) };
+			}
+
+			const { scheduleKnown, impacts } = current.context.guidance(event, signup);
+
+			return !scheduleKnown || impacts.length > 0;
+		}
+
 		for (const signupId of signupIds) {
 			const signup = await ctx.db.get("signups", signupId);
 			const event = signup && (await ctx.db.get("events", signup.eventId));
@@ -216,6 +235,8 @@ export const approveSignups = mutation({
 				skipped.push({ signupId, reason: "missing" });
 			} else if (eventPhase(event, today) === "past") {
 				skipped.push({ signupId, reason: "past" });
+			} else if (event.spotsAvailable > 0 && await needsReview(event, signup)) {
+				skipped.push({ signupId, reason: "review" });
 			} else if ((await applySignupDecision(ctx, signup, event, "SCHEDULED")) === "full") {
 				skipped.push({ signupId, reason: "full" });
 			} else {
