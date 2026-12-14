@@ -75,6 +75,13 @@ test("only overlapping coworkers on published shifts appear across a closure, su
 		["2026-02-18", []],
 	]);
 	expect(work.next).toEqual(work.items[0]);
+
+	setNewYorkTime("2026-02-16 09:00 New York");
+	expect((await admin.as.query(api.approvals.getTodayTiles, {}))?.roster).toEqual([]);
+
+	setNewYorkTime("2026-02-17 09:00 New York");
+	const today = await admin.as.query(api.approvals.getTodayTiles, {});
+	expect(today?.roster.map((shift) => shift.name)).toEqual(["Jordan Lee", "Diego Torres"]);
 });
 
 test("New York midnight starts the next day, skipping ended slots and pending requests for next up", async () => {

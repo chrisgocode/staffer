@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import { dateInNewYork, shiftsForDate } from "../lib/read-only-schedule";
+import { dateInNewYork } from "../lib/read-only-schedule";
 import { fitFor, impact, scheduleWindow } from "./upcomingWork";
 import { selectedOverlaps } from "../lib/event-fit";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -8,9 +8,7 @@ import { mutation, query, type QueryCtx } from "./_generated/server";
 import { confirmedCount, syncOpenSpots } from "./eventCapacity";
 import { tellStudentAboutSignup } from "./inbox";
 import { isEventManager, requireEventManager } from "./permissions";
-import { coverageSwaps } from "./schedule/coverage";
-import { listScheduleShifts } from "./schedule/shifts";
-import { listPublishedSchedules } from "./schedule/status";
+import { studentsOnShift } from "./schedule/roster";
 
 const timeslot = v.object({ startTime: v.string(), endTime: v.string() });
 
@@ -153,34 +151,6 @@ export const listPendingSignups = query({
 const DAYS_AFTER_TODAY_IN_THIS_WEEK = 6;
 
 const DAY_MS = 86400000;
-
-async function studentsOnShift(ctx: QueryCtx, date: string) {
-	const semester = (await ctx.db.query("semesters").collect()).find(
-		(term) => term.startDate <= date && date <= term.endDate,
-	);
-
-	const schedule = (await listPublishedSchedules(ctx)).find(
-		(published) => published.semester === semester?.semester,
-	);
-
-	if (!semester || !schedule) return [];
-
-	const holidays = (
-		await ctx.db
-			.query("holidays")
-			.withIndex("by_date", (q) => q.eq("date", date))
-			.collect()
-	).map((holiday) => ({ date: holiday.date, isSubstitution: holiday.isSubstitution ?? false }));
-
-	const withCoverage = await coverageSwaps(ctx, [date]);
-
-	return withCoverage(date, shiftsForDate({
-		date,
-		semester,
-		shifts: await listScheduleShifts(ctx, schedule._id),
-		holidays,
-	}));
-}
 
 export const getTodayTiles = query({
 	args: {},
