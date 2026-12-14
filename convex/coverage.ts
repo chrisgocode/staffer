@@ -31,6 +31,8 @@ async function openRequest(ctx: QueryCtx, requestId: Id<"coverageRequests">) {
 
 	if (request.status !== "OPEN") throw new ConvexError("This request is no longer open");
 
+	if (`${request.date}T${request.startTime}` <= newYorkMinute()) throw new ConvexError("That shift has already started");
+
 	return request;
 }
 
