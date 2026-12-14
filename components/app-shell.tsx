@@ -102,6 +102,9 @@ export function AppShell({ children }: { children: ReactNode }) {
 
 	return (
 		<div className="min-h-dvh bg-background md:pl-60">
+			<a href="#main-content" className="fixed top-2 left-2 z-50 h-0 w-0 overflow-hidden rounded-md bg-primary font-medium text-primary-foreground focus:h-11 focus:w-auto focus:px-4 focus:leading-[44px]">
+				Skip to content
+			</a>
 			<nav
 				aria-label="Main"
 				className="fixed inset-x-0 bottom-0 z-40 flex border-t border-border bg-card pb-[env(safe-area-inset-bottom)] md:inset-y-0 md:right-auto md:w-60 md:flex-col md:gap-1 md:border-t-0 md:border-r md:p-3"
@@ -134,7 +137,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 					<ModeToggle />
 				</div>
 			</header>
-			<main className="mx-auto w-full max-w-6xl px-4 pb-[calc(5rem+env(safe-area-inset-bottom))] md:px-8 md:pb-10">
+			<main id="main-content" tabIndex={-1} className="scroll-mt-14 outline-none mx-auto w-full max-w-6xl px-4 pb-[calc(5rem+env(safe-area-inset-bottom))] md:px-8 md:pb-10">
 				{reserveTitle && <div aria-hidden="true" className="h-14 md:h-16" />}
 				{active !== null && (
 					<h1

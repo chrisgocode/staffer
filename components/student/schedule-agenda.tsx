@@ -3,7 +3,7 @@
 import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
 import { useQuery } from "convex/react";
 import { differenceInCalendarDays, endOfMonth, format, parseISO } from "date-fns";
-import { ChevronLeft, ChevronRight, CalendarDays } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, CalendarDays } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { StatusChip } from "@/components/status-chip";
@@ -11,13 +11,14 @@ import { Button } from "@/components/ui/button";
 import { api } from "@/convex/_generated/api";
 import { useNewYorkMinute } from "@/hooks/use-today-in-new-york";
 import { formatTime } from "@/lib/date-utils";
-import { calendarDays, clampDate, movePeriod, scheduleDay } from "@/lib/my-schedule";
+import { calendarDays, clampDate, movePeriod, nextShiftDate, scheduleDay } from "@/lib/my-schedule";
 import { cn } from "@/lib/utils";
 import type { CoveredDate } from "@/lib/read-only-schedule";
 import type { ReadOnlyShift } from "./read-only-schedule-calendar";
 
 type Props = {
 	preview?: boolean;
+	linkedDate?: string;
 	semester?: { startDate: string; endDate: string };
 	shifts: ReadOnlyShift[];
 	holidays: { date: string; name: string; isSubstitution: boolean }[];
@@ -53,7 +54,11 @@ function DateStrip({
 	return (
 		<div>
 			<div className="flex items-center justify-between">
-				<h2 className="font-semibold">{format(parseISO(selected), "MMMM yyyy")}</h2>
+				<Button variant="ghost" className="gap-1 px-1 font-semibold has-[>svg]:px-1 sm:text-base"
+					aria-expanded={month} onClick={() => changeMonth(!month)}>
+					{format(parseISO(selected), "MMMM yyyy")}
+					<ChevronDown className={month ? "rotate-180" : ""} />
+				</Button>
 				<div className="flex">
 					<Button variant="ghost" className="text-primary" onClick={() => select(today)}>
 						Today
@@ -142,9 +147,14 @@ function DateStrip({
 					</button>
 				))}
 			</fieldset>
+			<div className="mt-1 flex flex-wrap justify-center gap-x-4 text-xs text-muted-foreground">
+				<span className="flex items-center gap-1"><span className="size-1.5 rounded-full bg-ok" />Scheduled</span>
+				<span className="flex items-center gap-1"><span className="size-1.5 rounded-full bg-warn" />Pending</span>
+				{days.some((day) => day.label) && <span className="flex items-center gap-1"><span className="size-1.5 rounded-full bg-muted-foreground" />Holiday</span>}
+			</div>
 			<button
 				type="button"
-				className="mx-auto flex h-11 w-28 touch-none items-center justify-center"
+				className="mx-auto -my-2 flex h-11 w-28 touch-none items-center justify-center"
 				aria-label={month ? "Collapse month" : "Expand month"}
 				aria-expanded={month}
 				onPointerDown={(e) => {
@@ -193,11 +203,12 @@ export function ScheduleAgenda({
 	needsCover,
 	published,
 	preview = false,
+	linkedDate,
 	onShiftClick,
 }: Props) {
 	const now = useNewYorkMinute();
 	const today = now.slice(0, 10);
-	const [focus, setFocus] = useState<string>();
+	const [focus, setFocus] = useState(linkedDate);
 	const [month, setMonth] = useState(false);
 	const [everyone, setEveryone] = useState(false);
 	const selected = clampDate(focus ?? today, semester);
@@ -219,6 +230,7 @@ export function ScheduleAgenda({
 	const days = calendarDays(selected, month, source);
 	const rows = scheduleDay(selected, source, now);
 	const empty = rows.every((row) => row.kind === "now");
+	const upcoming = empty && !everyone ? nextShiftDate(selected < today ? today : selected, source) : null;
 
 	return (
 		<div className="space-y-3">
@@ -318,9 +330,14 @@ export function ScheduleAgenda({
 				})}
 				{!work && <AgendaSkeleton hasShifts={!empty} />}
 				{work && empty && (
-					<p className="rounded-xl border bg-surface p-4 text-sm text-muted-foreground">
-						No shifts or upcoming events for this day.
-					</p>
+					<div className="rounded-xl border bg-surface px-4 py-2 text-sm text-muted-foreground">
+						<p>No shifts or events for this day.</p>
+						{upcoming && (
+							<Button variant="link" className="px-0" onClick={() => { setFocus(upcoming); setMonth(false); }}>
+								Next shift · {format(parseISO(upcoming), "EEE, MMM d")}
+							</Button>
+						)}
+					</div>
 				)}
 			</section>
 		</div>

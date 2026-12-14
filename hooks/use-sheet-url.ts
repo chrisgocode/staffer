@@ -13,7 +13,7 @@ function sheetEntry(key: string) {
 function prepareDeepLink(key: string, value: string | null) {
 	const original = new URL(window.location.href);
 
-	if (!value || original.searchParams.get(key) !== value || sheetEntry(key)) return;
+	if (value === null || original.searchParams.get(key) !== value || sheetEntry(key)) return;
 
 	const base = new URL(original);
 

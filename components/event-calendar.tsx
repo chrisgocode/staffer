@@ -15,7 +15,7 @@ import { useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { Id } from "@/convex/_generated/dataModel";
 import {
 	eventWeekDates,
@@ -238,21 +238,19 @@ export function EventCalendar({
 
 	return (
 		<Card className="p-3 sm:p-4">
-			{!phone && <div className="hidden md:block">
+			{!phone && <Tabs className="hidden md:block gap-0"
+				value={desktopView}
+				onValueChange={(value) => {
+					if (value === "month" || value === "week") onViewChange(value);
+				}}
+			>
 				<div className="mb-4 flex items-center justify-between gap-3">
 					<h2 className="text-xl font-semibold">{desktopTitle}</h2>
 					<div className="flex items-center gap-2">
-						<Tabs
-							value={desktopView}
-							onValueChange={(value) => {
-								if (value === "month" || value === "week") onViewChange(value);
-							}}
-						>
-							<TabsList>
-								<TabsTrigger value="month">Month</TabsTrigger>
-								<TabsTrigger value="week">Week</TabsTrigger>
-							</TabsList>
-						</Tabs>
+						<TabsList aria-label="Calendar view">
+							<TabsTrigger value="month">Month</TabsTrigger>
+							<TabsTrigger value="week">Week</TabsTrigger>
+						</TabsList>
 						{onEnlargeToggle && (
 							<Button
 								variant="outline"
@@ -280,9 +278,8 @@ export function EventCalendar({
 						/>
 					</div>
 				</div>
-				{desktopView === "month" ? (
-					renderMonthView()
-				) : (
+				<TabsContent value="month">{renderMonthView()}</TabsContent>
+				<TabsContent value="week">
 					<section
 						className="overflow-x-auto"
 						aria-label="Weekly events calendar"
@@ -290,23 +287,21 @@ export function EventCalendar({
 					>
 						{renderWeekView()}
 					</section>
-				)}
-			</div>}
+				</TabsContent>
+			</Tabs>}
 
-			{phone && <div className="md:hidden">
+			{phone && <Tabs className="md:hidden gap-0"
+				value={mobileView}
+				onValueChange={(value) => {
+					if (value === "day" || value === "week") setMobileView(value);
+				}}
+			>
 				<div className="mb-4 space-y-3">
 					<div className="flex items-center justify-between gap-2">
-						<Tabs
-							value={mobileView}
-							onValueChange={(value) => {
-								if (value === "day" || value === "week") setMobileView(value);
-							}}
-						>
-							<TabsList>
-								<TabsTrigger value="day">Day</TabsTrigger>
-								<TabsTrigger value="week">Week</TabsTrigger>
-							</TabsList>
-						</Tabs>
+						<TabsList aria-label="Calendar view">
+							<TabsTrigger value="day">Day</TabsTrigger>
+							<TabsTrigger value="week">Week</TabsTrigger>
+						</TabsList>
 						<CalendarNavigation
 							onPrevious={() =>
 								setCurrentDate(
@@ -323,9 +318,8 @@ export function EventCalendar({
 					</div>
 					<h2 className="text-xl font-semibold">{mobileTitle}</h2>
 				</div>
-				{mobileView === "day" ? (
-					renderDayView()
-				) : (
+				<TabsContent value="day">{renderDayView()}</TabsContent>
+				<TabsContent value="week">
 					<section
 						className="overflow-x-auto"
 						aria-label="Weekly events calendar"
@@ -333,8 +327,8 @@ export function EventCalendar({
 					>
 						{renderWeekView()}
 					</section>
-				)}
-			</div>}
+				</TabsContent>
+			</Tabs>}
 		</Card>
 	);
 }

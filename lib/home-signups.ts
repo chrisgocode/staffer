@@ -1,5 +1,4 @@
 import { addWeeks, formatISO, parseISO, startOfWeek } from "date-fns";
-import type { SignupStatus } from "./signup-status";
 
 export const filters = ["Needs staff", "This week", "Next week"] as const;
 
@@ -53,10 +52,4 @@ export function capacity({
 			? Math.round((100 * (spotsTotal - spotsAvailable)) / spotsTotal)
 			: 0,
 	};
-}
-
-export function tracker(status: SignupStatus) {
-	return status === "SCHEDULED"
-		? { scheduled: true, label: "Confirmed" }
-		: { scheduled: false, label: "Awaiting approval" };
 }

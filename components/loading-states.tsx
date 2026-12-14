@@ -36,11 +36,11 @@ export function NextUpSkeleton() {
 					<Skeleton className="h-5 w-36" />
 				</div>
 				<div className="flex flex-wrap gap-2 lg:flex-col">
-					<Button variant="secondary" className="grow bg-accent-soft text-primary">
+					<Button variant="secondary" className="grow">
 						<CalendarPlus />
-						Add to Calendar
+						Sync calendar
 					</Button>
-					<Button variant="secondary" className="grow">View shifts</Button>
+					<Button variant="secondary" className="grow bg-accent-soft text-primary">View shift</Button>
 				</div>
 			</section>
 		</LoadingRegion>
@@ -60,10 +60,7 @@ function SignupRow({ tracked = false }: { tracked?: boolean }) {
 					<Skeleton className="mt-1 h-5 w-4/5" />
 					<Skeleton className="h-5 w-1/2" />
 					{tracked ? (
-						<div className="mt-2 space-y-1">
-							<Skeleton className="h-4 w-44 max-w-full" />
-							<Skeleton className="h-4 w-3/5" />
-						</div>
+						<Skeleton className="mt-2 h-6 w-36 max-w-full rounded-full" />
 					) : (
 						<div className="mt-3 flex items-center gap-3">
 							<Skeleton className="h-1.5 grow rounded-full" />

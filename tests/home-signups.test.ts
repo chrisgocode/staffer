@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { capacity, needsStaff, tracker } from "../lib/home-signups";
+import { capacity, needsStaff } from "../lib/home-signups";
 
 const open = {
 	_id: "open",
@@ -32,12 +32,4 @@ test("Sunday and Monday fall into different New York weeks across daylight savin
 test("capacity uses open spots without subtracting requests", () => {
 	expect(capacity(open)).toEqual({ label: "2 of 5 spots left", filled: 60 });
 	expect(capacity({ ...open, spotsAvailable: 1 }).label).toBe("1 of 5 spots left");
-});
-
-test("a requested spot is only scheduled after approval", () => {
-	expect(tracker("PENDING")).toEqual({
-		scheduled: false,
-		label: "Awaiting approval",
-	});
-	expect(tracker("SCHEDULED")).toEqual({ scheduled: true, label: "Confirmed" });
 });

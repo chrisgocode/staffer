@@ -30,7 +30,7 @@ export function AdminSettings({
 				<h1 className="text-3xl font-bold tracking-tight">Settings</h1>
 				<Button variant="ghost" onClick={() => router.push("/admin")}>
 					<ArrowLeft className="mr-2 h-4 w-4" />
-					Back to Dashboard
+					Back to Today
 				</Button>
 			</div>
 

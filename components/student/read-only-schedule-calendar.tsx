@@ -93,24 +93,41 @@ function scheduleNavigation(
 	};
 }
 
-export function StudentScheduleSkeleton() {
-	return <ReadOnlyScheduleCalendar preview />;
+function linkedScheduleDate(date: string | undefined, chosen: string | undefined, range?: { startDate: string; endDate: string }) {
+	if (chosen || !date || !isWithinSemester(date, range)) return undefined;
+
+	return date;
 }
 
-export function ReadOnlyScheduleCalendar({ preview = false }: { preview?: boolean }) {
-	const [chosenSemester, setChosenSemester] = useState<string>();
-	const [today] = useState(() => dateInNewYork());
-
+function useWeekFocus(semester: string | undefined, semesterRange: ReturnType<typeof completeSemesterRange>, target: string | undefined, today: string) {
 	const [focusWithinSemester, setFocusWithinSemester] = useState<{
 		semester: string | undefined;
 		date: string;
 	} | null>(null);
 
+	const focusDate = focusWithinSemester && focusWithinSemester.semester === semester
+		? focusWithinSemester.date
+		: initialScheduleDate(target ?? today, semesterRange);
+
+	const setFocusDate = (date: string) =>
+		setFocusWithinSemester({ semester, date });
+
+	return { focusDate, setFocusDate, highlight: focusWithinSemester ? undefined : target };
+}
+
+export function StudentScheduleSkeleton() {
+	return <ReadOnlyScheduleCalendar preview />;
+}
+
+export function ReadOnlyScheduleCalendar({ preview = false, linkedDate }: { linkedDate?: string; preview?: boolean }) {
+	const [chosenSemester, setChosenSemester] = useState<string>();
+	const [today] = useState(() => dateInNewYork());
+
 	const phone = usePhone();
 
 	const [selectedShift, setSelectedShift] = useState<OpenedShift | null>(null);
 
-	const query = chosenSemester ? { semester: chosenSemester } : {};
+	const query = chosenSemester ? { semester: chosenSemester } : { date: linkedDate };
 	const result = useQuery(api.schedule.schedule.getStudentSchedule, preview ? "skip" : query);
 	const loading = result === undefined;
 
@@ -142,14 +159,9 @@ export function ReadOnlyScheduleCalendar({ preview = false }: { preview?: boolea
 
 	const semesterRange = completeSemesterRange(selectedSemester);
 
-	const focusDate =
-		focusWithinSemester !== null &&
-		focusWithinSemester.semester === data.selectedSemester
-			? focusWithinSemester.date
-			: initialScheduleDate(today, semesterRange);
+	const target = linkedScheduleDate(linkedDate, chosenSemester, semesterRange);
 
-	const setFocusDate = (date: string) =>
-		setFocusWithinSemester({ semester: data.selectedSemester, date });
+	const { focusDate, setFocusDate, highlight } = useWeekFocus(data.selectedSemester, semesterRange, target, today);
 
 	const { dates, previousWeek, nextWeek, canMoveWeekBack, canMoveWeekForward } =
 		scheduleNavigation(focusDate, semesterRange);
@@ -233,6 +245,7 @@ export function ReadOnlyScheduleCalendar({ preview = false }: { preview?: boolea
 					{phone ? (
 						<ScheduleAgenda
 							key={data.selectedSemester}
+							linkedDate={target}
 							semester={semesterRange}
 							shifts={shifts}
 							holidays={data.holidays}
@@ -249,6 +262,7 @@ export function ReadOnlyScheduleCalendar({ preview = false }: { preview?: boolea
 							tabIndex={0}
 						>
 							<WeekGrid
+								highlight={highlight}
 								dates={dates}
 								semester={semesterRange}
 								shifts={shifts}
@@ -270,6 +284,7 @@ export function ReadOnlyScheduleCalendar({ preview = false }: { preview?: boolea
 }
 
 function WeekGrid({
+	highlight,
 	dates,
 	semester,
 	shifts,
@@ -278,6 +293,7 @@ function WeekGrid({
 	needsCover,
 	onShiftClick,
 }: {
+	highlight?: string;
 	dates: Date[];
 	semester?: { startDate: string; endDate: string };
 	shifts: ReadOnlyShift[];
@@ -297,7 +313,7 @@ function WeekGrid({
 					const holiday = holidays.find((item) => item.date === isoDate);
 
 					return (
-						<div key={isoDate} className="border-l p-3 text-center">
+						<div key={isoDate} data-linked={isoDate === highlight} className="border-l p-3 text-center data-[linked=true]:bg-accent-soft data-[linked=true]:text-primary">
 							<div className="text-sm font-semibold">{daysOfWeek[index]}</div>
 							<div className="text-xs text-muted-foreground">
 								{format(date, "MMM d")}

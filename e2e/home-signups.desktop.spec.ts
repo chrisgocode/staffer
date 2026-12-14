@@ -15,8 +15,8 @@ test("a request stays on Home while filtering open work to this week", async ({
 	await signUpForEvent(page, title);
 	await page.goto("/student");
 	const tracker = page.getByRole("link", { name: new RegExp(title) });
-	await expect(tracker).toContainText("Requested");
-	await expect(tracker).toContainText("Awaiting approval");
+	await expect(tracker).not.toContainText("Requested");
+	await expect(tracker).toContainText("Pending approval");
 	const opportunity = page.getByRole("link", { name: new RegExp(open) });
 	await expect(opportunity).toBeVisible();
 	await page.getByRole("button", { name: "This week" }).click();
