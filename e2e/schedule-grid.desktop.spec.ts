@@ -34,12 +34,13 @@ test("an admin places a staff member by touch, resizes the shift and deletes it 
 		.getByTestId(testIds.scheduleShift)
 		.filter({ hasText: staff.name });
 
+	const member = page.getByTestId(testIds.staffMember).filter({ hasText: staff.name });
+	await member.scrollIntoViewIfNeeded();
+
 	await expect(async () => {
 		await touchDrag(
 			page,
-			await centerOf(
-				page.getByTestId(testIds.staffMember).filter({ hasText: staff.name }),
-			),
+			await centerOf(member),
 			await gridPoint(page, "Wednesday", 10),
 		);
 

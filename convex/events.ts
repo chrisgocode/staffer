@@ -69,13 +69,12 @@ export const listManagedEvents = query({
 			events.map(async (event) => {
 				const signups = await ctx.db
 					.query("signups")
-					.withIndex("by_event_id", (q) => q.eq("eventId", event._id))
+					.withIndex("by_event_and_status", (q) => q.eq("eventId", event._id).eq("status", "PENDING"))
 					.collect();
 
 				return {
 					...event,
-					pendingCount: signups.filter((signup) => signup.status === "PENDING")
-						.length,
+					pendingCount: signups.length,
 				};
 			}),
 		);

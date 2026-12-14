@@ -1,3 +1,4 @@
+import { groupBy } from "./group-by";
 import { formatTimeRange } from "./date-utils";
 import {
 	type ClassSchedule,
@@ -44,9 +45,10 @@ export function peopleRows<
 	Member extends { _id: string; name: string },
 	Shift extends DraftShift,
 >(staff: Member[], shifts: Shift[]) {
+	const roster = groupBy(shifts, (shift) => shift.userId);
+
 	return staff.map((member) => {
-		const own = shifts
-			.filter((shift) => shift.userId === member._id)
+		const own = (roster.get(member._id) ?? [])
 			.toSorted(
 				(a, b) => a.dayOfWeek - b.dayOfWeek || a.startTime.localeCompare(b.startTime),
 			);

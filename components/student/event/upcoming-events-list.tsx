@@ -9,17 +9,16 @@ import {
 	Clock,
 	MapPin,
 } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { StatusChip } from "@/components/status-chip";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import type { Id } from "@/convex/_generated/dataModel";
 import { useTodayInNewYork } from "@/hooks/use-today-in-new-york";
 import { formatTimeRange, parseLocalDate } from "@/lib/date-utils";
 import { eventPhase } from "@/lib/event-phase";
 import { testIds } from "@/lib/test-ids";
-import type { Event, EventSignup } from "@/lib/types";
+import type { Event, SignupSummary } from "@/lib/types";
 
 function formatShortDate(dateStr: string) {
 	return parseLocalDate(dateStr).toLocaleDateString("en-US", {
@@ -30,7 +29,7 @@ function formatShortDate(dateStr: string) {
 
 interface UpcomingEventsListProps {
 	events: Event[];
-	signups: EventSignup[];
+	signups: SignupSummary[];
 	onEventClick: (event: Event) => void;
 	isEnlarged?: boolean;
 }
@@ -47,16 +46,11 @@ export function UpcomingEventsList({
 
 	const today = useTodayInNewYork();
 
-	const upcomingEvents = events
+	const upcomingEvents = useMemo(() => events
 		.filter((event) => eventPhase(event, today) === "upcoming")
-		.toSorted(
-			(a, b) =>
-				parseLocalDate(a.date).getTime() - parseLocalDate(b.date).getTime(),
-		);
+		.toSorted((a, b) => a.date.localeCompare(b.date)), [events, today]);
 
-	const getSignupStatus = (eventId: Id<"events">) => {
-		return signups.find((signup) => signup.eventId === eventId);
-	};
+	const byEvent = useMemo(() => new Map(signups.map((item) => [item.eventId, item])), [signups]);
 
 	const totalPages = Math.ceil(upcomingEvents.length / EVENTS_PER_PAGE);
 	const startIndex = (currentPage - 1) * EVENTS_PER_PAGE;
@@ -91,7 +85,7 @@ export function UpcomingEventsList({
 				{upcomingEvents.length > 0 && isEnlarged && (
 					<div className="flex overflow-x-auto gap-4 pb-4">
 						{displayEvents.map((event) => {
-							const signup = getSignupStatus(event._id);
+							const signup = byEvent.get(event._id);
 
 							return (
 								<button
@@ -133,7 +127,7 @@ export function UpcomingEventsList({
 				{upcomingEvents.length > 0 &&
 					!isEnlarged &&
 					displayEvents.map((event) => {
-						const signup = getSignupStatus(event._id);
+						const signup = byEvent.get(event._id);
 
 						return (
 							<button

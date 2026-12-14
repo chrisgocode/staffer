@@ -1,3 +1,4 @@
+import { groupBy } from "../lib/group-by";
 import { ConvexError, v, type Infer } from "convex/values";
 import { getBlockedRangesFromPreferences, getClassBlockedRanges, classMeetsDuringSemester } from "../lib/schedule-conflict-utils";
 import { newYorkMinute } from "../lib/next-up";
@@ -34,7 +35,15 @@ function firstNames(names: string[]) {
 	return [...new Set(names.map((name) => name.trim().split(/\s+/)[0]))];
 }
 
-async function shiftsInWindow(ctx: QueryCtx, { dates, userId, includePeers }: Window) {
+type DailyShift = Timeslot & { userId: Id<"users">; userName: string };
+
+function coworkersFor(viewer: Window | undefined, daily: DailyShift[], shift: DailyShift) {
+	if (!viewer?.includePeers) return [];
+
+	return daily.filter((s) => s.userId !== shift.userId && overlaps(s, shift));
+}
+
+export async function scheduleWindow(ctx: QueryCtx, dates: string[], viewer?: Window) {
 	const semesters = await ctx.db.query("semesters").collect();
 	const schedules = await listPublishedSchedules(ctx);
 
@@ -47,7 +56,7 @@ async function shiftsInWindow(ctx: QueryCtx, { dates, userId, includePeers }: Wi
 			.collect()
 	).map((h) => ({ date: h.date, isSubstitution: h.isSubstitution ?? false }));
 
-	const items: Work[] = [];
+	const byUser = new Map<Id<"users">, Work[]>();
 	const withCoverage = await coverageSwaps(ctx, dates);
 
 	for (const schedule of schedules) {
@@ -59,13 +68,17 @@ async function shiftsInWindow(ctx: QueryCtx, { dates, userId, includePeers }: Wi
 			semester.startDate > dates[dates.length - 1]
 		)
 			continue;
-		const shifts = await listScheduleShifts(ctx, schedule._id);
+		const shifts = await listScheduleShifts(ctx, schedule._id, viewer?.includePeers ?? false);
 
 		for (const date of dates) {
 			const daily = withCoverage(date, shiftsForDate({ date, semester, shifts, holidays }));
 
-			for (const shift of daily.filter((s) => s.userId === userId)) {
-				const peers = includePeers ? daily.filter((s) => s.userId !== userId && overlaps(s, shift)) : [];
+			const selected = viewer ? daily.filter((s) => s.userId === viewer.userId) : daily;
+
+			for (const shift of selected) {
+				const items = byUser.get(shift.userId) ?? [];
+				byUser.set(shift.userId, items);
+				const peers = coworkersFor(viewer, daily, shift);
 				items.push({
 					date,
 					shiftId: shift._id,
@@ -80,7 +93,7 @@ async function shiftsInWindow(ctx: QueryCtx, { dates, userId, includePeers }: Wi
 		}
 	}
 
-	return items;
+	return { byUser, semesters, holidays };
 }
 
 async function signupsInWindow(ctx: QueryCtx, { dates, userId, includePeers }: Window) {
@@ -147,10 +160,12 @@ export const getMyUpcomingWork = query({
 
 		const range = { dates, userId: identity.user._id, includePeers: true };
 
-		const [shifts, signups] = await Promise.all([
-			shiftsInWindow(ctx, range),
+		const [calendar, signups] = await Promise.all([
+			scheduleWindow(ctx, dates, range),
 			signupsInWindow(ctx, range),
 		]);
+
+		const shifts = calendar.byUser.get(range.userId) ?? [];
 
 		const items = [...shifts, ...signups]
 			.filter((item) => item.date + "T" + item.endTime > now)
@@ -165,17 +180,6 @@ export const getMyUpcomingWork = query({
 
 function weekdayIndexOf(date: string) {
 	return new Date(`${date}T00:00:00Z`).getUTCDay() - 1;
-}
-
-async function classDayOf(ctx: QueryCtx, date: string) {
-	const holiday = await ctx.db
-		.query("holidays")
-		.withIndex("by_date", (q) => q.eq("date", date))
-		.first();
-
-	if (!holiday) return weekdayIndexOf(date);
-
-	return holiday.isSubstitution ? 0 : null;
 }
 
 export const impact = v.object({
@@ -214,20 +218,29 @@ export const getMyEventFit = query({
 export async function availabilityFor(ctx: QueryCtx, user: Doc<"users">, dates: string[]) {
 	const range = { dates, userId: user._id, includePeers: false };
 
-	const [shifts, signups, terms, days] = await Promise.all([
-		shiftsInWindow(ctx, range),
+	const [calendar, signups] = await Promise.all([
+		scheduleWindow(ctx, dates, range),
 		signupsInWindow(ctx, range),
-		ctx.db.query("semesters").collect(),
-		Promise.all(dates.map(async (date) => [date, await classDayOf(ctx, date)] as const)),
 	]);
 
-	const classDays = new Map(days);
-	const workItems = [...shifts, ...signups];
+	const workItems = [...(calendar.byUser.get(user._id) ?? []), ...signups];
+
+	return { fit: fitFor(user, calendar, workItems), workItems };
+}
+
+export function fitFor(
+	user: Doc<"users">,
+	calendar: Awaited<ReturnType<typeof scheduleWindow>>,
+	workItems: Pick<Work, "date" | "eventId" | "status" | "startTime" | "endTime">[],
+) {
+	const workByDate = groupBy(workItems, (item) => item.date);
 
 	function fit(event: Timeslot & { date: string; _id?: Id<"events"> }) {
 		const { date } = event;
-		const classDay = classDays.get(date) ?? null;
-		const term = terms.find((s) => s.startDate <= date && date <= s.endDate);
+		const holiday = calendar.holidays.find((item) => item.date === date);
+		const regularDay = holiday ? null : weekdayIndexOf(date);
+		const classDay = holiday?.isSubstitution ? 0 : regularDay;
+		const term = calendar.semesters.find((s) => s.startDate <= date && date <= s.endDate);
 		const classes = user.schedule?.current?.classes;
 
 		const meetings = classDay === null ? [] : getClassBlockedRanges(
@@ -238,8 +251,8 @@ export async function availabilityFor(ctx: QueryCtx, user: Doc<"users">, dates: 
 			user.preferences?.schedule, term.semester, weekdayIndexOf(date),
 		) : [];
 
-		const confirmed = workItems.flatMap((item) =>
-			item.date === date && item.status === "SCHEDULED" && item.eventId !== event._id
+		const confirmed = (workByDate.get(date) ?? []).flatMap((item) =>
+			item.status === "SCHEDULED" && item.eventId !== event._id
 				? [{ ...item, source: "work" as const }]
 				: [],
 		);
@@ -251,7 +264,7 @@ export async function availabilityFor(ctx: QueryCtx, user: Doc<"users">, dates: 
 		};
 	}
 
-	return { fit, workItems };
+	return fit;
 }
 
 export const listMyFits = query({

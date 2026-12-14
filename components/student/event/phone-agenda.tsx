@@ -4,7 +4,7 @@ import { addDays, endOfWeek, format, parseISO } from "date-fns";
 import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { useTodayInNewYork } from "@/hooks/use-today-in-new-york";
-import type { Event, EventSignup } from "@/lib/types";
+import type { Event, SignupSummary } from "@/lib/types";
 import { UpcomingEventsList } from "./upcoming-events-list";
 
 const filters = ["All", "Available", "This week"] as const;
@@ -13,7 +13,7 @@ export function PhoneAgenda({
 	events, signups, onOpen, calendar, preview,
 }: {
 	events: Event[];
-	signups: EventSignup[];
+	signups: SignupSummary[];
 	onOpen: (event: Event) => void;
 	calendar?: ReactNode;
 	preview?: ReactNode;

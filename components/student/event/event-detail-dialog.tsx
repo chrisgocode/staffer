@@ -41,7 +41,7 @@ function useEventSignups(event: Event | null) {
 	const user = useQuery(api.users.getCurrentUser);
 	const hasActiveAccess = user?.accessStatus === "ACTIVE";
 
-	const userSignups = useQuery(api.signups.getUserSignups, hasActiveAccess ? {} : "skip");
+	const userSignups = useQuery(api.signups.mySignupSummaries, hasActiveAccess ? {} : "skip");
 
 	const eventSignups = useQuery(
 		api.signups.getPublicEventSignups,

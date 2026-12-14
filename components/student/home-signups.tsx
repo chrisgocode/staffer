@@ -18,10 +18,10 @@ import {
 	type HomeFilter,
 } from "@/lib/home-signups";
 import { sortTimeslots } from "@/lib/timeslots";
-import type { Event, EventSignup } from "@/lib/types";
+import type { Event, SignupSummary } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-function Progress({ status }: { status: EventSignup["status"] }) {
+function Progress({ status }: { status: SignupSummary["status"] }) {
 	const { scheduled, label } = tracker(status);
 	const Icon = scheduled ? CheckCircle2 : CircleDashed;
 
@@ -71,7 +71,7 @@ function OpenSpots({ event }: { event: Event }) {
 	);
 }
 
-function EventRow({ event, signup }: { event: Event; signup?: EventSignup }) {
+function EventRow({ event, signup }: { event: Event; signup?: SignupSummary }) {
 	const date = parseLocalDate(event.date);
 
 	const slots =
@@ -115,7 +115,7 @@ function EventRow({ event, signup }: { event: Event; signup?: EventSignup }) {
 
 export function HomeSignups() {
 	const events = useQuery(api.events.listUpcomingEvents, {});
-	const signups = useQuery(api.signups.getUserSignups, {});
+	const signups = useQuery(api.signups.mySignupSummaries, {});
 	const [filter, setFilter] = useState<HomeFilter>("Needs staff");
 	const today = useTodayInNewYork();
 

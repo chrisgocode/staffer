@@ -228,7 +228,7 @@ export function YourSignup({
 	onCancel,
 	disabled,
 }: {
-	signup: Omit<RosterSignup, "studentImageUrl">;
+	signup: Pick<RosterSignup, "status" | "timeslots">;
 	view: EventDialogView;
 	onEdit: () => void;
 	onCancel: () => void;

@@ -73,16 +73,7 @@ export default function StudentEventsPage() {
 
 	const { visible, control, empty } = useFitFilter(events);
 
-	const userSignups = useQuery(api.signups.getUserSignups, {});
-
-	const eventSignupsData = useQuery(
-		api.signups.getPublicEventSignupsBatch,
-		events.length > 0 ? { eventIds: events.map((e) => e._id) } : "skip",
-	);
-
-	const eventSignups = useMemo(() => {
-		return eventSignupsData ?? {};
-	}, [eventSignupsData]);
+	const userSignups = useQuery(api.signups.mySignupSummaries, {});
 
 	const isLoading = user === undefined || rawEvents === undefined || userSignups === undefined;
 
@@ -117,7 +108,7 @@ export default function StudentEventsPage() {
 			{empty ?? (phone ? (
 				<PhoneAgenda events={visible} signups={userSignups} onOpen={handleEventClick}
 					calendar={<EventCalendar events={visible} onEventClick={handleEventClick}
-						eventSignups={eventSignups} view={calendarView} onViewChange={handleViewChange} />}
+						view={calendarView} onViewChange={handleViewChange} />}
 				/>
 			) : (
 				<div className={isCalendarEnlarged ? "space-y-6" : "grid grid-cols-1 lg:grid-cols-3 gap-6"}>
@@ -127,7 +118,6 @@ export default function StudentEventsPage() {
 							onEventClick={handleEventClick}
 							isEnlarged={isCalendarEnlarged}
 							onEnlargeToggle={handleEnlargeToggle}
-							eventSignups={eventSignups}
 							view={calendarView}
 							onViewChange={handleViewChange}
 						/>

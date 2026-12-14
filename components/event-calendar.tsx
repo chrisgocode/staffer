@@ -7,14 +7,17 @@ import {
 	Minimize2,
 	Users,
 } from "lucide-react";
-import { useState } from "react";
+import { useQuery } from "convex/react";
+import { api } from "@/convex/_generated/api";
+import { groupBy } from "@/lib/group-by";
+import { usePhone } from "@/hooks/use-phone";
+import { useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { Id } from "@/convex/_generated/dataModel";
 import {
-	eventsForDate,
 	eventWeekDates,
 	formatCalendarDate,
 	mondayOffset,
@@ -25,16 +28,6 @@ import { cn } from "@/lib/utils";
 import { formatTime, formatTimeRange, parseLocalDate } from "@/lib/date-utils";
 import { dateInNewYork } from "@/lib/read-only-schedule";
 
-type CalendarEventSignup = {
-	_id: Id<"signups">;
-	eventId: Id<"events">;
-	studentId: Id<"users">;
-	studentName: string;
-	studentImageUrl?: string;
-	status: "PENDING" | "SCHEDULED";
-	timeslots: Array<{ startTime: string; endTime: string }>;
-};
-
 interface EventCalendarProps {
 	loading?: boolean;
 	events: Event[];
@@ -42,12 +35,10 @@ interface EventCalendarProps {
 	getPendingCount?: (eventId: Id<"events">) => number;
 	isEnlarged?: boolean;
 	onEnlargeToggle?: (enlarged: boolean) => void;
-	eventSignups?: Record<Id<"events">, CalendarEventSignup[]>;
 	view: "month" | "week";
 	onViewChange: (view: "month" | "week") => void;
 }
 
-const noSignups: Record<Id<"events">, CalendarEventSignup[]> = {};
 
 const monthNames = [
 	"January",
@@ -73,7 +64,6 @@ export function EventCalendar({
 	getPendingCount,
 	isEnlarged = false,
 	onEnlargeToggle,
-	eventSignups = noSignups,
 	view: desktopView,
 	onViewChange,
 }: EventCalendarProps) {
@@ -84,6 +74,25 @@ export function EventCalendar({
 	const year = currentDate.getFullYear();
 	const month = currentDate.getMonth();
 	const weekDays = eventWeekDates(currentDate);
+
+	const phone = usePhone();
+	const byDate = useMemo(() => groupBy(events, (event) => event.date), [events]);
+	const onDate = (date: Date) => byDate.get(formatCalendarDate(date)) ?? [];
+
+
+	function visibleIds() {
+		if (!isEnlarged && !(phone && mobileView === "day")) return [];
+
+		if (phone && mobileView === "day") return onDate(currentDate).map((event) => event._id);
+
+		if (phone || desktopView === "week") return weekDays.flatMap(onDate).map((event) => event._id);
+		const prefix = formatCalendarDate(currentDate).slice(0, 7);
+
+		return events.flatMap((event) => event.date.startsWith(prefix) ? [event._id] : []);
+	}
+
+	const eventIds = visibleIds();
+	const names = useQuery(api.signups.calendarNames, eventIds.length ? { eventIds } : "skip");
 
 	const moveMonth = (amount: number) =>
 		setCurrentDate(new Date(year, month + amount, 1));
@@ -98,7 +107,7 @@ export function EventCalendar({
 			key={event._id}
 			event={event}
 			detailed={detailed}
-			signups={eventSignups[event._id] ?? []}
+			studentNames={names?.[event._id]}
 			pendingCount={getPendingCount?.(event._id) ?? 0}
 			onClick={() => onEventClick(event)}
 		/>
@@ -131,7 +140,7 @@ export function EventCalendar({
 						{day}
 					</div>
 					<div className="space-y-1">
-						{eventsForDate(events, date).map((event) =>
+						{onDate(date).map((event) =>
 							renderEvent(event, isEnlarged),
 						)}
 					</div>
@@ -177,7 +186,7 @@ export function EventCalendar({
 						)}
 					>
 						<div className="space-y-1">
-							{eventsForDate(events, date).map((event) =>
+							{onDate(date).map((event) =>
 								renderEvent(event, isEnlarged),
 							)}
 						</div>
@@ -188,7 +197,7 @@ export function EventCalendar({
 	);
 
 	const renderDayView = () => {
-		const dayEvents = eventsForDate(events, currentDate);
+		const dayEvents = onDate(currentDate);
 
 		return (
 			<div className="min-h-80 rounded-lg border p-3">
@@ -229,7 +238,7 @@ export function EventCalendar({
 
 	return (
 		<Card className="p-3 sm:p-4">
-			<div className="hidden md:block">
+			{!phone && <div className="hidden md:block">
 				<div className="mb-4 flex items-center justify-between gap-3">
 					<h2 className="text-xl font-semibold">{desktopTitle}</h2>
 					<div className="flex items-center gap-2">
@@ -282,9 +291,9 @@ export function EventCalendar({
 						{renderWeekView()}
 					</section>
 				)}
-			</div>
+			</div>}
 
-			<div className="md:hidden">
+			{phone && <div className="md:hidden">
 				<div className="mb-4 space-y-3">
 					<div className="flex items-center justify-between gap-2">
 						<Tabs
@@ -325,7 +334,7 @@ export function EventCalendar({
 						{renderWeekView()}
 					</section>
 				)}
-			</div>
+			</div>}
 		</Card>
 	);
 }
@@ -364,22 +373,17 @@ function CalendarNavigation({
 function EventCard({
 	event,
 	detailed,
-	signups,
+	studentNames,
 	pendingCount,
 	onClick,
 }: {
 	event: Event;
 	detailed: boolean;
-	signups: CalendarEventSignup[];
+	studentNames?: string;
 	pendingCount: number;
 	onClick: () => void;
 }) {
 	const filledSpots = event.spotsTotal - event.spotsAvailable;
-
-	const studentNames = signups
-		.filter((signup) => signup.status === "SCHEDULED")
-		.map((signup) => signup.studentName.split(" ")[0])
-		.join(", ");
 
 	return (
 		<button
