@@ -3,6 +3,7 @@
 import { useMutation, useQuery } from "convex/react";
 import {
 	Bell,
+	BellRing,
 	CalendarCheck,
 	CalendarClock,
 	CalendarDays,
@@ -11,10 +12,13 @@ import {
 	FileWarning,
 	HandHelping,
 	type LucideIcon,
+	Settings,
 	UserMinus,
 } from "lucide-react";
+import type { Route } from "next";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ResponsiveSheet } from "@/components/ui/responsive-sheet";
@@ -22,6 +26,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/convex/_generated/api";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { usePhone } from "@/hooks/use-phone";
+import { usePushDevice } from "@/hooks/use-push-device";
 import { inboxBadge, isAppRoute, receivedAt } from "@/lib/inbox";
 import { cn } from "@/lib/utils";
 
@@ -89,7 +94,22 @@ function InboxList({ onOpen }: { onOpen: (url: string, id: Id<"notifications">, 
 	);
 }
 
-export function Inbox() {
+function PushInvite({ push }: { push: ReturnType<typeof usePushDevice> }) {
+	if (!push.invited) return null;
+
+	return (
+		<section aria-label="Notifications on this device" className="mt-3 grid gap-2 border-t pt-3">
+			<p className="flex items-center gap-2 text-sm"><BellRing aria-hidden className="size-4 shrink-0 text-primary" />Get these on this device too</p>
+			<div className="flex justify-end gap-2">
+				<Button variant="ghost" className="min-h-11" onClick={push.dismissInvite}>Not now</Button>
+				<Button className="min-h-11" onClick={() => void push.turnOn()}>Turn on</Button>
+			</div>
+			{push.problem && <p role="alert" className="text-sm text-danger">{push.problem}</p>}
+		</section>
+	);
+}
+
+export function Inbox({ settingsHref }: { settingsHref: Route }) {
 	const phone = usePhone();
 	const router = useRouter();
 	const [open, setOpen] = useState(false);
@@ -97,6 +117,15 @@ export function Inbox() {
 	const markRead = useMutation(api.inbox.markRead);
 	const markAllRead = useMutation(api.inbox.markAllRead);
 	const badge = inboxBadge(unread);
+	const push = usePushDevice();
+
+	useEffect(() => {
+		if (!("setAppBadge" in navigator)) return;
+
+		const update = unread > 0 ? navigator.setAppBadge(unread) : navigator.clearAppBadge();
+
+		update.catch(() => undefined);
+	}, [unread]);
 
 	const openItem = (url: string, notificationId: Id<"notifications">, read: boolean) => {
 		if (!read) void markRead({ notificationId });
@@ -109,6 +138,14 @@ export function Inbox() {
 	const markAll = unread > 0 ? (
 		<Button variant="ghost" className="min-h-11" onClick={() => void markAllRead()}>Mark all as read</Button>
 	) : null;
+
+	const settingsLink = (
+		<Button asChild variant="ghost" className="size-11">
+			<Link href={`${settingsHref}#notifications`} aria-label="Notification settings" onClick={() => setOpen(false)}>
+				<Settings aria-hidden className="size-5" />
+			</Link>
+		</Button>
+	);
 
 	const trigger = (
 		<Button variant="ghost" className="relative size-11 rounded-full" aria-label={badge?.label ?? "Notifications"}
@@ -126,8 +163,9 @@ export function Inbox() {
 		return (
 			<>
 				{trigger}
-				<ResponsiveSheet open={open} onOpenChange={setOpen} title="Notifications" footer={markAll}>
+				<ResponsiveSheet open={open} onOpenChange={setOpen} title="Notifications" footer={<div className="flex items-center justify-between">{markAll ?? <span />}{settingsLink}</div>}>
 					{open && <InboxList onOpen={openItem} />}
+					{open && <PushInvite push={push} />}
 				</ResponsiveSheet>
 			</>
 		);
@@ -139,10 +177,11 @@ export function Inbox() {
 			<PopoverContent align="end" className="w-96 p-0">
 				<div className="flex min-h-14 items-center justify-between border-b px-4">
 					<h2 className="font-semibold">Notifications</h2>
-					{markAll}
+					<div className="flex items-center">{markAll}{settingsLink}</div>
 				</div>
 				<div className="max-h-[min(70vh,32rem)] overflow-y-auto p-3">
 					{open && <InboxList onOpen={openItem} />}
+					{open && <PushInvite push={push} />}
 				</div>
 			</PopoverContent>
 		</Popover>

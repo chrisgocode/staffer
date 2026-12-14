@@ -87,6 +87,16 @@ GitHub repository secrets:
 
 GitHub repository variables: `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` (from `.vercel/project.json` after `vercel link`) and `CLOUDFLARE_ACCOUNT_ID`.
 
-In Convex, set the project's default environment variables for preview deployments (`AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `JWT_PRIVATE_KEY`, `JWKS`, `HTTP_API_KEY`, and `PREVIEW_DEMO_ACCOUNTS=true` for the demo accounts above) so each new preview backend starts configured.
+Push notifications need a VAPID key pair in Convex. Generate one with `bunx web-push generate-vapid-keys` and set it on production and in the preview defaults:
+
+| Variable | What it is |
+| --- | --- |
+| `VAPID_PUBLIC_KEY` | Public key. Browsers subscribe with it, so changing it drops every device's subscription. |
+| `VAPID_PRIVATE_KEY` | Private key that signs each push. |
+| `VAPID_SUBJECT` | Optional contact for push services, as `mailto:` or `https:`. Defaults to `mailto:noreply@nc-staffer.com`. |
+
+Without the keys, the inbox works as usual and the bell doesn't offer notifications.
+
+In Convex, set the project's default environment variables for preview deployments (`AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `JWT_PRIVATE_KEY`, `JWKS`, `HTTP_API_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `PREVIEW_DEMO_ACCOUNTS=true` for the demo accounts above) so each new preview backend starts configured.
 
 In Vercel, `vercel.json` sets the build command to `bun run build`, so Vercel never runs `convex deploy` itself; the workflows pass `NEXT_PUBLIC_CONVEX_URL` to every deployment.

@@ -9,15 +9,14 @@ const IOS_DEVICE = /iPhone|iPad|iPod/;
 const SAFARI = /Version\/[\d.]+.*Safari\//;
 const OTHER_IOS_BROWSER = /CriOS|FxiOS|EdgiOS|OPiOS|GSA\/|DuckDuckGo/;
 
-function isTouchMac({ userAgent, maxTouchPoints }: InstallHintInputs) {
-	return userAgent.includes("Macintosh") && maxTouchPoints > 1;
+export function onIos({ userAgent, maxTouchPoints }: Pick<InstallHintInputs, "userAgent" | "maxTouchPoints">) {
+	return IOS_DEVICE.test(userAgent) || (userAgent.includes("Macintosh") && maxTouchPoints > 1);
 }
 
 function isIosSafari(inputs: InstallHintInputs) {
 	const { userAgent } = inputs;
-	const onIos = IOS_DEVICE.test(userAgent) || isTouchMac(inputs);
 
-	return onIos && SAFARI.test(userAgent) && !OTHER_IOS_BROWSER.test(userAgent);
+	return onIos(inputs) && SAFARI.test(userAgent) && !OTHER_IOS_BROWSER.test(userAgent);
 }
 
 export function shouldShowInstallHint(inputs: InstallHintInputs) {

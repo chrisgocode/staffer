@@ -3,6 +3,7 @@ import { formatTimeRange } from "../lib/date-utils";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, type MutationCtx, query } from "./_generated/server";
 import { getUserAccess, requireActiveUser } from "./permissions";
+import { queuePush } from "./push";
 import { notificationKind } from "./schema";
 
 type Notification = Doc<"notifications">;
@@ -31,8 +32,11 @@ export async function notify(ctx: MutationCtx, userIds: Id<"users">[], message: 
 	for (const userId of new Set(userIds)) {
 		const waiting = unread.find((item) => item.userId === userId && item.readAt === undefined);
 
+		const notificationId = waiting?._id ?? await ctx.db.insert("notifications", { userId, ...message, createdAt: Date.now() });
+
 		if (waiting) await ctx.db.patch("notifications", waiting._id, { ...message, createdAt: Date.now() });
-		else await ctx.db.insert("notifications", { userId, ...message, createdAt: Date.now() });
+
+		await queuePush(ctx, notificationId);
 	}
 }
 
