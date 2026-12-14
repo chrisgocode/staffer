@@ -10,8 +10,9 @@ import {
 import type { Id } from "./_generated/dataModel";
 import { mutation, type QueryCtx, query } from "./_generated/server";
 import { assertTime } from "./dateTimeFormat";
-import { assertHasOpenSpot, syncOpenSpots } from "./eventCapacity";
-import { eventDay, eventManagerIds, notify, retract, tellStudentAboutSignup } from "./inbox";
+import { applySignupDecision } from "./signupDecision";
+import { syncOpenSpots } from "./eventCapacity";
+import { eventDay, eventManagerIds, notify, tellStudentAboutSignup } from "./inbox";
 import {
 	getActiveIdentity,
 	isEventManager,
@@ -543,18 +544,9 @@ export const confirmSignup = mutation({
 			throw new ConvexError("Event not found");
 		}
 
-		if (signup.status !== "SCHEDULED" && args.confirmed) {
-			await assertHasOpenSpot(ctx, event);
-		}
+		const result = await applySignupDecision(ctx, signup, event, args.confirmed ? "SCHEDULED" : "PENDING");
 
-		await ctx.db.patch("signups", args.signupId, {
-			status: args.confirmed ? "SCHEDULED" : "PENDING",
-		});
-		await syncOpenSpots(ctx, signup.eventId);
-
-		if (args.confirmed && signup.status === "PENDING") await tellStudentAboutSignup(ctx, "signupApproved", signup, event);
-
-		if (!args.confirmed && signup.status === "SCHEDULED") await retract(ctx, "signupApproved", signup._id);
+		if (result === "full") throw new ConvexError("This event is full");
 
 		return null;
 	},

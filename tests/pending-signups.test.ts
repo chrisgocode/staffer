@@ -301,9 +301,9 @@ describe("approving signups in bulk", () => {
 
 		expect(
 			await admin.as.mutation(api.approvals.approveSignups, {
-				signupIds: [first, elsewhere, second],
+				signupIds: [first, first, elsewhere, second],
 			}),
-		).toEqual({ approved: [first, elsewhere], skipped: [{ signupId: second, reason: "full" }] });
+		).toEqual({ approved: [first, elsewhere], skipped: [{ signupId: first, reason: "missing" }, { signupId: second, reason: "full" }] });
 
 		expect(await statusOf(t, first)).toBe("SCHEDULED");
 		expect(await statusOf(t, second)).toBe("PENDING");
