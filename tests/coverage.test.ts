@@ -113,6 +113,22 @@ test("approval rechecks the volunteer and the request, so a shift is covered onl
 	expect(await inboxOf(sam)).toEqual(["Coverage filled: Casey Diaz is covering Jordan Lee on Tue, Mar 3"]);
 });
 
+test("approval and withdrawal honor whichever decision commits first", async () => {
+	const { admin, jordan, sam, shiftId } = await setup();
+	const first = await jordan.as.mutation(api.coverage.requestCoverage, { shiftId, date: TUESDAY });
+	const second = await jordan.as.mutation(api.coverage.requestCoverage, { shiftId, date: "2026-03-10" });
+	await sam.as.mutation(api.coverage.offerCoverage, { requestId: first });
+	await sam.as.mutation(api.coverage.offerCoverage, { requestId: second });
+	await admin.as.mutation(api.coverage.approveCoverage, { requestId: first, volunteerId: sam.userId });
+
+	expect(await rejectionOf(sam.as.mutation(api.coverage.withdrawOffer, { requestId: first }))).toBe("This request is no longer open");
+	expect(await rejectionOf(sam.as.mutation(api.coverage.passOnCoverage, { requestId: first }))).toBe("This request is no longer open");
+
+	await sam.as.mutation(api.coverage.withdrawOffer, { requestId: second });
+	expect(await rejectionOf(admin.as.mutation(api.coverage.approveCoverage, { requestId: second, volunteerId: sam.userId }))).toBe("That student hasn't offered to cover this shift");
+	expect(await shiftDates(sam)).toEqual([TUESDAY]);
+});
+
 test("a withdrawn request tells volunteers, and a republished schedule makes a request stale", async () => {
 	const { admin, jordan, sam, shiftId } = await setup();
 	const first = await jordan.as.mutation(api.coverage.requestCoverage, { shiftId, date: TUESDAY });
