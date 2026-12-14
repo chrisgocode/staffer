@@ -28,7 +28,7 @@ export default function Unauthorized() {
 			<header className="border-b border-border bg-card">
 				<div className="container mx-auto flex h-20 items-center gap-2 px-4">
 					<Image src="/favicon.svg" alt="" width={44} height={44} aria-hidden="true" />
-					<span className="text-xl font-semibold">NC Event Staffing</span>
+					<span className="text-xl font-semibold">NC Staffer</span>
 				</div>
 			</header>
 

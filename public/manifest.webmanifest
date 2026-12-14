@@ -1,6 +1,6 @@
 {
-  "name": "NC Event Staffing",
-  "short_name": "NC Staffing",
+  "name": "NC Staffer",
+  "short_name": "NC Staffer",
   "description": "Manage event staffing, shift scheduling, and more soon to come!",
   "start_url": "/",
   "scope": "/",
