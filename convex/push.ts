@@ -2,7 +2,7 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery, mutation, type MutationCtx, query, type QueryCtx } from "./_generated/server";
-import { requireActiveUser } from "./permissions";
+import { getUserAccess, requireActiveUser } from "./permissions";
 
 export const UNDO_WINDOW_MS = 15_000;
 
@@ -72,6 +72,10 @@ export const due = internalQuery({
 		if (notification?.createdAt !== createdAt || notification.readAt !== undefined) return null;
 
 		const { title, body, url, kind, subject, userId } = notification;
+		const user = await ctx.db.get("users", userId);
+
+		if (!user || (await getUserAccess(ctx, user))?.status !== "ACTIVE") return null;
+
 		const devices = await devicesOf(ctx, userId);
 
 		return { message: { title, body, url, tag: `${kind}:${subject}` }, devices: devices.map(({ endpoint, p256dh, auth }) => ({ endpoint, p256dh, auth })) };

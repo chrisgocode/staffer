@@ -119,3 +119,15 @@ test("a newly added device gets one confirmation, and opening the app again send
 	await admin.as.mutation(api.push.subscribe, iphone);
 	expect(await queuedPushes(t)).toEqual([confirmation, confirmation]);
 });
+
+test("revoking access stops an unread notification before push delivery", async () => {
+	const { t, admin, student, eventId } = await setup();
+	await student.as.mutation(api.push.subscribe, iphone);
+	const signupId = await createSignup(t, { eventId, student, status: "PENDING" });
+	await admin.as.mutation(api.signups.confirmSignup, { signupId, confirmed: true });
+	const { _id: notificationId, createdAt } = await onlyNotification(t);
+
+	await admin.as.mutation(api.access.revokeAccess, { email: student.email });
+
+	expect(await t.query(internal.push.due, { notificationId, createdAt })).toBeNull();
+});
