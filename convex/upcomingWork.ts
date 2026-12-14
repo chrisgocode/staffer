@@ -2,14 +2,11 @@ import { groupBy } from "../lib/group-by";
 import { ConvexError, v, type Infer } from "convex/values";
 import { getBlockedRangesFromPreferences, getClassBlockedRanges, classMeetsDuringSemester } from "../lib/schedule-conflict-utils";
 import { newYorkMinute } from "../lib/next-up";
-import { shiftsForDate } from "../lib/read-only-schedule";
 import type { Timeslot } from "../lib/timeslots";
 import type { Doc, Id } from "./_generated/dataModel";
 import { query, type QueryCtx } from "./_generated/server";
 import { getActiveIdentity } from "./permissions";
-import { listPublishedSchedules } from "./schedule/status";
-import { coverageSwaps } from "./schedule/coverage";
-import { listScheduleShifts } from "./schedule/shifts";
+import { publishedRosters } from "./schedule/roster";
 
 const work = v.object({
 	date: v.string(),
@@ -44,52 +41,26 @@ function coworkersFor(viewer: Window | undefined, daily: DailyShift[], shift: Da
 }
 
 export async function scheduleWindow(ctx: QueryCtx, dates: string[], viewer?: Window) {
-	const semesters = await ctx.db.query("semesters").collect();
-	const schedules = await listPublishedSchedules(ctx);
-
-	const holidays = (
-		await ctx.db
-			.query("holidays")
-			.withIndex("by_date", (q) =>
-				q.gte("date", dates[0]).lte("date", dates[dates.length - 1]),
-			)
-			.collect()
-	).map((h) => ({ date: h.date, isSubstitution: h.isSubstitution ?? false }));
-
+	const { semesters, holidays, rosters } = await publishedRosters(ctx, dates, viewer?.includePeers ?? false);
 	const byUser = new Map<Id<"users">, Work[]>();
-	const withCoverage = await coverageSwaps(ctx, dates);
 
-	for (const schedule of schedules) {
-		const semester = semesters.find((term) => term.semester === schedule.semester);
+	for (const { date, daily } of rosters) {
+		const selected = viewer ? daily.filter((s) => s.userId === viewer.userId) : daily;
 
-		if (
-			!semester ||
-			semester.endDate < dates[0] ||
-			semester.startDate > dates[dates.length - 1]
-		)
-			continue;
-		const shifts = await listScheduleShifts(ctx, schedule._id, viewer?.includePeers ?? false);
-
-		for (const date of dates) {
-			const daily = withCoverage(date, shiftsForDate({ date, semester, shifts, holidays }));
-
-			const selected = viewer ? daily.filter((s) => s.userId === viewer.userId) : daily;
-
-			for (const shift of selected) {
-				const items = byUser.get(shift.userId) ?? [];
-				byUser.set(shift.userId, items);
-				const peers = coworkersFor(viewer, daily, shift);
-				items.push({
-					date,
-					shiftId: shift._id,
-					startTime: shift.startTime,
-					endTime: shift.endTime,
-					title: "Newbury Center shift",
-					location: "Newbury Center",
-					status: "SCHEDULED",
-					coworkers: firstNames(peers.map((s) => s.userName)),
-				});
-			}
+		for (const shift of selected) {
+			const items = byUser.get(shift.userId) ?? [];
+			byUser.set(shift.userId, items);
+			const peers = coworkersFor(viewer, daily, shift);
+			items.push({
+				date,
+				shiftId: shift._id,
+				startTime: shift.startTime,
+				endTime: shift.endTime,
+				title: "Newbury Center shift",
+				location: "Newbury Center",
+				status: "SCHEDULED",
+				coworkers: firstNames(peers.map((s) => s.userName)),
+			});
 		}
 	}
 

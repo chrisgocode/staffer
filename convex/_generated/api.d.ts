@@ -34,6 +34,7 @@ import type * as schedule_coverage from "../schedule/coverage.js";
 import type * as schedule_drafts from "../schedule/drafts.js";
 import type * as schedule_migrate from "../schedule/migrate.js";
 import type * as schedule_parse from "../schedule/parse.js";
+import type * as schedule_roster from "../schedule/roster.js";
 import type * as schedule_schedule from "../schedule/schedule.js";
 import type * as schedule_shifts from "../schedule/shifts.js";
 import type * as schedule_state from "../schedule/state.js";
@@ -77,6 +78,7 @@ declare const fullApi: ApiFromModules<{
   "schedule/drafts": typeof schedule_drafts;
   "schedule/migrate": typeof schedule_migrate;
   "schedule/parse": typeof schedule_parse;
+  "schedule/roster": typeof schedule_roster;
   "schedule/schedule": typeof schedule_schedule;
   "schedule/shifts": typeof schedule_shifts;
   "schedule/state": typeof schedule_state;
