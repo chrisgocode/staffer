@@ -78,6 +78,26 @@ test("volunteers must be other active students who are free for the whole shift"
 	expect(await rejectionOf(inClass.as.mutation(api.coverage.offerCoverage, { requestId }))).toBe("That shift overlaps your class");
 });
 
+test("a volunteer cannot take two overlapping shifts through coverage", async () => {
+	const { t, admin, jordan, sam } = await setup();
+	const casey = await studentWithClasses(t, "Casey Diaz", []);
+	await publishSchedule(admin, { shifts: [
+		{ userId: jordan.userId, dayOfWeek: 1, startTime: "14:00", endTime: "17:00" },
+		{ userId: casey.userId, dayOfWeek: 1, startTime: "16:00", endTime: "18:00" },
+	] });
+	const [firstShift] = (await jordan.as.query(api.upcomingWork.getMyUpcomingWork, { days: 7 })).items;
+	const [secondShift] = (await casey.as.query(api.upcomingWork.getMyUpcomingWork, { days: 7 })).items;
+	const first = await jordan.as.mutation(api.coverage.requestCoverage, { shiftId: firstShift.shiftId!, date: TUESDAY });
+	const second = await casey.as.mutation(api.coverage.requestCoverage, { shiftId: secondShift.shiftId!, date: TUESDAY });
+
+	expect(await rejectionOf(casey.as.mutation(api.coverage.offerCoverage, { requestId: first }))).toBe("That shift overlaps your confirmed work");
+	await sam.as.mutation(api.coverage.offerCoverage, { requestId: first });
+	await sam.as.mutation(api.coverage.offerCoverage, { requestId: second });
+	await admin.as.mutation(api.coverage.approveCoverage, { requestId: first, volunteerId: sam.userId });
+
+	expect(await rejectionOf(admin.as.mutation(api.coverage.approveCoverage, { requestId: second, volunteerId: sam.userId }))).toBe("Sam Park is no longer free for that shift");
+});
+
 test("approval rechecks the volunteer and the request, so a shift is covered only once", async () => {
 	const { t, admin, jordan, sam, shiftId } = await setup();
 	const casey = await studentWithClasses(t, "Casey Diaz", []);
