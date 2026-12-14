@@ -141,3 +141,23 @@ test("a student who passes on a request stops seeing it until they undo", async 
 	expect(await rejectionOf(jordan.as.mutation(api.coverage.passOnCoverage, { requestId }))).toBe("You can't pass on your own request");
 	expect(await t.run(async (ctx) => (await ctx.db.query("coveragePasses").collect()).length)).toBe(0);
 });
+
+test("republishing an unchanged shift preserves approved coverage and outstanding offers", async () => {
+	const { admin, jordan, sam, shiftId } = await setup();
+	const first = await jordan.as.mutation(api.coverage.requestCoverage, { shiftId, date: TUESDAY });
+	const second = await jordan.as.mutation(api.coverage.requestCoverage, { shiftId, date: "2026-03-10" });
+
+	await sam.as.mutation(api.coverage.offerCoverage, { requestId: first });
+	await sam.as.mutation(api.coverage.offerCoverage, { requestId: second });
+
+	await admin.as.mutation(api.coverage.approveCoverage, { requestId: first, volunteerId: sam.userId });
+	await publishSchedule(admin, { shifts: [
+		{ userId: jordan.userId, dayOfWeek: 1, startTime: "14:00", endTime: "17:00" },
+		{ userId: jordan.userId, dayOfWeek: 2, startTime: "09:00", endTime: "10:00" },
+	] });
+
+	expect(await shiftDates(sam)).toEqual([TUESDAY]);
+	await admin.as.mutation(api.coverage.approveCoverage, { requestId: second, volunteerId: sam.userId });
+	expect(await shiftDates(sam)).toEqual([TUESDAY, "2026-03-10"]);
+	expect(await shiftDates(jordan)).toEqual(["2026-03-04", "2026-03-11"]);
+});
