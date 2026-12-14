@@ -181,3 +181,16 @@ test("republishing an unchanged shift preserves approved coverage and outstandin
 	expect(await shiftDates(sam)).toEqual([TUESDAY, "2026-03-10"]);
 	expect(await shiftDates(jordan)).toEqual(["2026-03-04", "2026-03-11"]);
 });
+
+test("an open screen cannot offer or approve coverage once a shift starts", async () => {
+	const { t, admin, jordan, sam, shiftId } = await setup();
+	const casey = await studentWithClasses(t, "Casey Diaz", []);
+	const requestId = await jordan.as.mutation(api.coverage.requestCoverage, { shiftId, date: TUESDAY });
+	await sam.as.mutation(api.coverage.offerCoverage, { requestId });
+	setNewYorkTime("2026-03-03 14:00 New York");
+
+	expect(await rejectionOf(casey.as.mutation(api.coverage.offerCoverage, { requestId }))).toBe("That shift has already started");
+	expect(await rejectionOf(admin.as.mutation(api.coverage.approveCoverage, { requestId, volunteerId: sam.userId }))).toBe("That shift has already started");
+	expect(await inboxOf(sam)).toEqual([]);
+	expect((await admin.as.query(api.approvals.getTodayTiles, {}))?.roster.map((shift) => shift.name)).toEqual(["Jordan Lee"]);
+});
