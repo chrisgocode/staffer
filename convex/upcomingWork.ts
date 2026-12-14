@@ -223,7 +223,7 @@ export function fitFor(
 		) : [];
 
 		const confirmed = (workByDate.get(date) ?? []).flatMap((item) =>
-			item.status === "SCHEDULED" && item.eventId !== event._id
+			item.status === "SCHEDULED" && (event._id === undefined || item.eventId !== event._id)
 				? [{ ...item, source: "work" as const }]
 				: [],
 		);
