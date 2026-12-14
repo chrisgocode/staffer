@@ -149,6 +149,8 @@ export const withdrawOffer = mutation({
 	handler: async (ctx, { requestId }) => {
 		const { user } = await requireStudent(ctx);
 
+		await openRequest(ctx, requestId);
+
 		const offer = await ctx.db.query("coverageOffers")
 			.withIndex("by_request_and_volunteer", (q) => q.eq("requestId", requestId).eq("volunteerId", user._id))
 			.first();
@@ -170,9 +172,7 @@ export const passOnCoverage = mutation({
 	returns: v.null(),
 	handler: async (ctx, { requestId }) => {
 		const { user } = await requireStudent(ctx);
-		const request = await ctx.db.get("coverageRequests", requestId);
-
-		if (!request) throw new ConvexError("Coverage request not found");
+		const request = await openRequest(ctx, requestId);
 
 		if (request.requesterId === user._id) throw new ConvexError("You can't pass on your own request");
 
