@@ -240,6 +240,7 @@ export default defineSchema({
 		createdAt: v.number(),
 	})
 		.index("by_status_and_date", ["status", "date"])
+		.index("by_schedule", ["scheduleId"])
 		.index("by_shift_and_date", ["shiftId", "date"])
 		.index("by_requester", ["requesterId"]),
 

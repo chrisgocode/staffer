@@ -127,6 +127,26 @@ export const saveScheduleDraft = mutation({
 	},
 });
 
+async function carryCoverage(
+	ctx: MutationCtx,
+	previousId: Id<"staffSchedules">,
+	scheduleId: Id<"staffSchedules">,
+	replacements: Map<string, Id<"staffShifts">>,
+) {
+	const requests = await ctx.db.query("coverageRequests")
+		.withIndex("by_schedule", (q) => q.eq("scheduleId", previousId))
+		.collect();
+
+	for (const request of requests) {
+		if (request.status === "CANCELLED") continue;
+
+		const previous = await ctx.db.get("staffShifts", request.shiftId);
+		const shiftId = previous && replacements.get(shiftKey(previous));
+
+		if (shiftId) await ctx.db.patch("coverageRequests", request._id, { scheduleId, shiftId });
+	}
+}
+
 export const publishScheduleDraft = mutation({
 	args: { semester: v.string() },
 	returns: v.id("staffSchedules"),
@@ -139,14 +159,14 @@ export const publishScheduleDraft = mutation({
 			throw new ConvexError("There is no draft to publish for this semester");
 		}
 
-		await assertAssignableShifts(
-			ctx,
-			args.semester,
-			await listScheduleShifts(ctx, draft._id),
-		);
+		const shifts = await listScheduleShifts(ctx, draft._id, false);
+		await assertAssignableShifts(ctx, args.semester, shifts);
+
+		const replacements = new Map(shifts.map((shift) => [shiftKey(shift), shift._id]));
 
 		for (const schedule of schedules) {
 			if (effectiveStatus(schedule) === "PUBLISHED") {
+				await carryCoverage(ctx, schedule._id, draft._id, replacements);
 				await ctx.db.patch("staffSchedules", schedule._id, {
 					status: "SUPERSEDED",
 					isActive: undefined,
@@ -159,8 +179,6 @@ export const publishScheduleDraft = mutation({
 			createdAt: Date.now(),
 			createdBy: admin._id,
 		});
-
-		const shifts = await listScheduleShifts(ctx, draft._id);
 
 		await notify(ctx, shifts.map((shift) => shift.userId), {
 			kind: "schedulePublished",
