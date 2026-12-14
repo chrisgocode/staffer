@@ -24,3 +24,8 @@ export async function applySignupDecision(
 
 	return "ok";
 }
+
+export async function removeSignup(ctx: MutationCtx, signup: Doc<"signups">) {
+	await retract(ctx, "signupApproved", signup._id);
+	await ctx.db.delete("signups", signup._id);
+}
