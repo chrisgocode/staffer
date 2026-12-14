@@ -10,7 +10,7 @@ import {
 import type { Id } from "./_generated/dataModel";
 import { mutation, type QueryCtx, query } from "./_generated/server";
 import { assertTime } from "./dateTimeFormat";
-import { applySignupDecision } from "./signupDecision";
+import { applySignupDecision, removeSignup } from "./signupDecision";
 import { syncOpenSpots } from "./eventCapacity";
 import { eventDay, eventManagerIds, notify, tellStudentAboutSignup } from "./inbox";
 import {
@@ -136,12 +136,8 @@ export const editSignupEvent = mutation({
 
 		if (sameTimeslots(timeslots, signup.timeslots)) return null;
 
-		await ctx.db.patch("signups", args.signupId, {
-			timeslots,
-			status: "PENDING",
-		});
-
-		await syncOpenSpots(ctx, event._id);
+		await ctx.db.patch("signups", args.signupId, { timeslots });
+		await applySignupDecision(ctx, signup, event, "PENDING");
 
 		return null;
 	},
@@ -170,7 +166,7 @@ export const cancelSignup = mutation({
 
 		if (eventStillExists) assertStudentsCanStillChangeSignups(eventStillExists);
 
-		await ctx.db.delete("signups", args.signupId);
+		await removeSignup(ctx, signup);
 		await syncOpenSpots(ctx, signup.eventId);
 
 		if (eventStillExists && signup.status === "SCHEDULED") {
@@ -566,7 +562,7 @@ export const deleteSignup = mutation({
 			throw new ConvexError("Signup not found");
 		}
 
-		await ctx.db.delete("signups", args.signupId);
+		await removeSignup(ctx, signup);
 		await syncOpenSpots(ctx, signup.eventId);
 
 		const event = await ctx.db.get("events", signup.eventId);

@@ -108,6 +108,35 @@ test("a push carries the inbox message and is dropped once the notification is r
 	expect(await due(notification.createdAt)).toBeNull();
 });
 
+test.each(["edit", "cancel", "remove", "delete signup", "delete event"])("a signup approval is retracted on %s", async (change) => {
+	const { t, admin, student, eventId } = await setup();
+	await student.as.mutation(api.push.subscribe, iphone);
+	const signupId = await createSignup(t, { eventId, student, status: "PENDING" });
+	await admin.as.mutation(api.signups.confirmSignup, { signupId, confirmed: true });
+	const { _id: notificationId, createdAt } = await onlyNotification(t);
+
+	switch (change) {
+		case "edit":
+			await student.as.mutation(api.signups.editSignupEvent, { signupId, timeslots: [{ startTime: "11:00", endTime: "12:00" }] });
+			break;
+		case "cancel":
+			await student.as.mutation(api.signups.cancelSignup, { signupId });
+			break;
+		case "remove":
+			await admin.as.mutation(api.events.removeStudentFromEvent, { eventId, studentId: student.userId });
+			break;
+		case "delete signup":
+			await admin.as.mutation(api.signups.deleteSignup, { signupId });
+			break;
+		case "delete event":
+			await admin.as.mutation(api.events.deleteEvent, { eventId });
+			break;
+	}
+
+	expect(await t.query(internal.push.due, { notificationId, createdAt })).toBeNull();
+	expect((await student.as.query(api.inbox.list, {})).map((item) => item.title)).not.toContain("Signup approved");
+});
+
 test("a newly added device gets one confirmation, and opening the app again sends nothing", async () => {
 	const { t, admin, student } = await setup();
 	const confirmation = { name: "pushNode:confirm", seconds: 0, args: [{ endpoint: iphone.endpoint, ...iphone.keys }] };

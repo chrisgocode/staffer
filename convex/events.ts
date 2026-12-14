@@ -2,6 +2,7 @@ import { ConvexError, type ObjectType, v } from "convex/values";
 import { dateInNewYork } from "../lib/read-only-schedule";
 import type { Doc, Id } from "./_generated/dataModel";
 import { type MutationCtx, mutation, query } from "./_generated/server";
+import { removeSignup } from "./signupDecision";
 import { assertDate, assertTime } from "./dateTimeFormat";
 import { confirmedCount, syncOpenSpots } from "./eventCapacity";
 import { eventDay, eventWhen, notify, retract, signedUpStudents, tellStudentAboutSignup } from "./inbox";
@@ -303,7 +304,7 @@ export const deleteEvent = mutation({
 			.withIndex("by_event_id", (q) => q.eq("eventId", args.eventId))
 			.collect();
 
-		await Promise.all(signups.map((s) => ctx.db.delete("signups", s._id)));
+		await Promise.all(signups.map((s) => removeSignup(ctx, s)));
 		await ctx.db.delete("events", args.eventId);
 
 		return null;
@@ -336,7 +337,7 @@ export const removeStudentFromEvent = mutation({
 			throw new ConvexError("Signup not found for this student and event");
 		}
 
-		await ctx.db.delete("signups", signup._id);
+		await removeSignup(ctx, signup);
 		await syncOpenSpots(ctx, args.eventId);
 		await tellStudentAboutSignup(ctx, "signupRemoved", signup, event);
 
