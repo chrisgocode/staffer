@@ -39,6 +39,7 @@ import type * as schedule_shifts from "../schedule/shifts.js";
 import type * as schedule_state from "../schedule/state.js";
 import type * as schedule_status from "../schedule/status.js";
 import type * as schedule_upload from "../schedule/upload.js";
+import type * as signupDecision from "../signupDecision.js";
 import type * as signups from "../signups.js";
 import type * as upcomingWork from "../upcomingWork.js";
 import type * as users from "../users.js";
@@ -81,6 +82,7 @@ declare const fullApi: ApiFromModules<{
   "schedule/state": typeof schedule_state;
   "schedule/status": typeof schedule_status;
   "schedule/upload": typeof schedule_upload;
+  signupDecision: typeof signupDecision;
   signups: typeof signups;
   upcomingWork: typeof upcomingWork;
   users: typeof users;
