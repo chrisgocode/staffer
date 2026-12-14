@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 import { dateInNewYork, shiftsForDate } from "../lib/read-only-schedule";
-import { availabilityFor, impact } from "./upcomingWork";
+import { fitFor, impact, scheduleWindow } from "./upcomingWork";
 import { selectedOverlaps } from "../lib/event-fit";
 import type { Doc, Id } from "./_generated/dataModel";
 import { eventPhase } from "../lib/event-phase";
@@ -35,12 +35,59 @@ const pendingSignup = v.object({
 	impacts: v.array(impact),
 });
 
-async function requestFit(ctx: QueryCtx, studentId: Id<"users">, dates: string[]) {
-	const student = await ctx.db.get("users", studentId);
+type Roster = { event: Doc<"events">; signups: Doc<"signups">[] };
 
-	if (!student) return null;
+function addConfirmedEvents(
+	calendar: Awaited<ReturnType<typeof scheduleWindow>>,
+	rosters: Roster[],
+	dates: Set<string>,
+	pending: Set<Id<"users">>,
+) {
+	for (const { event, signups } of rosters) {
+		if (!dates.has(event.date)) continue;
 
-	return (await availabilityFor(ctx, student, dates)).fit;
+		for (const signup of signups) {
+			if (signup.status !== "SCHEDULED" || !pending.has(signup.studentId)) continue;
+			const work = calendar.byUser.get(signup.studentId) ?? [];
+			calendar.byUser.set(signup.studentId, work);
+
+			for (const slot of signup.timeslots.length ? signup.timeslots : [event]) {
+				work.push({
+					date: event.date, eventId: event._id, status: signup.status,
+					startTime: slot.startTime, endTime: slot.endTime,
+					title: event.title, location: event.location, coworkers: [],
+				});
+			}
+		}
+	}
+}
+
+async function approvalFits(ctx: QueryCtx, rosters: Roster[]) {
+	const pending = new Set<Id<"users">>();
+	const dates = new Set<string>();
+
+	for (const { event, signups } of rosters) {
+		for (const signup of signups) {
+			if (signup.status !== "PENDING") continue;
+			pending.add(signup.studentId);
+			dates.add(event.date);
+		}
+	}
+
+	const fits = new Map<Id<"users">, ReturnType<typeof fitFor>>();
+
+	if (!pending.size) return fits;
+	const calendar = await scheduleWindow(ctx, [...dates].toSorted());
+
+	addConfirmedEvents(calendar, rosters, dates, pending);
+
+	await Promise.all([...pending].map(async (id) => {
+		const student = await ctx.db.get("users", id);
+
+		if (student) fits.set(id, fitFor(student, calendar, calendar.byUser.get(id) ?? []));
+	}));
+
+	return fits;
 }
 
 export const listPendingSignups = query({
@@ -54,13 +101,16 @@ export const listPendingSignups = query({
 			.withIndex("by_date", (q) => q.gte("date", dateInNewYork()))
 			.collect();
 
-		const dates = [...new Set(upcomingEvents.map((event) => event.date))];
-		const fits = new Map<Id<"users">, ReturnType<typeof requestFit>>();
+		const rosters = await Promise.all(upcomingEvents.map(async (event) => ({
+			event,
+			signups: await ctx.db.query("signups")
+				.withIndex("by_event_id", (q) => q.eq("eventId", event._id)).collect(),
+		})));
 
-		async function guidance(event: Doc<"events">, signup: Doc<"signups">) {
-			const lookup = fits.get(signup.studentId) ?? requestFit(ctx, signup.studentId, dates);
-			fits.set(signup.studentId, lookup);
-			const fit = (await lookup)?.(event);
+		const fits = await approvalFits(ctx, rosters);
+
+		function guidance(event: Doc<"events">, signup: Doc<"signups">) {
+			const fit = fits.get(signup.studentId)?.(event);
 
 			return {
 				scheduleKnown: fit?.scheduleKnown ?? false,
@@ -68,42 +118,33 @@ export const listPendingSignups = query({
 			};
 		}
 
-		const rows = await Promise.all(
-			upcomingEvents.map(async (event) => {
-				const signups = await ctx.db
-					.query("signups")
-					.withIndex("by_event_id", (q) => q.eq("eventId", event._id))
-					.collect();
+		const rows = rosters.map(({ event, signups }) => {
+			const scheduledCount = signups.filter(
+				(signup) => signup.status === "SCHEDULED",
+			).length;
 
-				const scheduledCount = signups.filter(
-					(signup) => signup.status === "SCHEDULED",
-				).length;
-
-				return await Promise.all(
-					signups
-						.filter((signup) => signup.status === "PENDING")
-						.map(async (signup) => ({
-							signupId: signup._id,
-							signedUpAt: signup._creationTime,
-							studentName: signup.studentName,
-							studentEmail: signup.studentEmail,
-							timeslots: signup.timeslots,
-							event: {
-								id: event._id,
-								title: event.title,
-								date: event.date,
-								startTime: event.startTime,
-								endTime: event.endTime,
-							},
-							spotsTotal: event.spotsTotal,
-							scheduledCount,
-							wouldFill: scheduledCount + 1 === event.spotsTotal,
-							isFull: scheduledCount >= event.spotsTotal,
-							...await guidance(event, signup),
-						})),
-				);
-			}),
-		);
+			return signups
+				.filter((signup) => signup.status === "PENDING")
+				.map((signup) => ({
+					signupId: signup._id,
+					signedUpAt: signup._creationTime,
+					studentName: signup.studentName,
+					studentEmail: signup.studentEmail,
+					timeslots: signup.timeslots,
+					event: {
+						id: event._id,
+						title: event.title,
+						date: event.date,
+						startTime: event.startTime,
+						endTime: event.endTime,
+					},
+					spotsTotal: event.spotsTotal,
+					scheduledCount,
+					wouldFill: scheduledCount + 1 === event.spotsTotal,
+					isFull: scheduledCount >= event.spotsTotal,
+					...guidance(event, signup),
+				}));
+		});
 
 		return rows.flat().toSorted((a, b) => a.signedUpAt - b.signedUpAt);
 	},

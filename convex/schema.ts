@@ -167,6 +167,7 @@ export default defineSchema({
 	})
 		// oxlint-disable-next-line @convex-dev/no-duplicate-indexes
 		.index("by_event_id", ["eventId"])
+		.index("by_event_and_status", ["eventId", "status"])
 		.index("by_student_id", ["studentId"])
 		.index("by_event_and_student", ["eventId", "studentId"]),
 

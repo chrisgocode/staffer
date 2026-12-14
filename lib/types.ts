@@ -27,6 +27,8 @@ export interface Event {
 	createdBy: Id<"users">;
 }
 
+export type SignupSummary = Pick<EventSignup, "_id" | "eventId" | "status" | "timeslots">;
+
 export interface EventSignup {
 	_id: Id<"signups">;
 	eventId: Id<"events">;

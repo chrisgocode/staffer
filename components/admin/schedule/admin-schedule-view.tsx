@@ -18,6 +18,7 @@ import { formatTime, formatTimeRange } from "@/lib/date-utils";
 import { WEEKDAYS, weeklyComparisons } from "@/lib/people-view";
 import { blockedRangesByWeekday } from "@/lib/schedule-conflict-utils";
 import { summarizeDraft } from "@/lib/schedule-draft";
+import { usePhone } from "@/hooks/use-phone";
 import { createStaffSearch } from "@/lib/staff-search";
 import { scheduleEditorView } from "@/lib/schedule-editor-view";
 import { gridViewOf } from "@/lib/schedule-interaction";
@@ -46,13 +47,16 @@ function useEditedSemester() {
 
 	return {
 		semesterData,
+		semesterNames: semesterData?.semesters.map((item) => item.semester) ?? [],
 		selectedSemester: chosenSemester ?? openingSemester ?? "",
 		setChosenSemester,
 	};
 }
 
 export function StaffScheduleCalendar() {
-	const { semesterData, selectedSemester, setChosenSemester } =
+	const phone = usePhone();
+
+	const { semesterData, semesterNames, selectedSemester, setChosenSemester } =
 		useEditedSemester();
 
 	const [raisedShiftId, setRaisedShiftId] = useState<string | null>(null);
@@ -203,9 +207,7 @@ export function StaffScheduleCalendar() {
 				<div className="min-w-0 space-y-4 md:p-4">
 					<ScheduleHeader
 						selectedSemester={selectedSemester}
-						semesters={
-							semesterData?.semesters.map((item) => item.semester) ?? []
-						}
+						semesters={semesterNames}
 						onSemesterChange={setChosenSemester}
 						note={editorView.headerNote}
 						controls={editorView.headerControls}
@@ -221,7 +223,7 @@ export function StaffScheduleCalendar() {
 						onDiscard={() => void discard()}
 					/>
 
-					<div className="space-y-4 md:hidden">
+					{phone ? <div className="space-y-4 md:hidden">
 						<fieldset aria-label="Editor view" className="sticky top-14 z-10 grid grid-cols-3 gap-1 rounded-lg bg-muted p-1">
 							{(["People", "Day", "Coverage"] as const).map((view) => (
 								<button
@@ -286,9 +288,7 @@ export function StaffScheduleCalendar() {
 								focus={laneFocus}
 							/>
 						)}
-					</div>
-
-					<DesktopEditor
+					</div> : <DesktopEditor
 						comparisons={comparisons}
 						search={search}
 						onSearch={setSearch}
@@ -307,7 +307,7 @@ export function StaffScheduleCalendar() {
 							onShiftPointerDown={pointer.startShiftPress}
 							onResizePointerDown={pointer.startResize}
 						/>
-					</DesktopEditor>
+					</DesktopEditor>}
 				</div>
 			</Card>
 

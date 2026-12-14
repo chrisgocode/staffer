@@ -321,6 +321,25 @@ export const getPublicEventSignups = query({
 	},
 });
 
+export const calendarNames = query({
+	args: { eventIds: v.array(v.id("events")) },
+	returns: v.record(v.id("events"), v.string()),
+	handler: async (ctx, { eventIds }) => {
+		if (!(await getActiveIdentity(ctx))) return {};
+		const names: Record<Id<"events">, string> = {};
+
+		await Promise.all([...new Set(eventIds)].map(async (eventId) => {
+			const scheduled = await ctx.db.query("signups")
+				.withIndex("by_event_and_status", (q) => q.eq("eventId", eventId).eq("status", "SCHEDULED"))
+				.collect();
+
+			names[eventId] = scheduled.map((signup) => signup.studentName.split(" ")[0]).join(", ");
+		}));
+
+		return names;
+	},
+});
+
 export const getPublicEventSignupsBatch = query({
 	args: {
 		eventIds: v.array(v.id("events")),
@@ -339,6 +358,27 @@ export const getPublicEventSignupsBatch = query({
 		}
 
 		return rosterByEvent;
+	},
+});
+
+export const mySignupSummaries = query({
+	args: {},
+	returns: v.array(v.object({
+		_id: signupFields._id,
+		eventId: signupFields.eventId,
+		status: signupFields.status,
+		timeslots: signupFields.timeslots,
+	})),
+	handler: async (ctx) => {
+		const identity = await getActiveIdentity(ctx);
+
+		if (!identity) return [];
+
+		const mine = await ctx.db.query("signups")
+			.withIndex("by_student_id", (q) => q.eq("studentId", identity.user._id))
+			.collect();
+
+		return mine.map(({ _id, eventId, status, timeslots }) => ({ _id, eventId, status, timeslots }));
 	},
 });
 
@@ -435,10 +475,10 @@ export const getPendingSignupCount = query({
 			upcomingEvents.map(async (event) => {
 				const signups = await ctx.db
 					.query("signups")
-					.withIndex("by_event_id", (q) => q.eq("eventId", event._id))
+					.withIndex("by_event_and_status", (q) => q.eq("eventId", event._id).eq("status", "PENDING"))
 					.collect();
 
-				return signups.filter((signup) => signup.status === "PENDING").length;
+				return signups.length;
 			}),
 		);
 

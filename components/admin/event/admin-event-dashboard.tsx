@@ -3,6 +3,7 @@
 import { EventsSkeleton } from "@/components/event-loading";
 import { useQuery } from "convex/react";
 import { ManagedEventsHeader } from "./managed-events-header";
+import { useViewport } from "@/hooks/use-phone";
 import { useRouter } from "next/navigation";
 import { EventFormSheet } from "./event-form-sheet";
 import { ManagedEventsList } from "./managed-events-list";
@@ -20,11 +21,7 @@ export function AdminEventDashboard() {
 
 	const events = useQuery(api.events.listManagedEvents, {});
 
-	const eventSignups =
-		useQuery(
-			api.signups.getEventSignupsBatch,
-			events && events.length > 0 ? { eventIds: events.map((e) => e._id) } : "skip",
-		) ?? {};
+	const showCalendar = useViewport("(min-width: 1024px)");
 
 	const { value, openSheet, closeSheet } = useSheetUrl("eventForm");
 	const editing = events?.find((item) => item._id === value);
@@ -43,16 +40,15 @@ export function AdminEventDashboard() {
 			<ManagedEventsHeader onCreate={() => openSheet("new")} />
 			<div className={cn("grid gap-6", !isCalendarEnlarged && "lg:grid-cols-3")}>
 				<div className={cn("hidden lg:block", !isCalendarEnlarged && "lg:col-span-2")}>
-					<EventCalendar
+					{showCalendar && <EventCalendar
 						events={events}
 						onEventClick={(event: Event) => router.push(`/admin/event/${event._id}`)}
 						getPendingCount={(eventId) => pendingCounts.get(eventId) ?? 0}
 						isEnlarged={isCalendarEnlarged}
 						onEnlargeToggle={handleEnlargeToggle}
-						eventSignups={eventSignups}
 						view={calendarView}
 						onViewChange={handleViewChange}
-					/>
+					/>}
 				</div>
 				<ManagedEventsList events={events} onEditEvent={openSheet} />
 			</div>

@@ -39,7 +39,7 @@ test("an admin adds a shift for a student from the People view and sees it in th
 	await sheet.getByRole("button", { name: "Add shift" }).click();
 	await expect(sheet).toBeHidden();
 
-	await expect(card.getByText("2.5 h")).toBeVisible();
+	await expect(card.getByText("2.5 h", { exact: true })).toBeVisible();
 	await expect(card.getByRole("button", { name: /Wed\s*1:00 PM – 3:30 PM/ })).toBeVisible();
 	await expect(page.getByText("1 unpublished change")).toBeVisible();
 });

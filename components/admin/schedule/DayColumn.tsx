@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import type { Id } from "@/convex/_generated/dataModel";
 import type { BlockedTimeRange } from "@/lib/schedule-conflict-utils";
 import type { ResizeEdge } from "@/lib/schedule-interaction";
@@ -37,9 +38,9 @@ export function DayColumn({
 	onShiftPointerDown,
 	onResizePointerDown,
 }: DayColumnProps) {
-	const dayShifts = shifts.filter((shift) => shift.dayOfWeek === dayIndex);
+	const dayShifts = useMemo(() => shifts.filter((shift) => shift.dayOfWeek === dayIndex), [shifts, dayIndex]);
 
-	const shiftLayouts = calculateShiftLayout(shifts, dayIndex);
+	const shiftLayouts = useMemo(() => calculateShiftLayout(dayShifts, dayIndex), [dayShifts, dayIndex]);
 
 	return (
 		<section

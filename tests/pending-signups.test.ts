@@ -341,3 +341,19 @@ describe("approving signups in bulk", () => {
 		expect(await statusOf(t, past)).toBe("PENDING");
 	});
 });
+
+test("batch guidance keeps confirmed work separate per student and date", async () => {
+	const { t, admin, sam, olive } = await setup();
+	const eventId = await createEvent(t, admin.userId);
+	const other = await createEvent(t, admin.userId);
+	const later = await createEvent(t, admin.userId, { date: "2026-03-11" });
+	await createSignup(t, { eventId: other, student: sam, status: "SCHEDULED", timeslots: [] });
+	await createSignup(t, { eventId, student: sam, status: "PENDING" });
+	await createSignup(t, { eventId, student: olive, status: "PENDING" });
+	await createSignup(t, { eventId: later, student: sam, status: "PENDING" });
+	const rows = await admin.as.query(api.approvals.listPendingSignups, {});
+
+	expect(rows.map((row) => row.impacts)).toEqual([
+		[{ source: "work", startTime: "10:00", endTime: "11:00" }], [], [],
+	]);
+});

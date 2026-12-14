@@ -194,3 +194,17 @@ describe("display formatting", () => {
 		expect(getStaffColor(-1)).toBe(staffColors[staffColors.length - 1]);
 	});
 });
+
+test("a long meeting connects shorter shifts even with mixed hour padding", () => {
+	const layout = calculateShiftLayout([
+		shift("later", "10:00", "11:00"),
+		shift("early", "09:00", "10:00"),
+		shift("bridge", "9:00", "12:00"),
+		shift("next", "12:00", "13:00"),
+	], 0);
+
+	expect(layout.get("bridge")?.column).toBe(0);
+	expect(layout.get("early")?.column).toBe(1);
+	expect(layout.get("later")?.column).toBe(1);
+	expect(layout.get("next")?.totalColumns).toBe(1);
+});

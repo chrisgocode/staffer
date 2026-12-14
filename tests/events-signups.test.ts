@@ -1000,3 +1000,28 @@ describe("pending signup count", () => {
 		expect(await admin.as.query(api.signups.getPendingSignupCount, {})).toBe(0);
 	});
 });
+
+test("calendar cards only receive scheduled first names, in roster order", async () => {
+	const { t, student, eventId, admin } = await setup();
+	const other = await signIn(t, { name: "Maya Chen", role: "STUDENT" });
+	const waiting = await signIn(t, { name: "Jordan Lee", role: "STUDENT" });
+	await createSignup(t, { student, eventId, status: "SCHEDULED" });
+	await createSignup(t, { student: waiting, eventId, status: "PENDING" });
+	await createSignup(t, { student: other, eventId, status: "SCHEDULED" });
+	const args = { eventIds: [eventId, eventId] };
+
+	expect(await student.as.query(api.signups.calendarNames, args)).toEqual({ [eventId]: "Sam, Maya" });
+	expect(await admin.as.query(api.signups.calendarNames, args)).toEqual({ [eventId]: "Sam, Maya" });
+	expect(await t.query(api.signups.calendarNames, args)).toEqual({});
+});
+
+test("student signup summaries exclude other students and event metadata", async () => {
+	const { t, student, eventId, admin } = await setup();
+	const signupId = await createSignup(t, { student, eventId, status: "PENDING" });
+
+	expect(await student.as.query(api.signups.mySignupSummaries, {})).toEqual([{
+		_id: signupId, eventId, status: "PENDING", timeslots: [{ startTime: "10:00", endTime: "11:00" }],
+	}]);
+	expect(await admin.as.query(api.signups.mySignupSummaries, {})).toEqual([]);
+	expect(await t.query(api.signups.mySignupSummaries, {})).toEqual([]);
+});

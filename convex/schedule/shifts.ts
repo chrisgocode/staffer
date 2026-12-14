@@ -91,7 +91,7 @@ export async function assertAssignableShifts(
 	}
 }
 
-export async function listScheduleShifts(ctx: QueryCtx, scheduleId: Id<"staffSchedules">) {
+export async function listScheduleShifts(ctx: QueryCtx, scheduleId: Id<"staffSchedules">, includeNames = true) {
 	const shifts = await ctx.db
 		.query("staffShifts")
 		.withIndex("by_schedule_and_day", (q) => q.eq("scheduleId", scheduleId))
@@ -99,7 +99,7 @@ export async function listScheduleShifts(ctx: QueryCtx, scheduleId: Id<"staffSch
 
 	return await Promise.all(
 		shifts.map(async (shift) => {
-			const user = await ctx.db.get("users", shift.userId);
+			const user = includeNames ? await ctx.db.get("users", shift.userId) : null;
 
 			return {
 				_id: shift._id,
