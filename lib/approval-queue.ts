@@ -74,18 +74,20 @@ function consequenceOf(scheduled: number, spotsTotal: number) {
 	return `${scheduled + 1} of ${spotsTotal} spots filled after approval`;
 }
 
+export function conflictNote(row: Pick<QueueRow, "impacts">) {
+	return row.impacts.map((item) => `${labels[item.source]} · ${timeRange(item)}`).join(" · ") || null;
+}
+
 function rowView(row: QueueRow, scheduled: number) {
 	const isFull = scheduled >= row.spotsTotal;
 	const consequence = consequenceOf(scheduled, row.spotsTotal);
-
-	const notes = row.impacts.map((item) => `${labels[item.source]} · ${timeRange(item)}`);
 
 	return {
 		signupId: row.signupId,
 		studentName: row.studentName,
 		slots: row.timeslots.map(timeRange).join(", "),
 		consequence,
-		conflict: notes.length ? notes.join(" · ") : null,
+		conflict: conflictNote(row),
 		scheduleKnown: row.scheduleKnown,
 		approve: isFull
 			? { enabled: false, label: "Event full" }
@@ -95,19 +97,22 @@ function rowView(row: QueueRow, scheduled: number) {
 
 export type QueueRowView = ReturnType<typeof rowView>;
 
-export function fittingSignups<T extends { signupId: string }>(
+export function fittingSignups<T extends Pick<QueueRow, "signupId" | "scheduleKnown" | "impacts">>(
 	pending: T[],
 	openSpots: number,
 ): Array<T["signupId"]> {
-	return pending.slice(0, Math.max(0, openSpots)).map((signup) => signup.signupId);
+	return pending
+		.filter((row) => row.scheduleKnown && !row.impacts.length)
+		.slice(0, Math.max(0, openSpots))
+		.map((signup) => signup.signupId);
 }
 
 export function approveFitting(signupIds: string[]) {
 	if (signupIds.length === 0) return null;
 
-	const verb = signupIds.length === 1 ? "fits" : "fit";
+	const noun = signupIds.length === 1 ? "student" : "students";
 
-	return { label: `Approve ${signupIds.length} that ${verb}`, signupIds };
+	return { label: `Approve ${signupIds.length} available ${noun}`, signupIds };
 }
 
 type QueueGroup = {
@@ -138,6 +143,7 @@ export function queueGroups(rows: QueueRow[], state: ApprovalQueueState): QueueG
 }
 
 const SKIP_REASONS = [
+	{ reason: "review", words: "for individual review" },
 	{ reason: "full", words: "because the event is full" },
 	{ reason: "past", words: "because the event is over" },
 	{ reason: "missing", words: "no longer pending" },

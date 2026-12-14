@@ -24,7 +24,7 @@ async function setup() {
 	const t = newBackend();
 	const admin = await signIn(t, { name: "Avery Morgan", role: "ADMIN" });
 	const manager = await signIn(t, { name: "Riley Chen", role: "STUDENT", canManageEvents: true });
-	const student = await signIn(t, { name: "Jordan Lee", role: "STUDENT" });
+	const student = await signIn(t, { name: "Jordan Lee", role: "STUDENT", classSchedule: [] });
 	const eventId = await createEvent(t, admin.userId, { spotsTotal: 5, spotsAvailable: 5 });
 
 	return { t, admin, manager, student, eventId };
@@ -40,6 +40,7 @@ describe("signup decisions", () => {
 		expect(await inboxOf(student)).toEqual([approved]);
 		await admin.as.mutation(api.signups.confirmSignup, { signupId, confirmed: false });
 		expect(await inboxOf(student)).toEqual([]);
+		await createSemester(t);
 		await admin.as.mutation(api.approvals.approveSignups, { signupIds: [signupId] });
 		await admin.as.mutation(api.signups.confirmSignup, { signupId, confirmed: true });
 		expect(await inboxOf(student)).toEqual([approved]);
@@ -126,9 +127,10 @@ test("a class schedule PDF with no classes leaves a note in the inbox", async ()
 
 test("read state is personal, and people can only mark their own notifications", async () => {
 	const { t, admin, student, eventId } = await setup();
-	const other = await signIn(t, { name: "Sam Park", role: "STUDENT" });
+	const other = await signIn(t, { name: "Sam Park", role: "STUDENT", classSchedule: [] });
 	const first = await createSignup(t, { eventId, student, status: "PENDING" });
 	const second = await createSignup(t, { eventId, student: other, status: "PENDING" });
+	await createSemester(t);
 	await admin.as.mutation(api.approvals.approveSignups, { signupIds: [first, second] });
 	const [mine] = await student.as.query(api.inbox.list, {});
 

@@ -13,6 +13,7 @@ import type { EventSignup } from "@/lib/types";
 
 interface SignupApprovalCardProps {
 	signup: EventSignup;
+	guidance?: string;
 	onApprove: (signupId: Id<"signups">) => void;
 	onRemove: (signup: EventSignup) => void;
 	eventStartTime: string;
@@ -21,6 +22,7 @@ interface SignupApprovalCardProps {
 
 export function SignupApprovalCard({
 	signup,
+	guidance,
 	onApprove,
 	onRemove,
 	eventStartTime,
@@ -53,6 +55,7 @@ export function SignupApprovalCard({
 								</div>
 							</div>
 							<StatusChip status={signup.status} />
+							{guidance && <p className="text-sm font-medium">{guidance}</p>}
 						</div>
 						{timeslots.length > 0 ? (
 							<div className="space-y-1 mb-3">
@@ -77,7 +80,7 @@ export function SignupApprovalCard({
 								</span>
 							</div>
 						)}
-						<div className="flex gap-2">
+						<div className="flex flex-wrap gap-2">
 							{signupActions(signup.status).map((action) => (
 								<Button
 									key={action.kind}

@@ -95,6 +95,7 @@ export default function EventDetailPage() {
 
 			<EventSignupsCard
 				signups={eventSignups}
+				eventDate={event.date}
 				eventStartTime={event.startTime}
 				eventEndTime={event.endTime}
 				openSpots={event.spotsAvailable}

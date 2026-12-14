@@ -1,14 +1,17 @@
+import { useQuery } from "convex/react";
+import { api } from "@/convex/_generated/api";
 import { SignupApprovalCard } from "@/components/admin/event/signup-approval-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { Id } from "@/convex/_generated/dataModel";
-import { approveFitting, fittingSignups } from "@/lib/approval-queue";
+import { approveFitting, conflictNote, fittingSignups } from "@/lib/approval-queue";
 import type { EventSignup } from "@/lib/types";
 
 interface EventSignupsCardProps {
 	signups: EventSignup[];
+	eventDate: string;
 	eventStartTime: string;
 	eventEndTime: string;
 	openSpots: number;
@@ -19,6 +22,7 @@ interface EventSignupsCardProps {
 
 export function EventSignupsCard({
 	signups,
+	eventDate,
 	eventStartTime,
 	eventEndTime,
 	openSpots,
@@ -28,10 +32,15 @@ export function EventSignupsCard({
 }: EventSignupsCardProps) {
 	const pendingSignups = signups.filter((s) => s.status === "PENDING");
 
-	const fitting = fittingSignups(
-		pendingSignups.map((signup) => ({ signupId: signup._id })),
-		openSpots,
-	);
+	const guidance = useQuery(api.approvals.listPendingSignups, pendingSignups.length ? { date: eventDate } : "skip");
+	const pendingIds = new Set(pendingSignups.map((signup) => signup._id));
+	const rows = guidance?.filter((row) => pendingIds.has(row.signupId)) ?? [];
+	const fitting = fittingSignups(rows, openSpots);
+
+	const notes = new Map(rows.map((row) => [
+		row.signupId,
+		conflictNote(row) ?? (row.scheduleKnown ? "No conflicts found" : "Class schedule unavailable"),
+	]));
 
 	const approveFittingButton = approveFitting(fitting);
 	const scheduledSignups = signups.filter((s) => s.status === "SCHEDULED");
@@ -77,6 +86,7 @@ export function EventSignupsCard({
 						) : (
 							pendingSignups.map((signup) => (
 								<SignupApprovalCard
+									guidance={notes.get(signup._id)}
 									key={signup._id}
 									signup={signup}
 									onApprove={onApprove}
