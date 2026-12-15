@@ -2,9 +2,16 @@
 
 ## Releases
 
-Merges to `main` don't deploy. [release-please](https://github.com/googleapis/release-please) keeps a release PR open that collects every Conventional Commit merged since the last release (`feat:`, `fix:`, …) and bumps the version and `CHANGELOG.md`. Until 1.0.0, every release bumps the patch version (0.2.0 → 0.2.1), features included (`bump-patch-for-minor-pre-major` in `release-please-config.json`). The minor version (0.3.0) moves only when someone asks for it: add a `Release-As: 0.3.0` footer to a commit merged into `main`, and the release PR switches to that version. A breaking change (`feat!:` or a `BREAKING CHANGE:` footer) also bumps the minor version (`bump-minor-pre-major`). Merging that PR tags `vX.Y.Z` and runs `.github/workflows/deploy.yml`, which deploys Convex first and then Vercel production from the tag, after approval in the `Production` environment.
+Merges to `main` don't deploy. [release-please](https://github.com/googleapis/release-please) keeps a release PR open that collects every Conventional Commit merged since the last release (`feat:`, `fix:`, …) and bumps the version and `CHANGELOG.md`. Until 1.0.0, every release bumps the patch version (0.2.0 → 0.2.1), features included (`bump-patch-for-minor-pre-major` in `release-please-config.json`). The minor version (0.3.0) moves only when someone asks for it: add a `Release-As: 0.3.0` footer to a commit merged into `main`, and the release PR switches to that version. A breaking change (`feat!:` or a `BREAKING CHANGE:` footer) also bumps the minor version (`bump-minor-pre-major`). Merging that PR tags `vX.Y.Z` and runs `.github/workflows/deploy.yml` from the tag, after approval in the `Production` environment:
 
-To redeploy or roll back, run the **Deploy** workflow by hand with an earlier release tag. Only `vX.Y.Z` tags on `main` are accepted.
+1. `convex deploy` pushes production's functions and, inside its `--cmd`, runs the OpenNext build with `NEXT_PUBLIC_CONVEX_URL` set. A failed build ships nothing, Convex included.
+2. `wrangler deploy` uploads the Worker `nc-staffer`, served at `https://nc-staffer.com`. Its configuration lives only in `wrangler.jsonc`: a var or setting changed in the dashboard is overwritten on the next deploy.
+3. A smoke check, retried for a minute, checks that `/` serves a script with production's Convex URL in it and that `/admin` sends a signed-out visitor to `/`. A failure fails the job but rolls nothing back.
+4. The job summary shows the tag, the Convex URL and the Worker version ID.
+
+To redeploy or roll back, run the **Deploy** workflow by hand with an earlier release tag. Only `vX.Y.Z` tags on `main` are accepted, and releases from before the move to Cloudflare (those with a `vercel.json`) are refused before Convex is touched.
+
+`www.nc-staffer.com` redirects to the apex with a Cloudflare Redirect Rule. Workers Logs are on, and the account's `workers.dev` subdomain is never used.
 
 ### Holiday scraper
 
@@ -12,7 +19,7 @@ The holiday scraper Worker (`holiday-scraper/`) is the one exception: it isn't p
 
 ## PR previews
 
-Vercel's Git deployments are off for every branch (`vercel.json`), so pushing a branch deploys nothing. Add the `preview` label to a PR to deploy it to its own Convex preview backend (`pr-<number>`) and its own Worker, `nc-staffer-pr-<number>`, at `https://pr-<number>.nc-staffer.com`. The URL is posted as a comment and every later push redeploys. Removing the label, or closing or merging the PR, deletes the Worker, its custom domain and the backend.
+Pushing a branch deploys nothing. Add the `preview` label to a PR to deploy it to its own Convex preview backend (`pr-<number>`) and its own Worker, `nc-staffer-pr-<number>`, at `https://pr-<number>.nc-staffer.com`. The URL is posted as a comment and every later push redeploys. Removing the label, or closing or merging the PR, deletes the Worker, its custom domain and the backend.
 
 `.github/workflows/preview.yml` splits the work so the Cloudflare token never meets PR code:
 
@@ -79,14 +86,13 @@ GitHub repository secrets:
 | `RELEASE_PLEASE_TOKEN` | Fine-grained PAT with Contents and Pull requests read/write on this repo. A PAT, because PRs opened with `GITHUB_TOKEN` don't trigger workflows. |
 | `CONVEX_DEPLOY_KEY` | Convex **production** deploy key. |
 | `CONVEX_PREVIEW_DEPLOY_KEY` | Convex **preview** deploy key. |
-| `VERCEL_TOKEN` | Vercel access token scoped to the team. |
-| `CLOUDFLARE_API_TOKEN` | Cloudflare API token. Account: Workers Scripts Edit. Zone `nc-staffer.com`: Workers Routes Edit, Zone Read, DNS Read, SSL and Certificates Read. The last three only let preview cleanup check for leftovers. |
+| `CLOUDFLARE_API_TOKEN` | Cloudflare API token, used by production deploys, previews and the holiday scraper. Account: Workers Scripts Edit. Zone `nc-staffer.com`: Workers Routes Edit, Zone Read, DNS Read, SSL and Certificates Read. The last three only let preview cleanup check for leftovers. |
 | `PREVIEW_OAUTH_STATE_SECRET` | Signs preview OAuth states. The same value as in production Convex; see [Google sign-in on previews](#google-sign-in-on-previews). |
 | `CONVEX_API_KEY` | The holiday scraper's Bearer key, equal to `HTTP_API_KEY` in production Convex. |
 | `HOLIDAY_SCRAPER_GITHUB_TOKEN` | Fine-grained PAT with Issues read/write on this repo, so the holiday scraper can open issues. |
 
-GitHub repository variables: `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` (from `.vercel/project.json` after `vercel link`) and `CLOUDFLARE_ACCOUNT_ID`.
+GitHub repository variable: `CLOUDFLARE_ACCOUNT_ID`.
 
 In Convex, set the project's default environment variables for preview deployments (`AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `JWT_PRIVATE_KEY`, `JWKS`, `HTTP_API_KEY`, and `PREVIEW_DEMO_ACCOUNTS=true` for the demo accounts above) so each new preview backend starts configured.
 
-In Vercel, `vercel.json` sets the build command to `bun run build`, so Vercel never runs `convex deploy` itself; the workflows pass `NEXT_PUBLIC_CONVEX_URL` to every deployment.
+In production Convex, `SITE_URL` is `https://nc-staffer.com`: where Convex Auth sends the browser back to after sign-in.
