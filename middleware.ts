@@ -57,5 +57,5 @@ function convexClientWithTimeout(token: string) {
 }
 
 export const config = {
-  matcher: ["/", "/admin/:path*", "/student/:path*", "/api/auth"],
+  matcher: ["/", "/admin/:path*", "/student/:path*", "/api/auth", "/api/schedule"],
 };

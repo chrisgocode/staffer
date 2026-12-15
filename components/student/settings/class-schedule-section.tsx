@@ -1,7 +1,6 @@
 "use client";
 
-import { Skeleton } from "@/components/ui/skeleton";
-import { useMutation, useQuery } from "convex/react";
+import { useMutation } from "convex/react";
 import { AlertCircleIcon, FileText, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -34,26 +33,6 @@ import {
 } from "@/lib/schedule-conflict-utils";
 
 const MAX_SCHEDULE_BYTES = 1024 * 1024;
-
-function ScheduleFileLink() {
-	const scheduleUrl = useQuery(api.users.getScheduleUrl, {});
-
-	if (scheduleUrl === undefined) {
-		return (
-			<Skeleton className="inline-flex h-11 items-center border px-4 text-sm font-medium">
-				View
-			</Skeleton>
-		);
-	}
-
-	if (!scheduleUrl) return null;
-
-	return (
-		<Button variant="outline" onClick={() => window.open(scheduleUrl, "_blank")}>
-			View
-		</Button>
-	);
-}
 
 const NOT_A_PDF = "That file isn't a PDF. Upload the PDF from Student Link.";
 const TOO_LARGE = "That file is over 1 MB. Upload a smaller PDF.";
@@ -137,7 +116,11 @@ export function ClassScheduleSection({
 					<span className="min-w-0 flex-1 truncate text-sm font-medium">
 						{schedule.current.filename || "schedule.pdf"}
 					</span>
-					<ScheduleFileLink />
+					<Button variant="outline" asChild>
+						<a href="/api/schedule" target="_blank" rel="noopener">
+							View
+						</a>
+					</Button>
 					<AlertDialog>
 						<AlertDialogTrigger asChild>
 							<Button variant="outline" size="icon" aria-label="Delete class schedule">

@@ -73,7 +73,35 @@ describe("file ownership", () => {
 
 		expect(await stored(t, avatar)).toBe(true);
 		expect(await stored(t, schedule)).toBe(true);
-		expect(await attacker.as.query(api.users.getScheduleUrl, {})).toBeNull();
+		expect(await attacker.as.action(api.users.scheduleFile, {})).toBeNull();
+	});
+});
+
+describe("class schedule file", () => {
+	test("only the signed-in owner with active access can open their schedule PDF", async () => {
+		const t = newBackend();
+		const student = await signIn(t, { name: "Sam Student", role: "STUDENT" });
+		const other = await signIn(t, { name: "Olive Other", role: "STUDENT" });
+		const revoked = await signIn(t, { name: "Rex Revoked", role: "STUDENT", status: "REVOKED" });
+
+		const pdf = await upload(t, new Blob(["%PDF-1.7 fall"], { type: "application/pdf" }));
+
+		await t.run(async (ctx) => {
+			await ctx.db.patch("users", student.userId, {
+				schedule: { current: { fileId: pdf, filename: "fall.pdf", classes: [] } },
+			});
+			await ctx.db.patch("users", revoked.userId, {
+				schedule: { current: { fileId: pdf, classes: [] } },
+			});
+		});
+
+		const file = await student.as.action(api.users.scheduleFile, {});
+
+		expect(file?.filename).toBe("fall.pdf");
+		expect(new TextDecoder().decode(file?.bytes)).toBe("%PDF-1.7 fall");
+		expect(await other.as.action(api.users.scheduleFile, {})).toBeNull();
+		expect(await revoked.as.action(api.users.scheduleFile, {})).toBeNull();
+		expect(await t.action(api.users.scheduleFile, {})).toBeNull();
 	});
 });
 
@@ -128,7 +156,7 @@ describe("upload checks", () => {
 				student.as.mutation(api.users.uploadSchedule, { storageId: huge }),
 			),
 		).toContain("Schedules must be 1 MB or smaller");
-		expect(await student.as.query(api.users.getScheduleUrl, {})).toBeNull();
+		expect(await student.as.action(api.users.scheduleFile, {})).toBeNull();
 	});
 });
 
@@ -281,7 +309,7 @@ describe("class schedule upload state", () => {
 		await student.as.mutation(api.users.deleteSchedule, {});
 
 		expect((await student.as.query(api.users.getCurrentUser, {}))?.schedule).toBeUndefined();
-		expect(await student.as.query(api.users.getScheduleUrl, {})).toBeNull();
+		expect(await student.as.action(api.users.scheduleFile, {})).toBeNull();
 		expect(await stored(t, file)).toBe(false);
 	});
 
