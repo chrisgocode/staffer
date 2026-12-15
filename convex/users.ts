@@ -1,6 +1,7 @@
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { ConvexError, v } from "convex/values";
-import { mutation, query } from "./_generated/server";
+import { internal } from "./_generated/api";
+import { action, internalQuery, mutation, query } from "./_generated/server";
 import {
 	assertAvatarFile,
 	assertNotOwnedByAnotherUser,
@@ -270,20 +271,35 @@ export const deleteSchedule = mutation({
 	},
 });
 
-export const getScheduleUrl = query({
+export const currentScheduleFile = internalQuery({
 	args: {},
-	returns: v.union(v.null(), v.string()),
+	returns: v.union(
+		v.null(),
+		v.object({ fileId: v.id("_storage"), filename: v.optional(v.string()) }),
+	),
 	handler: async (ctx) => {
-		const identity = await getActiveIdentity(ctx);
+		const current = (await getActiveIdentity(ctx))?.user.schedule?.current;
 
-		if (!identity) return null;
-		const { user } = identity;
+		return current ? { fileId: current.fileId, filename: current.filename } : null;
+	},
+});
 
-		const fileId = user.schedule?.current?.fileId;
+export const scheduleFile = action({
+	args: {},
+	returns: v.union(v.null(), v.object({ filename: v.string(), bytes: v.bytes() })),
+	handler: async (ctx): Promise<{ filename: string; bytes: ArrayBuffer } | null> => {
+		const current = await ctx.runQuery(internal.users.currentScheduleFile, {});
 
-		if (!fileId) return null;
+		if (!current) return null;
 
-		return await ctx.storage.getUrl(fileId);
+		const blob = await ctx.storage.get(current.fileId);
+
+		if (!blob) return null;
+
+		return {
+			filename: current.filename || "schedule.pdf",
+			bytes: await blob.arrayBuffer(),
+		};
 	},
 });
 
