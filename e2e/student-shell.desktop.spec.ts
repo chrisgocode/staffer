@@ -145,9 +145,9 @@ test("on a desktop the sidebar collapses to its icons, stays collapsed across pa
 	await expect(eventsTab.locator("svg")).toBeVisible();
 
 	await eventsTab.click();
+	await expect(page).toHaveURL("/student/events");
 	await page.reload();
 
-	await expect(page).toHaveURL("/student/events");
 	await expect(eventsTab).toHaveAttribute("aria-current", "page");
 	await expect(navigation.getByRole("button", { name: "Expand sidebar" })).toBeVisible();
 
