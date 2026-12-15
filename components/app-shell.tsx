@@ -118,12 +118,12 @@ function SidebarToggle({ collapsed, onToggle }: { collapsed: boolean; onToggle: 
 			aria-expanded={!collapsed}
 			title={label}
 			className={cn(
-				"mt-auto hidden min-h-11 items-center gap-3 rounded-md text-sm font-medium text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary md:flex",
-				collapsed ? "justify-center" : "px-3",
+				"mt-auto hidden size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary md:flex",
+				collapsed ? "self-center" : "self-start",
 			)}
 		>
 			<Icon aria-hidden="true" className="size-5" />
-			<span className={cn(collapsed && "sr-only")}>{label}</span>
+			<span className="sr-only">{label}</span>
 		</button>
 	);
 }
