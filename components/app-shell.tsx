@@ -1,5 +1,6 @@
 "use client";
 
+import { WhatsNew } from "@/components/whats-new";
 import { useQuery } from "convex/react";
 import {
 	CalendarClock,
@@ -149,6 +150,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 				)}
 				{children}
 			</main>
+			{user && <WhatsNew key={user._id} user={user} />}
 			<InstallHint />
 		</div>
 	);

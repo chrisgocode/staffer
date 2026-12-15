@@ -1,5 +1,6 @@
 "use client";
 
+import { WhatsNew } from "@/components/whats-new";
 import { LoadingRegion } from "@/components/ui/skeleton";
 import type { FunctionReturnType } from "convex/server";
 import { CalendarFeedSection } from "@/components/student/settings/calendar-feed-section";
@@ -56,6 +57,7 @@ export function StudentSettings({
 			</InsetSection>
 
 			{user && <NotificationSettings />}
+			{user && <WhatsNew user={user} replay />}
 		</div>
 	);
 }

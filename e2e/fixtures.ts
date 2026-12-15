@@ -236,6 +236,7 @@ export const test = base.extend<Fixtures>({
 
 			await continueWithGoogleAs(page, email, name);
 			await expect(page).toHaveURL(home);
+			await page.getByRole("button", { name: "Got it", exact: true }).click();
 
 			return { role, email, name, page };
 		});
