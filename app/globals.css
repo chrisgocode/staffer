@@ -303,3 +303,24 @@
 [data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-button]:not([data-cancel]):focus-visible {
   box-shadow: 0 0 0 2px var(--accent);
 }
+
+[data-sonner-toaster][data-sonner-theme] [data-sonner-toast][data-styled="true"] [data-button][data-cancel] {
+  height: auto;
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+  padding-inline: 0.625rem;
+  border-radius: calc(var(--radius) - 2px);
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+  transition: background-color 150ms ease-out;
+}
+
+[data-sonner-toaster][data-sonner-theme] [data-sonner-toast][data-styled="true"] [data-button][data-cancel]:hover {
+  background: var(--line);
+}
+
+[data-sonner-toaster][data-sonner-theme] [data-sonner-toast][data-styled="true"] [data-button][data-cancel]:focus-visible {
+  box-shadow: 0 0 0 2px var(--accent);
+}
