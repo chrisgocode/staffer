@@ -133,7 +133,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 					{active?.label}
 				</span>
 				<div className="ml-auto flex items-center gap-2">
-					{(kind === "admin" || kind === "eventManager" || kind === "student") && <Inbox settingsHref={kind === "admin" ? "/admin/settings" : "/student/settings"} />}
+					{["admin", "eventManager", "student"].includes(kind) && <Inbox settingsHref={kind === "admin" ? "/admin/settings" : "/student/settings"} />}
 					<AccountMenu />
 					<ModeToggle />
 				</div>
