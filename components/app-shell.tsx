@@ -1,5 +1,6 @@
 "use client";
 
+import { WhatsNew } from "@/components/whats-new";
 import { useQuery } from "convex/react";
 import {
 	CalendarClock,
@@ -181,7 +182,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 					{active?.label}
 				</span>
 				<div className="ml-auto flex items-center gap-2">
-					{(kind === "admin" || kind === "eventManager" || kind === "student") && <Inbox settingsHref={kind === "admin" ? "/admin/settings" : "/student/settings"} />}
+					{["admin", "eventManager", "student"].includes(kind) && <Inbox settingsHref={kind === "admin" ? "/admin/settings" : "/student/settings"} />}
 					<AccountMenu />
 					<ModeToggle />
 				</div>
@@ -198,6 +199,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 				)}
 				{children}
 			</main>
+			{user && <WhatsNew key={user._id} user={user} />}
 			<InstallHint />
 		</div>
 	);

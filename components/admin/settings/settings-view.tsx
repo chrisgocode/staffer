@@ -1,5 +1,6 @@
 "use client";
 
+import { WhatsNew } from "@/components/whats-new";
 import { LoadingRegion } from "@/components/ui/skeleton";
 import type { FunctionReturnType } from "convex/server";
 import { ArrowLeft } from "lucide-react";
@@ -37,6 +38,7 @@ export function AdminSettings({
 			<AdminProfileCard user={user ?? { name: "", email: "" }} />
 
 			{user && <NotificationSettings />}
+			{user && <WhatsNew user={user} replay />}
 		</div>
 	);
 }

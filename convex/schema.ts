@@ -35,6 +35,7 @@ export default defineSchema({
 		phoneVerificationTime: v.optional(v.number()),
 		calendarToken: v.optional(v.string()),
 		calendarFetchedAt: v.optional(v.number()),
+		seenRedesignWelcome: v.optional(v.boolean()),
 		dismissedChecklistSteps: v.optional(v.array(checklistStepValidator)),
 		schedule: v.optional(scheduleValidator),
 		preferences: v.optional(

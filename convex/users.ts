@@ -64,6 +64,7 @@ export const getCurrentUser = query({
 			canManageEvents: v.boolean(),
 			calendarToken: v.optional(v.string()),
 			calendarFetchedAt: v.optional(v.number()),
+			seenRedesignWelcome: v.optional(v.boolean()),
 			dismissedChecklistSteps: v.optional(v.array(checklistStepValidator)),
 			schedule: v.optional(scheduleValidator),
 			preferences: v.optional(
@@ -443,5 +444,19 @@ export const skipChecklistStep = mutation({
 		});
 
 		return null;
+	},
+});
+
+export const claimRedesignWelcome = mutation({
+	args: {},
+	returns: v.boolean(),
+	handler: async (ctx) => {
+		const { user } = await requireActiveUser(ctx);
+
+		if (user.seenRedesignWelcome) return false;
+
+		await ctx.db.patch("users", user._id, { seenRedesignWelcome: true });
+
+		return true;
 	},
 });
