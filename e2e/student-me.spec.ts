@@ -48,17 +48,18 @@ test("a student makes a new calendar link and sees it confirmed in place", async
 
 	await page.goto("/student/settings#calendar");
 
-	const link = page.getByText(/\/calendar\/[^/]+\.ics$/);
+	const feed = page.getByRole("region", { name: "Calendar feed" });
+	const link = feed.getByText(/\/calendar\/[^/]+\.ics$/);
 	const oldLink = await link.textContent();
 
-	await page.getByText("Calendar privacy and link replacement").click();
-	await page.getByRole("button", { name: "New link" }).click();
+	await feed.getByText("Calendar privacy and link replacement").click();
+	await feed.getByRole("button", { name: "New link" }).click();
 	await page.getByRole("button", { name: "Make new link" }).click();
 
-	await expect(page.getByRole("button", { name: "New link made" })).toBeVisible();
-	await expect(page.getByText("Your old link stopped working. Subscribe again with the link above.")).toBeVisible();
+	await expect(feed.getByRole("button", { name: "New link made" })).toBeVisible();
+	await expect(feed.getByText("Your old link stopped working. Subscribe again with the link above.")).toBeVisible();
 	await expect(link).not.toHaveText(oldLink ?? "");
 	await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
 	await expectMobileBasics(page);
-	await expect(page.getByRole("button", { name: "New link", exact: true })).toBeVisible();
+	await expect(feed.getByRole("button", { name: "New link", exact: true })).toBeVisible();
 });
