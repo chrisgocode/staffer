@@ -10,6 +10,7 @@ const inCi = Boolean(process.env.CI);
 export default defineConfig({
 	testDir: "./e2e",
 	fullyParallel: true,
+	workers: inCi ? undefined : 2,
 	forbidOnly: inCi,
 	retries: inCi ? 2 : 0,
 	failOnFlakyTests: inCi,

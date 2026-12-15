@@ -21,6 +21,8 @@ npm run dev
 
 To run the frontend as the Cloudflare Worker it deploys as (built with [OpenNext](https://opennext.js.org/cloudflare) and served by `wrangler dev`), run `bun run preview` with `NEXT_PUBLIC_CONVEX_URL` set, e.g. in `.env.local`. `npm run dev` stays the everyday dev server.
 
+Production runs on Cloudflare Workers at [nc-staffer.com](https://nc-staffer.com), with Convex as the backend. Releases, PR previews and the setup they need are in [docs/releases.md](docs/releases.md).
+
 If you're reading this README on GitHub and want to use this template, run:
 
 ```
@@ -57,18 +59,15 @@ One-time setup:
 bunx playwright install --only-shell chromium
 ```
 
-Each session, start an anonymous local backend and configure it (the setup script sets `E2E_TEST`, `E2E_GOOGLE_ISSUER`, `SITE_URL` and a fresh Convex Auth key pair, and refuses any deployment that is not `local:` or `anonymous:`):
+Run the browser tests with one command:
 
 ```
-CONVEX_AGENT_MODE=anonymous bunx convex dev
-bun scripts/setup-e2e-convex-env.ts
+bun run test:e2e:local
 ```
 
-Then run the browser tests with one command. Playwright starts the app on port 3100 (`next dev`) and the mock issuer on port 8765 (`bun e2e/mock-google-issuer.ts`) if nothing is serving them:
+It waits for any browser test run already going on this machine, from any checkout, to finish, so two runs never compete for memory. It then starts an anonymous local Convex backend (log in `/tmp/staffer-e2e-convex.log`), configures it with `scripts/setup-e2e-convex-env.ts` (which sets `E2E_TEST`, `E2E_GOOGLE_ISSUER`, `SITE_URL` and a fresh Convex Auth key pair, and refuses any deployment that is not `local:` or `anonymous:`), and runs Playwright, which starts the app on port 3100 (`next dev`) and the mock issuer on port 8765 (`bun e2e/mock-google-issuer.ts`). When it exits, even when interrupted, it stops the backend and everything it started. It refuses to start if something is already serving port 3100 or 8765, because Playwright would reuse that server and test another checkout's code. Arguments pass through to Playwright: `bun run test:e2e:local e2e/signed-in.spec.ts`. Locally Playwright uses 2 workers.
 
-```
-bun run test:e2e
-```
+`bun run test:e2e` is the bare Playwright command, for when you run the backend yourself (CI does).
 
 Every spec runs in the `phone` project (375px wide, touch); specs named `*.desktop.spec.ts` also run in the `desktop` project (the student signup and admin approval flows do). `expectMobileBasics(page)` in `e2e/fixtures.ts` checks for no horizontal scroll, no serious or critical axe violations and no interactive element under 44x44. Known violations go in its `KNOWN_VIOLATIONS` list, one entry per rule and element, each with a reason.
 

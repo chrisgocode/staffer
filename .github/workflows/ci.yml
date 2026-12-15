@@ -12,7 +12,54 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      unit: ${{ startsWith(github.head_ref, 'release-please--') || steps.filter.outputs.unit == 'true' }}
+      e2e: ${{ startsWith(github.head_ref, 'release-please--') || steps.filter.outputs.e2e == 'true' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'push'
+        with:
+          persist-credentials: false
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        with:
+          filters: |
+            shared: &shared
+              - package.json
+              - bun.lock
+              - bunfig.toml
+              - tsconfig.json
+              - convex.json
+              - convex/**
+              - lib/**
+              - scripts/**
+              - .github/workflows/ci.yml
+            unit:
+              - *shared
+              - tests/**
+              - lint/**
+              - .oxlintrc.json
+            e2e:
+              - *shared
+              - app/**
+              - components/**
+              - hooks/**
+              - public/**
+              - e2e/**
+              - middleware.ts
+              - next.config.ts
+              - open-next.config.ts
+              - playwright.config.ts
+              - postcss.config.mjs
+              - components.json
+              - wrangler.jsonc
+
+  lint:
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -23,15 +70,34 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
       # oxlint runs on Node, and lint/staffer-plugin.mts needs Node's built-in
       # TypeScript type stripping.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
       - run: bun install --frozen-lockfile
       - run: bun install --frozen-lockfile --cwd holiday-scraper
       - run: bun run lint
+
+  test:
+    needs: changes
+    if: needs.changes.outputs.unit == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      # The lint-rule tests spawn oxlint, which runs on Node.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: bun install --frozen-lockfile
       - run: bun run test:coverage
 
   e2e:
+    needs: changes
+    if: needs.changes.outputs.e2e == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -44,7 +110,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
       - run: bun install --frozen-lockfile
