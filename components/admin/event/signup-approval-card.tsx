@@ -2,25 +2,27 @@
 
 import { Check, Clock, Mail, X } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
+import { StatusChip } from "@/components/status-chip";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import type { Id } from "@/convex/_generated/dataModel";
-import { formatTime } from "@/lib/date-utils";
+import { formatTimeRange } from "@/lib/date-utils";
 import { getInitialsFromName } from "@/lib/name-util";
-import { testIds } from "@/lib/test-ids";
+import { signupActions } from "@/lib/signup-removal";
 import type { EventSignup } from "@/lib/types";
 
 interface SignupApprovalCardProps {
 	signup: EventSignup;
+	guidance?: string;
 	onApprove: (signupId: Id<"signups">) => void;
-	onRemove: (signupId: Id<"signups">) => void;
+	onRemove: (signup: EventSignup) => void;
 	eventStartTime: string;
 	eventEndTime: string;
 }
 
 export function SignupApprovalCard({
 	signup,
+	guidance,
 	onApprove,
 	onRemove,
 	eventStartTime,
@@ -42,24 +44,18 @@ export function SignupApprovalCard({
 						)}
 					</Avatar>
 					<div className="flex-1 min-w-0">
-						<div className="flex items-start justify-between gap-2 mb-2">
-							<div className="min-w-0">
+						<div className="mb-2 flex flex-col items-start gap-2">
+							<div className="min-w-0 max-w-full">
 								<h3 className="font-semibold text-base">
 									{signup.studentName}
 								</h3>
 								<div className="flex items-center gap-1.5 text-sm text-muted-foreground">
-									<Mail className="h-3.5 w-3.5" />
+									<Mail className="h-3.5 w-3.5 shrink-0" />
 									<span className="truncate">{signup.studentEmail}</span>
 								</div>
 							</div>
-							<Badge
-								variant={
-									signup.status === "SCHEDULED" ? "default" : "secondary"
-								}
-								data-testid={testIds.signupStatus}
-							>
-								{signup.status === "SCHEDULED" ? "Scheduled" : "Pending"}
-							</Badge>
+							<StatusChip status={signup.status} />
+							{guidance && <p className="text-sm font-medium">{guidance}</p>}
 						</div>
 						{timeslots.length > 0 ? (
 							<div className="space-y-1 mb-3">
@@ -68,45 +64,44 @@ export function SignupApprovalCard({
 										key={`${slot.startTime}-${slot.endTime}`}
 										className="flex items-center gap-1.5 text-sm"
 									>
-										<Clock className="h-3.5 w-3.5 text-muted-foreground" />
+										<Clock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
 										<span className="text-muted-foreground">
 											{timeslots.length > 1 ? `Timeslot ${index + 1}: ` : ""}
-											{formatTime(slot.startTime)} - {formatTime(slot.endTime)}
+											{formatTimeRange(slot.startTime, slot.endTime)}
 										</span>
 									</div>
 								))}
 							</div>
 						) : (
 							<div className="flex items-center gap-1.5 text-sm mb-3">
-								<Clock className="h-3.5 w-3.5 text-muted-foreground" />
+								<Clock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
 								<span className="text-muted-foreground">
-									Full event: {formatTime(eventStartTime)} -{" "}
-									{formatTime(eventEndTime)}
+									Full event: {formatTimeRange(eventStartTime, eventEndTime)}
 								</span>
 							</div>
 						)}
-						{signup.status === "PENDING" ? (
-							<div className="flex gap-2">
+						<div className="flex flex-wrap gap-2">
+							{signupActions(signup.status).map((action) => (
 								<Button
+									key={action.kind}
 									size="sm"
-									onClick={() => onApprove(signup._id)}
+									variant={action.kind === "approve" ? "default" : "destructive"}
+									onClick={() =>
+										action.kind === "approve"
+											? onApprove(signup._id)
+											: onRemove(signup)
+									}
 									className="flex-1"
 								>
-									<Check className="h-4 w-4 mr-1" />
-									Approve
+									{action.kind === "approve" ? (
+										<Check className="h-4 w-4 mr-1" />
+									) : (
+										<X className="h-4 w-4 mr-1" />
+									)}
+									{action.label}
 								</Button>
-							</div>
-						) : (
-							<Button
-								size="sm"
-								variant="destructive"
-								onClick={() => onRemove(signup._id)}
-								className="w-full"
-							>
-								<X className="h-4 w-4 mr-1" />
-								Remove from Event
-							</Button>
-						)}
+							))}
+						</div>
 					</div>
 				</div>
 			</CardContent>

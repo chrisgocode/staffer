@@ -5,6 +5,8 @@ import { dateInNewYork } from "../lib/read-only-schedule";
 import { normalizeEmail } from "./accessControl";
 import { syncOpenSpots } from "./eventCapacity";
 import { saveGrant } from "./grantLifecycle";
+import { classValidator } from "./schedule/state";
+import { effectiveStatus, schedulesOfSemester } from "./schedule/status";
 
 const BROWSER_TEST_EMAIL = /^e2e-[a-z0-9-]{1,40}@example\.com$/;
 
@@ -80,10 +82,32 @@ export const seedAccessGrant = internalMutation({
 	},
 });
 
+export const revokeAccessGrant = internalMutation({
+	args: { email: v.string() },
+	returns: v.null(),
+	handler: async (ctx, args) => {
+		assertBrowserTestAccount(args.email);
+
+		const email = normalizeEmail(args.email);
+
+		const grant = await ctx.db
+			.query("accessGrants")
+			.withIndex("by_email", (q) => q.eq("email", email))
+			.unique();
+
+		if (!grant) throw new ConvexError(`${email} has no access grant`);
+
+		await saveGrant(ctx.db, { email, grant, state: { status: "REVOKED" } });
+
+		return null;
+	},
+});
+
 export const seedEvent = internalMutation({
 	args: {
 		ownerEmail: v.string(),
 		title: v.optional(v.string()),
+		description: v.optional(v.string()),
 		location: v.optional(v.string()),
 		startTime: v.optional(v.string()),
 		endTime: v.optional(v.string()),
@@ -97,6 +121,7 @@ export const seedEvent = internalMutation({
 
 		return await ctx.db.insert("events", {
 			title: args.title ?? "Open House",
+			description: args.description,
 			location: args.location ?? "Main Hall",
 			date: daysFromTodayInNewYork(args.daysFromToday ?? 7),
 			startTime: args.startTime ?? "10:00",
@@ -160,14 +185,19 @@ export const seedStaffSchedule = internalMutation({
 			})),
 		);
 
+		const semester = taggedSemester(args.ownerEmail, args.semester ?? DEFAULT_SEMESTER);
+
+		for (const schedule of await schedulesOfSemester(ctx, semester)) {
+			if (effectiveStatus(schedule) === "PUBLISHED") {
+				await ctx.db.patch("staffSchedules", schedule._id, { status: "SUPERSEDED", isActive: undefined });
+			}
+		}
+
 		const scheduleId = await ctx.db.insert("staffSchedules", {
-			semester: taggedSemester(
-				args.ownerEmail,
-				args.semester ?? DEFAULT_SEMESTER,
-			),
+			semester,
 			createdAt: Date.now(),
 			createdBy: owner._id,
-			isActive: true,
+			status: "PUBLISHED",
 		});
 
 		await Promise.all(
@@ -175,6 +205,28 @@ export const seedStaffSchedule = internalMutation({
 		);
 
 		return scheduleId;
+	},
+});
+
+export const seedClassSchedule = internalMutation({
+	args: { email: v.string(), classes: v.array(classValidator) },
+	returns: v.null(),
+	handler: async (ctx, args) => {
+		const user = await signedInUser(ctx, args.email);
+
+		const fileId = await ctx.storage.store(
+			new Blob(["%PDF-1.4"], { type: "application/pdf" }),
+		);
+
+		if (user.schedule?.current) await ctx.storage.delete(user.schedule.current.fileId);
+
+		await ctx.db.patch("users", user._id, {
+			schedule: {
+				current: { fileId, filename: "class-schedule.pdf", classes: args.classes },
+			},
+		});
+
+		return null;
 	},
 });
 

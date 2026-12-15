@@ -53,27 +53,54 @@ function parseTimeToMinutes(time: string): number {
 	return hours * 60 + minutes;
 }
 
-function earliestStartThenLongestFirst(a: LayoutShift, b: LayoutShift) {
-	return (
-		a.startTime.localeCompare(b.startTime) || b.endTime.localeCompare(a.endTime)
-	);
-}
+type Interval = { _id: string; start: number; end: number };
 
 export function calculateShiftLayout(
 	shifts: LayoutShift[],
 	dayIndex: number,
 ): Map<string, ShiftLayout> {
-	const dayShifts = shifts
-		.filter((s) => s.dayOfWeek === dayIndex)
-		.toSorted(earliestStartThenLongestFirst);
+	const intervals: Interval[] = [];
+	const minutes = new Map<string, number>();
 
-	return new Map(
-		chainsOfOverlappingShifts(dayShifts).flatMap((chain) =>
-			chain.length === 1
-				? [[chain[0]._id, FULL_WIDTH_LAYOUT] as const]
-				: sideBySideLayouts(chain),
-		),
-	);
+	function time(value: string) {
+		const known = minutes.get(value);
+
+		if (known !== undefined) return known;
+		const parsed = parseTimeToMinutes(value);
+		minutes.set(value, parsed);
+
+		return parsed;
+	}
+
+	for (const shift of shifts) {
+		if (shift.dayOfWeek !== dayIndex) continue;
+
+		intervals.push({
+			_id: shift._id,
+			start: time(shift.startTime),
+			end: time(shift.endTime),
+		});
+	}
+
+	const sorted = intervals.toSorted((a, b) => a.start - b.start || b.end - a.end);
+	const layouts = new Map<string, ShiftLayout>();
+	let first = 0;
+
+	while (first < sorted.length) {
+		let end = sorted[first].end;
+		let next = first + 1;
+
+		while (next < sorted.length && sorted[next].start < end) {
+			end = Math.max(end, sorted[next].end);
+			next++;
+		}
+
+		if (next === first + 1) layouts.set(sorted[first]._id, FULL_WIDTH_LAYOUT);
+		else placeGroup(sorted.slice(first, next), layouts);
+		first = next;
+	}
+
+	return layouts;
 }
 
 const FULL_WIDTH_LAYOUT: ShiftLayout = {
@@ -83,64 +110,27 @@ const FULL_WIDTH_LAYOUT: ShiftLayout = {
 	left: SHIFT_GUTTER,
 };
 
-function chainsOfOverlappingShifts(sortedShifts: LayoutShift[]) {
-	const placed = new Set<string>();
-	const chains: LayoutShift[][] = [];
+function placeGroup(group: Interval[], layouts: Map<string, ShiftLayout>) {
+	const ends: number[] = [];
 
-	for (const shift of sortedShifts) {
-		if (placed.has(shift._id)) continue;
-		placed.add(shift._id);
-		const chain = [shift];
+	const columns = group.map(({ start, end }) => {
+		const free = ends.findIndex((until) => until <= start);
+		const column = free < 0 ? ends.length : free;
+		ends[column] = end;
 
-		for (const linked of chain) {
-			const newlyOverlapping = sortedShifts.filter(
-				(other) =>
-					!placed.has(other._id) &&
-					other._id !== linked._id &&
-					shiftsOverlap(linked, other),
-			);
+		return column;
+	});
 
-			for (const other of newlyOverlapping) placed.add(other._id);
-			chain.push(...newlyOverlapping);
-		}
+	const totalColumns = ends.length;
+	const width = `calc(${100 / totalColumns}% - ${SHIFT_GUTTERS_BOTH_SIDES})`;
 
-		chains.push(chain);
-	}
-
-	return chains;
-}
-
-function sideBySideLayouts(chain: LayoutShift[]) {
-	const columns = assignColumnsToShifts(chain);
-	const totalColumns = Math.max(...columns.values()) + 1;
-
-	return chain.map((shift) => {
-		const column = columns.get(shift._id) ?? 0;
-
-		const layout: ShiftLayout = {
+	for (const [index, shift] of group.entries()) {
+		const column = columns[index];
+		layouts.set(shift._id, {
 			column,
 			totalColumns,
-			width: `calc(${100 / totalColumns}% - ${SHIFT_GUTTERS_BOTH_SIDES})`,
+			width,
 			left: `calc(${(column * 100) / totalColumns}% + ${SHIFT_GUTTER})`,
-		};
-
-		return [shift._id, layout] as const;
-	});
-}
-
-function assignColumnsToShifts(shifts: LayoutShift[]): Map<string, number> {
-	const columnAssignments = new Map<string, number>();
-	const columnEndTimes: string[] = [];
-
-	for (const shift of shifts.toSorted(earliestStartThenLongestFirst)) {
-		const freeColumn = columnEndTimes.findIndex(
-			(endTime) => endTime <= shift.startTime,
-		);
-
-		const column = freeColumn === -1 ? columnEndTimes.length : freeColumn;
-		columnEndTimes[column] = shift.endTime;
-		columnAssignments.set(shift._id, column);
+		});
 	}
-
-	return columnAssignments;
 }

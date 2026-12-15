@@ -83,7 +83,7 @@ describe("event management", () => {
 		)).toContain("Event end time must be after start time");
 		expect(await rejectionOf(
 			admin.as.mutation(api.events.updateEvent, { eventId, endTime: "09:00" }),
-		)).toContain("endTime must be after startTime");
+		)).toContain("Event end time must be after start time");
 	});
 
 	test("event dates and times must be real YYYY-MM-DD and zero-padded HH:MM", async () => {
@@ -667,6 +667,94 @@ describe("event signups", () => {
 		)).toContain("Signup not found for this student and event");
 	});
 
+	test("rejecting a pending signup removes it and leaves the open spots unchanged", async () => {
+		const { t, admin, student, eventId } = await setup();
+
+		await student.as.mutation(api.signups.signupForEvent, {
+			eventId,
+			timeslots: [{ startTime: "10:00", endTime: "11:00" }],
+		});
+
+		await admin.as.mutation(api.events.removeStudentFromEvent, {
+			eventId,
+			studentId: student.userId,
+		});
+
+		expect(
+			await student.as.query(api.signups.isSignedUpForEvent, { eventId }),
+		).toBeNull();
+		expect(await spotsAvailable(t, eventId)).toBe(2);
+	});
+
+	test("a rejected student can sign up again while spots are open", async () => {
+		const { admin, student, eventId } = await setup();
+
+		await student.as.mutation(api.signups.signupForEvent, {
+			eventId,
+			timeslots: [{ startTime: "10:00", endTime: "11:00" }],
+		});
+		await admin.as.mutation(api.events.removeStudentFromEvent, {
+			eventId,
+			studentId: student.userId,
+		});
+
+		await student.as.mutation(api.signups.signupForEvent, {
+			eventId,
+			timeslots: [{ startTime: "12:00", endTime: "13:00" }],
+		});
+
+		expect(
+			await student.as.query(api.signups.isSignedUpForEvent, { eventId }),
+		).toMatchObject({ status: "PENDING" });
+	});
+
+	test("a student cannot reject another student's signup", async () => {
+		const { t, student, eventId } = await setup();
+		const other = await signIn(t, { name: "Olive Other", role: "STUDENT" });
+
+		await student.as.mutation(api.signups.signupForEvent, {
+			eventId,
+			timeslots: [{ startTime: "10:00", endTime: "11:00" }],
+		});
+
+		expect(
+			await rejectionOf(
+				other.as.mutation(api.events.removeStudentFromEvent, {
+					eventId,
+					studentId: student.userId,
+				}),
+			),
+		).toContain("Event management access required");
+		expect(
+			await student.as.query(api.signups.isSignedUpForEvent, { eventId }),
+		).toMatchObject({ status: "PENDING" });
+	});
+
+	test("a refused reject reaches the browser with its reason", async () => {
+		const { t, student, eventId } = await setup();
+		const other = await signIn(t, { name: "Olive Other", role: "STUDENT" });
+
+		return expect(
+			other.as.mutation(api.events.removeStudentFromEvent, {
+				eventId,
+				studentId: student.userId,
+			}),
+		).rejects.toMatchObject({ data: "Event management access required" });
+	});
+
+	test("rejecting a signup that is already gone tells the manager why", async () => {
+		const { admin, student, eventId } = await setup();
+
+		return expect(
+			admin.as.mutation(api.events.removeStudentFromEvent, {
+				eventId,
+				studentId: student.userId,
+			}),
+		).rejects.toMatchObject({
+			data: "Signup not found for this student and event",
+		});
+	});
+
 	test("students can only edit or cancel their own signups", async () => {
 		const { t, student, eventId } = await setup();
 		const other = await signIn(t, { name: "Olive Other", role: "STUDENT" });
@@ -712,6 +800,66 @@ describe("event signups", () => {
 
 		await admin.as.mutation(api.signups.confirmSignup, { signupId, confirmed: true });
 		expect(await spotsAvailable(t, eventId)).toBe(1);
+	});
+
+	test("saving the same times again keeps a confirmed signup confirmed and its spot taken", async () => {
+		const { t, admin, student, eventId } = await setup();
+
+		const signupId = await student.as.mutation(api.signups.signupForEvent, {
+			eventId,
+			timeslots: [
+				{ startTime: "10:00", endTime: "11:00" },
+				{ startTime: "12:00", endTime: "13:00" },
+			],
+		});
+
+		await admin.as.mutation(api.signups.confirmSignup, { signupId, confirmed: true });
+
+		await student.as.mutation(api.signups.editSignupEvent, {
+			signupId,
+			timeslots: [
+				{ startTime: "12:00", endTime: "13:00" },
+				{ startTime: "10:00", endTime: "11:00" },
+			],
+		});
+
+		expect(
+			await student.as.query(api.signups.isSignedUpForEvent, { eventId }),
+		).toMatchObject({
+			status: "SCHEDULED",
+			timeslots: [
+				{ startTime: "10:00", endTime: "11:00" },
+				{ startTime: "12:00", endTime: "13:00" },
+			],
+		});
+		expect(await spotsAvailable(t, eventId)).toBe(1);
+	});
+
+	test("changing only one of two slots sends a confirmed signup back for approval", async () => {
+		const { t, admin, student, eventId } = await setup();
+
+		const signupId = await student.as.mutation(api.signups.signupForEvent, {
+			eventId,
+			timeslots: [
+				{ startTime: "10:00", endTime: "11:00" },
+				{ startTime: "12:00", endTime: "13:00" },
+			],
+		});
+
+		await admin.as.mutation(api.signups.confirmSignup, { signupId, confirmed: true });
+
+		await student.as.mutation(api.signups.editSignupEvent, {
+			signupId,
+			timeslots: [
+				{ startTime: "10:00", endTime: "11:00" },
+				{ startTime: "12:00", endTime: "13:30" },
+			],
+		});
+
+		expect(
+			await student.as.query(api.signups.isSignedUpForEvent, { eventId }),
+		).toMatchObject({ status: "PENDING" });
+		expect(await spotsAvailable(t, eventId)).toBe(2);
 	});
 
 	test("editing replaces every slot and validates the new ones", async () => {
@@ -803,4 +951,77 @@ describe("event signups", () => {
 			other.as.query(api.signups.getEventSignups, { eventId }),
 		)).toContain("You are not authorized to view signups for this event");
 	});
+});
+
+describe("pending signup count", () => {
+	test("an admin's count covers every pending signup on upcoming events and ignores scheduled and past ones", async () => {
+		const { t, admin, student, eventId } = await setup();
+		const other = await signIn(t, { name: "Olive Other", role: "STUDENT" });
+		const secondEventId = await createEvent(t, admin.userId, { title: "Career Fair" });
+		const pastEventId = await createEvent(t, admin.userId, { date: "2026-02-20" });
+
+		await createSignup(t, { eventId, student, status: "PENDING" });
+		await createSignup(t, { eventId: secondEventId, student, status: "PENDING" });
+		await createSignup(t, { eventId: secondEventId, student: other, status: "SCHEDULED" });
+		await createSignup(t, { eventId: pastEventId, student, status: "PENDING" });
+
+		expect(await admin.as.query(api.signups.getPendingSignupCount, {})).toBe(2);
+	});
+
+	test("an event manager sees the same count as an admin", async () => {
+		const { t, student, eventId } = await setup();
+
+		const manager = await signIn(t, {
+			name: "Mia Manager",
+			role: "STUDENT",
+			canManageEvents: true,
+		});
+
+		await createSignup(t, { eventId, student, status: "PENDING" });
+
+		expect(await manager.as.query(api.signups.getPendingSignupCount, {})).toBe(1);
+	});
+
+	test("a plain student and a signed-out visitor see no pending count", async () => {
+		const { t, student, eventId } = await setup();
+
+		await createSignup(t, { eventId, student, status: "PENDING" });
+
+		expect(await student.as.query(api.signups.getPendingSignupCount, {})).toBe(0);
+		expect(await t.query(api.signups.getPendingSignupCount, {})).toBe(0);
+	});
+
+	test("approving the last pending signup brings the count to zero", async () => {
+		const { t, admin, student, eventId } = await setup();
+		const signupId = await createSignup(t, { eventId, student, status: "PENDING" });
+
+		await admin.as.mutation(api.signups.confirmSignup, { signupId, confirmed: true });
+
+		expect(await admin.as.query(api.signups.getPendingSignupCount, {})).toBe(0);
+	});
+});
+
+test("calendar cards only receive scheduled first names, in roster order", async () => {
+	const { t, student, eventId, admin } = await setup();
+	const other = await signIn(t, { name: "Maya Chen", role: "STUDENT" });
+	const waiting = await signIn(t, { name: "Jordan Lee", role: "STUDENT" });
+	await createSignup(t, { student, eventId, status: "SCHEDULED" });
+	await createSignup(t, { student: waiting, eventId, status: "PENDING" });
+	await createSignup(t, { student: other, eventId, status: "SCHEDULED" });
+	const args = { eventIds: [eventId, eventId] };
+
+	expect(await student.as.query(api.signups.calendarNames, args)).toEqual({ [eventId]: "Sam, Maya" });
+	expect(await admin.as.query(api.signups.calendarNames, args)).toEqual({ [eventId]: "Sam, Maya" });
+	expect(await t.query(api.signups.calendarNames, args)).toEqual({});
+});
+
+test("student signup summaries exclude other students and event metadata", async () => {
+	const { t, student, eventId, admin } = await setup();
+	const signupId = await createSignup(t, { student, eventId, status: "PENDING" });
+
+	expect(await student.as.query(api.signups.mySignupSummaries, {})).toEqual([{
+		_id: signupId, eventId, status: "PENDING", timeslots: [{ startTime: "10:00", endTime: "11:00" }],
+	}]);
+	expect(await admin.as.query(api.signups.mySignupSummaries, {})).toEqual([]);
+	expect(await t.query(api.signups.mySignupSummaries, {})).toEqual([]);
 });

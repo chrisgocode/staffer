@@ -2,9 +2,11 @@ import { ConvexError, type ObjectType, v } from "convex/values";
 import { dateInNewYork } from "../lib/read-only-schedule";
 import type { Doc, Id } from "./_generated/dataModel";
 import { type MutationCtx, mutation, query } from "./_generated/server";
+import { removeSignup } from "./signupDecision";
 import { assertDate, assertTime } from "./dateTimeFormat";
 import { confirmedCount, syncOpenSpots } from "./eventCapacity";
-import { getActiveIdentity, requireEventManager } from "./permissions";
+import { eventDay, eventWhen, notify, retract, signedUpStudents, tellStudentAboutSignup } from "./inbox";
+import { getActiveIdentity, isEventManager, requireEventManager } from "./permissions";
 
 function assertValidSpotsTotal(spotsTotal: number) {
 	if (!Number.isInteger(spotsTotal) || spotsTotal < 1) {
@@ -56,6 +58,34 @@ export const listUpcomingEvents = query({
 	},
 });
 
+export const listManagedEvents = query({
+	args: {},
+	returns: v.array(v.object({ ...eventSchema.fields, pendingCount: v.number() })),
+	handler: async (ctx) => {
+		if (!(await isEventManager(ctx))) return [];
+
+		const events = await ctx.db.query("events").withIndex("by_date").collect();
+
+		const rows = await Promise.all(
+			events.map(async (event) => {
+				const signups = await ctx.db
+					.query("signups")
+					.withIndex("by_event_and_status", (q) => q.eq("eventId", event._id).eq("status", "PENDING"))
+					.collect();
+
+				return {
+					...event,
+					pendingCount: signups.length,
+				};
+			}),
+		);
+
+		return rows.toSorted(
+			(a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime),
+		);
+	},
+});
+
 export const getEventsByDateRange = query({
 	args: {
 		startDate: v.string(),
@@ -93,7 +123,7 @@ export const createEvent = mutation({
 		assertTime(args.endTime);
 
 		if (args.startTime >= args.endTime) {
-			throw new Error("Event end time must be after start time");
+			throw new ConvexError("Event end time must be after start time");
 		}
 
 		assertValidSpotsTotal(args.spotsTotal);
@@ -134,7 +164,7 @@ export const updateEvent = mutation({
 		const existingEvent = await ctx.db.get("events", eventId);
 
 		if (!existingEvent) {
-			throw new Error("Event not found");
+			throw new ConvexError("Event not found");
 		}
 
 		assertChangedDateAndTimeFormats(changes);
@@ -156,6 +186,19 @@ export const updateEvent = mutation({
 		});
 
 		await syncOpenSpots(ctx, eventId);
+
+		const event = await ctx.db.get("events", eventId);
+		const moved = event && (["date", "startTime", "endTime", "location"] as const).some((field) => event[field] !== existingEvent[field]);
+
+		if (moved) {
+			await notify(ctx, await signedUpStudents(ctx, eventId), {
+				kind: "eventChanged",
+				subject: eventId,
+				title: "Event changed",
+				body: `${event.title} is now ${eventWhen(event)} at ${event.location}`,
+				url: `/student/events?event=${eventId}`,
+			});
+		}
 
 		return null;
 	},
@@ -212,7 +255,7 @@ async function assertSignupsFitNewHours(
 	hours: { startTime: string; endTime: string },
 ) {
 	if (hours.endTime <= hours.startTime) {
-		throw new Error("endTime must be after startTime");
+		throw new ConvexError("Event end time must be after start time");
 	}
 
 	const signups = await ctx.db
@@ -241,12 +284,27 @@ export const deleteEvent = mutation({
 	handler: async (ctx, args) => {
 		await requireEventManager(ctx);
 
+		const event = await ctx.db.get("events", args.eventId);
+
+		if (!event) {
+			throw new ConvexError("Event not found");
+		}
+
+		await retract(ctx, "eventChanged", args.eventId);
+		await notify(ctx, await signedUpStudents(ctx, args.eventId), {
+			kind: "eventCancelled",
+			subject: args.eventId,
+			title: "Event cancelled",
+			body: `${event.title} on ${eventDay(event.date)}`,
+			url: "/student/events",
+		});
+
 		const signups = await ctx.db
 			.query("signups")
 			.withIndex("by_event_id", (q) => q.eq("eventId", args.eventId))
 			.collect();
 
-		await Promise.all(signups.map((s) => ctx.db.delete("signups", s._id)));
+		await Promise.all(signups.map((s) => removeSignup(ctx, s)));
 		await ctx.db.delete("events", args.eventId);
 
 		return null;
@@ -265,7 +323,7 @@ export const removeStudentFromEvent = mutation({
 		const event = await ctx.db.get("events", args.eventId);
 
 		if (!event) {
-			throw new Error("Event not found");
+			throw new ConvexError("Event not found");
 		}
 
 		const signup = await ctx.db
@@ -276,11 +334,12 @@ export const removeStudentFromEvent = mutation({
 			.unique();
 
 		if (!signup) {
-			throw new Error("Signup not found for this student and event");
+			throw new ConvexError("Signup not found for this student and event");
 		}
 
-		await ctx.db.delete("signups", signup._id);
+		await removeSignup(ctx, signup);
 		await syncOpenSpots(ctx, args.eventId);
+		await tellStudentAboutSignup(ctx, "signupRemoved", signup, event);
 
 		return null;
 	},

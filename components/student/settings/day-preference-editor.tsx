@@ -11,7 +11,7 @@ import {
 	withTimeBlockAdded,
 	withTimeBlockChanged,
 	withTimeBlockRemoved,
-} from "./schedule-preferences";
+} from "@/lib/schedule-preferences";
 
 export function DayPreferenceEditor({
 	label,
@@ -23,11 +23,11 @@ export function DayPreferenceEditor({
 	onChange: (change: (day: DayPreference) => DayPreference) => void;
 }) {
 	return (
-		<Card className="p-6 border-primary/50">
+		<Card className="border-primary/50 p-4">
 			<div className="space-y-4">
 				<div className="flex items-center justify-between pb-4 border-b">
 					<div>
-						<h3 className="font-semibold text-lg">
+						<h3 className="font-semibold text-xl">
 							{label}
 						</h3>
 						<p className="text-sm text-muted-foreground">
@@ -54,19 +54,19 @@ export function DayPreferenceEditor({
 							preference.isFullDayOff
 						}
 						onClick={() => onChange(withFullDayToggled)}
-						className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-							preference.isFullDayOff
-								? "bg-amber-600"
-								: "bg-muted"
-						}`}
+						className="relative inline-flex h-11 w-14 items-center justify-center"
 					>
 						<span
-							className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-								preference.isFullDayOff
-									? "translate-x-6"
-									: "translate-x-1"
+							className={`relative inline-block h-6 w-11 rounded-full transition-colors ${
+								preference.isFullDayOff ? "bg-warn" : "bg-muted"
 							}`}
-						/>
+						>
+							<span
+								className={`absolute top-1 left-0 inline-block h-4 w-4 transform rounded-full bg-surface transition-transform ${
+									preference.isFullDayOff ? "translate-x-6" : "translate-x-1"
+								}`}
+							/>
+						</span>
 					</button>
 				</div>
 
@@ -78,11 +78,9 @@ export function DayPreferenceEditor({
 							</Label>
 							<Button
 								variant="outline"
-								size="sm"
 								onClick={() => onChange(withTimeBlockAdded)}
-								className="h-8"
 							>
-								Add Block
+								Add block
 							</Button>
 						</div>
 
@@ -99,11 +97,12 @@ export function DayPreferenceEditor({
 										<div
 											// oxlint-disable-next-line react/no-array-index-key
 											key={index}
-											className="flex items-center gap-3 p-3 bg-muted/30 rounded-lg border"
+											className="flex items-center gap-2 rounded-lg border bg-muted/30 p-2"
 										>
-											<div className="flex items-center gap-2 flex-1">
+											<div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
 												<Input
 													type="time"
+													aria-label={`Block ${index + 1} from`}
 													value={block.start}
 													onChange={(e) =>
 														onChange((day) =>
@@ -112,13 +111,14 @@ export function DayPreferenceEditor({
 															}),
 														)
 													}
-													className="flex-1"
+													className="min-w-0"
 												/>
 												<span className="text-sm text-muted-foreground">
 													to
 												</span>
 												<Input
 													type="time"
+													aria-label={`Block ${index + 1} until`}
 													value={block.end}
 													onChange={(e) =>
 														onChange((day) =>
@@ -127,7 +127,7 @@ export function DayPreferenceEditor({
 															}),
 														)
 													}
-													className="flex-1"
+													className="min-w-0"
 												/>
 											</div>
 											<Button
@@ -138,7 +138,7 @@ export function DayPreferenceEditor({
 														withTimeBlockRemoved(day, index),
 													)
 												}
-												className="h-8 w-8"
+												aria-label="Remove time block"
 											>
 												<Trash2 className="h-4 w-4" />
 											</Button>

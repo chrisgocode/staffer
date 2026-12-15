@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import type { Id } from "./_generated/dataModel";
+import { isStale } from "./schedule/coverage";
 import {
 	internalMutation,
 	internalQuery,
@@ -12,6 +12,7 @@ import {
 	getUserAccess,
 	requireStudent,
 } from "./permissions";
+import { listPublishedSchedules } from "./schedule/status";
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -65,43 +66,54 @@ export const getMyCalendarUrl = query({
 	},
 });
 
+const feedItems = v.array(
+	v.union(
+		v.object({
+			type: v.literal("coverage"),
+			requestId: v.id("coverageRequests"),
+			date: v.string(),
+			startTime: v.string(),
+			endTime: v.string(),
+			updatedAt: v.number(),
+		}),
+		v.object({
+			type: v.literal("event"),
+			signupId: v.id("signups"),
+			eventTitle: v.string(),
+			eventDescription: v.optional(v.string()),
+			eventLocation: v.string(),
+			eventDate: v.string(),
+			eventStartTime: v.string(),
+			eventEndTime: v.string(),
+			timeslots: v.array(
+				v.object({
+					startTime: v.string(),
+					endTime: v.string(),
+				}),
+			),
+			eventUpdatedAt: v.number(),
+		}),
+		v.object({
+			type: v.literal("shift"),
+			shiftId: v.id("staffShifts"),
+			coveredDates: v.array(v.string()),
+			scheduleId: v.id("staffSchedules"),
+			semester: v.string(),
+			dayOfWeek: v.number(),
+			startTime: v.string(),
+			endTime: v.string(),
+			scheduleCreatedAt: v.number(),
+			semesterStartDate: v.optional(v.string()),
+			semesterEndDate: v.optional(v.string()),
+		}),
+	),
+);
+
 export const getScheduledEventsForToken = internalQuery({
 	args: {
 		token: v.string(),
 	},
-	returns: v.array(
-		v.union(
-			v.object({
-				type: v.literal("event"),
-				signupId: v.id("signups"),
-				eventTitle: v.string(),
-				eventDescription: v.optional(v.string()),
-				eventLocation: v.string(),
-				eventDate: v.string(),
-				eventStartTime: v.string(),
-				eventEndTime: v.string(),
-				timeslots: v.array(
-					v.object({
-						startTime: v.string(),
-						endTime: v.string(),
-					}),
-				),
-				eventUpdatedAt: v.number(),
-			}),
-			v.object({
-				type: v.literal("shift"),
-				shiftId: v.id("staffShifts"),
-				scheduleId: v.id("staffSchedules"),
-				semester: v.string(),
-				dayOfWeek: v.number(),
-				startTime: v.string(),
-				endTime: v.string(),
-				scheduleCreatedAt: v.number(),
-				semesterStartDate: v.optional(v.string()),
-				semesterEndDate: v.optional(v.string()),
-			}),
-		),
-	),
+	returns: feedItems,
 	handler: async (ctx, args) => {
 		const user = await ctx.db
 			.query("users")
@@ -120,32 +132,28 @@ export const getScheduledEventsForToken = internalQuery({
 			return [];
 		}
 
-		const results: Array<
-			| {
-					type: "event";
-					signupId: Id<"signups">;
-					eventTitle: string;
-					eventDescription: string | undefined;
-					eventLocation: string;
-					eventDate: string;
-					eventStartTime: string;
-					eventEndTime: string;
-					timeslots: Array<{ startTime: string; endTime: string }>;
-					eventUpdatedAt: number;
-			  }
-			| {
-					type: "shift";
-					shiftId: Id<"staffShifts">;
-					scheduleId: Id<"staffSchedules">;
-					semester: string;
-					dayOfWeek: number;
-					startTime: string;
-					endTime: string;
-					scheduleCreatedAt: number;
-					semesterStartDate: string | undefined;
-					semesterEndDate: string | undefined;
-			  }
-		> = [];
+		const results: typeof feedItems.type = [];
+
+		const assignments = await ctx.db.query("coverageRequests")
+			.withIndex("by_volunteer", (q) => q.eq("coveredBy", user._id))
+			.collect();
+
+		for (const request of assignments) {
+			if (request.status !== "COVERED" || await isStale(ctx, request)) continue;
+
+			results.push({
+				type: "coverage",
+				requestId: request._id,
+				date: request.date,
+				startTime: request.startTime,
+				endTime: request.endTime,
+				updatedAt: request.decidedAt ?? request.createdAt,
+			});
+		}
+
+		const requests = await ctx.db.query("coverageRequests")
+			.withIndex("by_requester", (q) => q.eq("requesterId", user._id))
+			.collect();
 
 		const signups = await ctx.db
 			.query("signups")
@@ -179,11 +187,7 @@ export const getScheduledEventsForToken = internalQuery({
 			...scheduledEvents.filter((e) => e !== null),
 		);
 
-		const allSchedules = await ctx.db.query("staffSchedules").collect();
-
-		const activeSchedules = allSchedules.filter((s) => s.isActive);
-
-		for (const schedule of activeSchedules) {
+		for (const schedule of await listPublishedSchedules(ctx)) {
 			const semesterData = await ctx.db
 				.query("semesters")
 				.withIndex("by_semester", (q) => q.eq("semester", schedule.semester))
@@ -200,6 +204,7 @@ export const getScheduledEventsForToken = internalQuery({
 				results.push({
 					type: "shift" as const,
 					shiftId: shift._id,
+					coveredDates: requests.filter((r) => r.shiftId === shift._id && r.status === "COVERED").map((r) => r.date),
 					scheduleId: schedule._id,
 					semester: schedule.semester,
 					dayOfWeek: shift.dayOfWeek,
@@ -457,5 +462,22 @@ export const getSemesterDates = internalQuery({
 			startDate: semester.startDate,
 			endDate: semester.endDate,
 		};
+	},
+});
+
+export const recordFeedFetch = internalMutation({
+	args: { token: v.string() },
+	returns: v.null(),
+	handler: async (ctx, args) => {
+		const user = await ctx.db
+			.query("users")
+			.withIndex("by_calendar_token", (q) => q.eq("calendarToken", args.token))
+			.unique();
+
+		if (!user || user.calendarFetchedAt !== undefined) return null;
+
+		await ctx.db.patch("users", user._id, { calendarFetchedAt: Date.now() });
+
+		return null;
 	},
 });

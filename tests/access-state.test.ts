@@ -80,20 +80,26 @@ describe("redirectFor", () => {
 		expect(redirectFor("admin", ["admin"])).toBeNull();
 		expect(redirectFor("signedOut", ["admin"])).toBe("/");
 		expect(redirectFor("revoked", ["admin"])).toBe("/unauthorized");
-		expect(redirectFor("eventManager", ["admin"])).toBe("/admin");
+		expect(redirectFor("eventManager", ["admin"])).toBe("/student");
 		expect(redirectFor("student", ["admin"])).toBe("/student");
 	});
 });
 
 describe("rulesFor", () => {
-	test("admin schedule and settings are admin only", () => {
+	test("admin schedule, people and settings are admin only", () => {
 		expect(rulesFor("/admin/schedule")).toEqual(["admin"]);
+		expect(rulesFor("/admin/people")).toEqual(["admin"]);
 		expect(rulesFor("/admin/settings")).toEqual(["admin"]);
 		expect(rulesFor("/admin/schedule/")).toEqual(["admin"]);
 	});
 
 	test("the rest of /admin admits event managers", () => {
-		for (const path of ["/admin", "/admin/event/abc123", "/admin/other"]) {
+		for (const path of [
+			"/admin",
+			"/admin/events",
+			"/admin/event/abc123",
+			"/admin/other",
+		]) {
 			expect(rulesFor(path)).toEqual(["admin", "eventManager"]);
 		}
 	});
@@ -140,13 +146,17 @@ describe("accessRedirect", () => {
 		}
 	});
 
-	test("admin schedule and settings keep event managers out", () => {
-		for (const path of ["/admin/schedule", "/admin/settings"]) {
+	test("admin schedule, people and settings send event managers to the student home", () => {
+		for (const path of [
+			"/admin/schedule",
+			"/admin/people",
+			"/admin/settings",
+		]) {
 			expect(destinations(path)).toEqual({
 				signedOut: "/",
 				revoked: "/unauthorized",
 				admin: null,
-				eventManager: "/admin",
+				eventManager: "/student",
 				student: "/student",
 			});
 		}
@@ -169,7 +179,7 @@ describe("accessRedirect", () => {
 			signedOut: null,
 			revoked: "/unauthorized",
 			admin: "/admin",
-			eventManager: "/admin",
+			eventManager: "/student",
 			student: "/student",
 		});
 	});

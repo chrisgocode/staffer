@@ -1,15 +1,15 @@
 "use client";
 
+import { EventDetailSkeleton } from "@/components/event-loading";
 import { useQuery } from "convex/react";
 import { ArrowLeft } from "lucide-react";
-import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
-import { AdminHeader } from "@/components/admin/admin-header";
-import { CreateEventDialog } from "@/components/admin/event/create-event-dialog";
-import { EditEventDialog } from "@/components/admin/event/edit-event-dialog";
-import { EventInfoCard } from "@/components/admin/event/event-info-card";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { EventFormSheet } from "@/components/admin/event/event-form-sheet";
+import { useSheetUrl } from "@/hooks/use-sheet-url";
+import { EventHeader } from "@/components/admin/event/event-header";
 import { EventSignupsCard } from "@/components/admin/event/event-signups-card";
-import { EventStatisticsCard } from "@/components/admin/event/event-statistics-card";
+import { RemoveSignupDialog } from "@/components/admin/event/remove-signup-dialog";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -21,7 +21,6 @@ import {
 	AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
 import { api } from "@/convex/_generated/api";
 import { useEventManagement } from "@/hooks/use-event-management";
 
@@ -34,16 +33,13 @@ export default function EventDetailPage() {
 
 	const event = events?.find((e) => e._id === routeParams.id);
 
-	const eventSignups =
-		useQuery(
-			api.signups.getEventSignups,
-			event ? { eventId: event._id } : "skip",
-		) ?? [];
+	const eventSignups = useQuery(
+		api.signups.getEventSignups,
+		event ? { eventId: event._id } : "skip",
+	);
 
-	const searchParams = useSearchParams();
-	const router = useRouter();
-	const [createDialogOpen, setCreateDialogOpen] = useState(false);
-	const editDialogOpen = searchParams.get("edit") === "1";
+	const { value, openSheet, closeSheet } = useSheetUrl("edit");
+	const editDialogOpen = value === "1";
 
 	const isLoading = user === undefined || events === undefined;
 
@@ -53,135 +49,66 @@ export default function EventDetailPage() {
 		showDeleteDialog,
 		setShowDeleteDialog,
 		handleApprove,
-		handleRemove,
+		handleApproveFitting,
 		confirmRemoveStudent,
 		handleDeleteEvent,
 	} = useEventManagement(event?._id);
 
-	if (isLoading) {
-		return (
-			<div className="min-h-screen bg-background">
-				<AdminHeader onCreateEvent={() => setCreateDialogOpen(true)} />
-				<main className="flex items-center justify-center min-h-[60vh]">
-					<div className="flex flex-col items-center justify-center">
-						<div className="scale-150 mb-4">
-							<Spinner />
-						</div>
-						<div className="text-center text-muted-foreground text-lg font-medium">
-							Loading event details...
-						</div>
-					</div>
-				</main>
-			</div>
-		);
-	}
+	if (isLoading) return <EventDetailSkeleton />;
 
 	if (!event) {
 		return (
-			<div className="min-h-screen bg-background">
-				<AdminHeader onCreateEvent={() => setCreateDialogOpen(true)} />
-				<main className="flex items-center justify-center min-h-[calc(100vh-4rem)]">
-					<div className="text-center">
-						<h2 className="text-2xl font-bold mb-2">Event Not Found</h2>
-						<p className="text-muted-foreground mb-4">
-							The event you&apos;re looking for doesn&apos;t exist.
-						</p>
-						<Button onClick={() => router.push("/admin")}>
+			<div className="flex min-h-[60vh] items-center justify-center text-center">
+				<div>
+					<h2 className="text-xl font-bold mb-2">Event Not Found</h2>
+					<p className="text-muted-foreground mb-4">
+						The event you&apos;re looking for doesn&apos;t exist.
+					</p>
+					<Button asChild>
+						<Link href="/admin/events">
 							<ArrowLeft className="h-4 w-4 mr-2" />
-							Back to Dashboard
-						</Button>
-					</div>
-				</main>
+							Back to Events
+						</Link>
+					</Button>
+				</div>
 			</div>
 		);
 	}
 
-	const signups = eventSignups;
-	const pendingSignups = signups.filter((s) => s.status === "PENDING");
-	const scheduledSignups = signups.filter((s) => s.status === "SCHEDULED");
-
-	const handleOpenEdit = () => {
-		router.push(`/admin/event/${routeParams.id}?edit=1`);
-	};
-
-	const handleCloseEdit = (open: boolean) => {
-		if (!open) {
-			router.push(`/admin/event/${routeParams.id}`);
-		}
-	};
+	if (eventSignups === undefined) return <EventDetailSkeleton />;
 
 	return (
-		<div className="min-h-screen bg-background">
-			<AdminHeader />
-			<main className="container mx-auto px-4 py-8">
-				<Button
-					variant="ghost"
-					onClick={() => router.push("/admin")}
-					className="mb-6"
-				>
-					<ArrowLeft className="h-4 w-4 mr-2" />
-					Back to Dashboard
-				</Button>
+		<div className="max-w-3xl space-y-6">
+			<Button variant="ghost" asChild className="-ml-3 min-h-11">
+				<Link href="/admin/events">
+					<ArrowLeft className="h-4 w-4" />
+					Events
+				</Link>
+			</Button>
 
-				<div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-					<div className="lg:col-span-2 space-y-6">
-						<EventInfoCard
-							event={event}
-							onEdit={handleOpenEdit}
-							onDelete={() => setShowDeleteDialog(true)}
-						/>
-
-						<EventSignupsCard
-							signups={signups}
-							eventStartTime={event.startTime}
-							eventEndTime={event.endTime}
-							onApprove={handleApprove}
-							onRemove={handleRemove}
-						/>
-					</div>
-
-					<div>
-						<EventStatisticsCard
-							totalSignups={signups.length}
-							pendingSignups={pendingSignups.length}
-							scheduledSignups={scheduledSignups.length}
-							spotsAvailable={event.spotsAvailable}
-						/>
-					</div>
-				</div>
-			</main>
-			<CreateEventDialog
-				open={createDialogOpen}
-				onOpenChange={setCreateDialogOpen}
-			/>
-			<EditEventDialog
+			<EventHeader
 				event={event}
-				open={editDialogOpen}
-				onOpenChange={handleCloseEdit}
+				signups={eventSignups}
+				onEdit={() => openSheet("1")}
+				onDelete={() => setShowDeleteDialog(true)}
 			/>
-			<AlertDialog
-				open={signupToRemove !== null}
-				onOpenChange={(open) => !open && setSignupToRemove(null)}
-			>
-				<AlertDialogContent>
-					<AlertDialogHeader>
-						<AlertDialogTitle>Remove Student</AlertDialogTitle>
-						<AlertDialogDescription>
-							Are you sure you want to remove this student from the event? This
-							action cannot be undone.
-						</AlertDialogDescription>
-					</AlertDialogHeader>
-					<AlertDialogFooter>
-						<AlertDialogCancel>Cancel</AlertDialogCancel>
-						<AlertDialogAction
-							onClick={() => confirmRemoveStudent(signups)}
-							className="bg-destructive hover:bg-destructive/90"
-						>
-							Remove Student
-						</AlertDialogAction>
-					</AlertDialogFooter>
-				</AlertDialogContent>
-			</AlertDialog>
+
+			<EventSignupsCard
+				signups={eventSignups}
+				eventDate={event.date}
+				eventStartTime={event.startTime}
+				eventEndTime={event.endTime}
+				openSpots={event.spotsAvailable}
+				onApprove={handleApprove}
+				onApproveFitting={handleApproveFitting}
+				onRemove={setSignupToRemove}
+			/>
+			{editDialogOpen && <EventFormSheet event={event} onClose={closeSheet} />}
+			<RemoveSignupDialog
+				signup={signupToRemove}
+				onCancel={() => setSignupToRemove(null)}
+				onConfirm={confirmRemoveStudent}
+			/>
 			<AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
 				<AlertDialogContent>
 					<AlertDialogHeader>

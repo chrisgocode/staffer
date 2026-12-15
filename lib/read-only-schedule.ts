@@ -71,16 +71,20 @@ export function initialScheduleDate(today: string, semester?: SemesterRange) {
 		: firstWeekday;
 }
 
+export type CoveredDate = { shiftId: string; date: string; userId: string; userName: string; isCurrentUser: boolean };
+
 export function shiftsForDate<T extends { dayOfWeek: number }>({
 	date,
 	semester,
 	shifts,
 	holidays,
+	coverage = [],
 }: {
 	date: string;
 	semester?: SemesterRange;
 	shifts: T[];
 	holidays: Holiday[];
+	coverage?: CoveredDate[];
 }) {
 	if (semester && (date < semester.startDate || date > semester.endDate)) {
 		return [];
@@ -94,5 +98,9 @@ export function shiftsForDate<T extends { dayOfWeek: number }>({
 		? 0
 		: new Date(`${date}T00:00:00Z`).getUTCDay() - 1;
 
-	return shifts.filter((shift) => shift.dayOfWeek === dayOfWeek);
+	return shifts.filter((shift) => shift.dayOfWeek === dayOfWeek).map((shift) => {
+		const swap = coverage.find((covered) => covered.date === date && "_id" in shift && covered.shiftId === shift._id);
+
+		return swap ? { ...shift, userId: swap.userId, userName: swap.userName, isCurrentUser: swap.isCurrentUser } : shift;
+	});
 }

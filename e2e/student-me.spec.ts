@@ -1,0 +1,64 @@
+import { seedClassSchedule } from "./convex";
+import { expect, expectMobileBasics, test } from "./fixtures";
+
+test("a student sees their parsed classes and copies the calendar feed URL", async ({
+	signIn,
+}) => {
+	const student = await signIn("student");
+	const { page } = student;
+
+	await seedClassSchedule(student.email, [
+		{ days: "MoWe", startTime: "10:10 am", endTime: "11:00 am", dates: "9/2 - 12/17" },
+		{ days: "TuTh", startTime: "2:00 pm", endTime: "3:15 pm", dates: "9/2 - 12/17" },
+	]);
+
+	await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+	await page.goto("/student/settings");
+
+	const classes = page.getByRole("list", { name: "Classes" });
+
+	await expect(classes.getByRole("listitem")).toHaveText([
+		/Mon, Wed.*10:10 AM – 11:00 AM/,
+		/Tue, Thu.*2:00 PM – 3:15 PM/,
+	]);
+
+	await expectMobileBasics(page);
+
+	await page.getByRole("button", { name: /^Tue/ }).click();
+	await page.getByRole("button", { name: "Add block" }).click();
+	await expect(page.getByText("Unsaved changes to Tuesday")).toBeVisible();
+	await expectMobileBasics(page);
+
+	await page.getByRole("button", { name: "Copy link" }).click();
+	await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
+	await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
+	await expect(page.getByRole("button", { name: "Copy link" })).toBeVisible();
+
+	const copied = await page.evaluate(() => navigator.clipboard.readText());
+
+	expect(copied).toMatch(/\/calendar\/[^/]+\.ics$/);
+	await expect(page.getByRole("link", { name: "Subscribe" })).toHaveAttribute(
+		"href",
+		copied.replace(/^https?:/, "webcal:"),
+	);
+});
+
+test("a student makes a new calendar link and sees it confirmed in place", async ({ signIn }) => {
+	const { page } = await signIn("student");
+
+	await page.goto("/student/settings#calendar");
+
+	const link = page.getByText(/\/calendar\/[^/]+\.ics$/);
+	const oldLink = await link.textContent();
+
+	await page.getByText("Calendar privacy and link replacement").click();
+	await page.getByRole("button", { name: "New link" }).click();
+	await page.getByRole("button", { name: "Make new link" }).click();
+
+	await expect(page.getByRole("button", { name: "New link made" })).toBeVisible();
+	await expect(page.getByText("Your old link stopped working. Subscribe again with the link above.")).toBeVisible();
+	await expect(link).not.toHaveText(oldLink ?? "");
+	await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
+	await expectMobileBasics(page);
+	await expect(page.getByRole("button", { name: "New link", exact: true })).toBeVisible();
+});

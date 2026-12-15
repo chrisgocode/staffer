@@ -1,11 +1,14 @@
-import { GripVertical } from "lucide-react";
+import { GripVertical, Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { testIds } from "@/lib/test-ids";
 import type { Shift, StaffMember } from "@/lib/types";
 
 interface StaffSidebarProps {
+	comparisons: ReadonlyMap<string, string>;
 	staffMembers: StaffMember[];
 	shifts: Shift[];
-	onDragStart: (staff: StaffMember) => void;
-	onDragEnd: () => void;
+	onPointerDown: (e: React.PointerEvent<HTMLElement>, staff: StaffMember) => void;
+	onAddShift: (staff: StaffMember) => void;
 }
 
 function calculateStaffHours(userId: string, shifts: Shift[]): number {
@@ -59,10 +62,11 @@ function calculateStaffHours(userId: string, shifts: Shift[]): number {
 }
 
 export function StaffSidebar({
+	comparisons,
 	staffMembers,
 	shifts,
-	onDragStart,
-	onDragEnd,
+	onPointerDown,
+	onAddShift,
 }: StaffSidebarProps) {
 	return (
 		<div className="space-y-2">
@@ -76,23 +80,32 @@ export function StaffSidebar({
 					return (
 						<div
 							key={staff._id}
-							draggable
-							onDragStart={(e) => {
-								onDragStart(staff);
-								e.dataTransfer.effectAllowed = "copy";
-							}}
-							onDragEnd={onDragEnd}
-							className={`flex items-center gap-2 p-3 rounded-lg border ${staff.color} cursor-grab active:cursor-grabbing hover:scale-[1.02] transition-transform`}
+							data-testid={testIds.staffMember}
+							onPointerDown={(e) => onPointerDown(e, staff)}
+							className={`flex touch-none select-none items-center gap-2 p-3 rounded-lg border ${staff.color} cursor-grab active:cursor-grabbing motion-safe:hover:scale-[1.02] motion-safe:transition-transform`}
 						>
 							<GripVertical className="h-4 w-4 text-muted-foreground" />
-							<div className="flex-1">
+							<div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
 								<div className="text-sm font-medium">{staff.name}</div>
 								<div className="text-xs text-muted-foreground">
 									{hours === 0
 										? "No shifts"
 										: `${hours} hour${hours !== 1 ? "s" : ""}`}
 								</div>
+								{comparisons.has(staff._id) && (
+									<p className="text-xs text-muted-foreground">{comparisons.get(staff._id)}</p>
+								)}
 							</div>
+							<Button
+								variant="ghost"
+								size="icon"
+								className="size-11 shrink-0"
+								aria-label={`Add a shift for ${staff.name}`}
+								onPointerDown={(e) => e.stopPropagation()}
+								onClick={() => onAddShift(staff)}
+							>
+								<Plus className="size-4" />
+							</Button>
 						</div>
 					);
 				})}

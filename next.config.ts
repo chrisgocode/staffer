@@ -1,6 +1,21 @@
+import { execFileSync } from "node:child_process";
 import type { NextConfig } from "next";
 
+const builtCommit = () => {
+  try {
+    return execFileSync("git", ["rev-parse", "HEAD"], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+  } catch {
+    return process.env.GITHUB_SHA ?? "";
+  }
+};
+
 const nextConfig: NextConfig = {
+  env: {
+    NEXT_PUBLIC_APP_VERSION: process.env.NEXT_PUBLIC_APP_VERSION ?? builtCommit(),
+  },
   images: {
     unoptimized: true,
     remotePatterns: [
@@ -15,6 +30,7 @@ const nextConfig: NextConfig = {
     ],
   },
   typedRoutes: true,
+  devIndicators: false,
 };
 
 export default nextConfig;

@@ -76,6 +76,7 @@
     "tailwind-merge": "^3.7.3",
     "tailwindcss-animate": "^1.0.7",
     "vaul": "^1.1.2",
+    "web-push": "4.0.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
@@ -89,6 +90,7 @@
     "@types/node": "^26",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/web-push": "^3.6.4",
     "convex-test": "0.0.76",
     "eslint-plugin-react-you-might-not-need-an-effect": "1.4.0",
     "eslint-plugin-slop": "0.1.3",

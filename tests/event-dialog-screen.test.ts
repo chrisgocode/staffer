@@ -6,10 +6,24 @@ import {
 	eventDialogTransition,
 	eventDialogView,
 	initialEventDialogState,
+	eventTimeOptions,
 } from "../lib/event-dialog-mode";
 
 const student = { isStudent: true, hasSignup: false };
 const studentWithSignup = { isStudent: true, hasSignup: true };
+
+const studentWithScheduledSignup = {
+	isStudent: true,
+	hasSignup: true,
+	signupStatus: "SCHEDULED",
+} as const;
+
+const studentWithPendingSignup = {
+	isStudent: true,
+	hasSignup: true,
+	signupStatus: "PENDING",
+} as const;
+
 const staffMember = { isStudent: false, hasSignup: true };
 
 const openEvent = { startTime: "10:00", endTime: "14:00", spotsAvailable: 3 };
@@ -26,15 +40,13 @@ function fillSlot(index: number, startTime: string, endTime: string) {
 	] satisfies EventDialogAction[];
 }
 
-const editedWithTwoSlots = run(
-	{
-		type: "editPressed",
-		signupTimeslots: [
-			{ startTime: "10:00", endTime: "11:00" },
-			{ startTime: "12:00", endTime: "13:00" },
-		],
-	},
-);
+const editedWithTwoSlots = run({
+	type: "editPressed",
+	signupTimeslots: [
+		{ startTime: "10:00", endTime: "11:00" },
+		{ startTime: "12:00", endTime: "13:00" },
+	],
+});
 
 describe("a fresh event dialog", () => {
 	test("has no signup action and one empty timeslot in the draft", () => {
@@ -57,15 +69,13 @@ describe("the mode each viewer sees", () => {
 	});
 
 	test("a student with a signup is looking at their signup", () => {
-		expect(eventDialogView(run(), studentWithSignup, openEvent).mode).toBe(
-			"viewSignup",
-		);
+		expect(eventDialogView(run(), studentWithSignup, openEvent).mode).toBe("viewSignup");
 	});
 
 	test("a student editing their signup is in edit mode", () => {
-		expect(
-			eventDialogView(editedWithTwoSlots, studentWithSignup, openEvent).mode,
-		).toBe("edit");
+		expect(eventDialogView(editedWithTwoSlots, studentWithSignup, openEvent).mode).toBe(
+			"edit",
+		);
 	});
 
 	test("a student who pressed Cancel Signup is asked to confirm", () => {
@@ -134,6 +144,37 @@ describe("what the dialog shows in each mode", () => {
 			submitLabel: "Update Signup",
 			submitEnabled: true,
 		});
+	});
+
+	test("editing a scheduled signup warns that saving requests approval again", () => {
+		expect(
+			eventDialogView(editedWithTwoSlots, studentWithScheduledSignup, openEvent),
+		).toMatchObject({
+			reapprovalWarning:
+				"You are scheduled for this event. Changing your times sends your signup back for approval and gives up your spot until an admin confirms it again.",
+			submitLabel: "Update and Request Approval",
+		});
+	});
+
+	test("editing a pending signup has no warning and keeps the plain update button", () => {
+		expect(
+			eventDialogView(editedWithTwoSlots, studentWithPendingSignup, openEvent),
+		).toMatchObject({
+			reapprovalWarning: null,
+			submitLabel: "Update Signup",
+		});
+	});
+
+	test("a scheduled signup shows no warning until the student starts editing", () => {
+		for (const state of [run(), run({ type: "cancelSignupPressed" })]) {
+			expect(
+				eventDialogView(state, studentWithScheduledSignup, openEvent).reapprovalWarning,
+			).toBeNull();
+		}
+	});
+
+	test("signing up shows no warning", () => {
+		expect(eventDialogView(run(), student, openEvent).reapprovalWarning).toBeNull();
 	});
 
 	test("confirming a cancellation keeps the summary and asks 'Are you sure?'", () => {
@@ -213,26 +254,19 @@ describe("editing a signup", () => {
 
 describe("cancelling a signup", () => {
 	test("pressing Cancel Signup asks for confirmation first", () => {
-		expect(run({ type: "cancelSignupPressed" }).signupAction).toBe(
-			"confirmCancel",
-		);
+		expect(run({ type: "cancelSignupPressed" }).signupAction).toBe("confirmCancel");
 	});
 
 	test("once the cancellation goes through, the dialog starts over", () => {
-		expect(
-			run({ type: "cancelSignupPressed" }, { type: "cancelConfirmed" }),
-		).toEqual(initialEventDialogState());
+		expect(run({ type: "cancelSignupPressed" }, { type: "cancelConfirmed" })).toEqual(
+			initialEventDialogState(),
+		);
 	});
 
 	test("a failed cancellation returns to looking at the signup", () => {
-		const state = run(
-			{ type: "cancelSignupPressed" },
-			{ type: "cancelFailed" },
-		);
+		const state = run({ type: "cancelSignupPressed" }, { type: "cancelFailed" });
 
-		expect(eventDialogView(state, studentWithSignup, openEvent).mode).toBe(
-			"viewSignup",
-		);
+		expect(eventDialogView(state, studentWithSignup, openEvent).mode).toBe("viewSignup");
 	});
 });
 
@@ -262,9 +296,7 @@ function times(state: EventDialogState) {
 
 describe("changing the timeslot draft", () => {
 	test("sets the start and end of one timeslot", () => {
-		expect(times(run(...fillSlot(0, "10:30", "12:00")))).toEqual([
-			["10:30", "12:00"],
-		]);
+		expect(times(run(...fillSlot(0, "10:30", "12:00")))).toEqual([["10:30", "12:00"]]);
 	});
 
 	test("a second timeslot can be added", () => {
@@ -339,9 +371,7 @@ describe("what submitting does", () => {
 	});
 
 	test("a student looking at their signup can't submit anything", () => {
-		expect(
-			eventDialogSubmission(run(), studentWithSignup, openEvent),
-		).toBeNull();
+		expect(eventDialogSubmission(run(), studentWithSignup, openEvent)).toBeNull();
 	});
 
 	test("a full event blocks a new sign up", () => {
@@ -374,14 +404,17 @@ describe("what submitting does", () => {
 		});
 	});
 
-	test("a half-filled timeslot is left out", () => {
-		const state = run(
-			{ type: "timeslotChanged", index: 0, field: "startTime", value: "10:00" },
-		);
+	test("an incomplete specific time cannot silently request the whole event", () => {
+		const state = run({
+			type: "timeslotChanged",
+			index: 0,
+			field: "startTime",
+			value: "10:00",
+		});
 
 		expect(eventDialogSubmission(state, student, openEvent)).toEqual({
-			kind: "signUp",
-			timeslots: [{ startTime: "10:00", endTime: "14:00" }],
+			kind: "blocked",
+			problem: "invalidTimeRange",
 		});
 	});
 
@@ -468,5 +501,37 @@ describe("what submitting does", () => {
 		expect(eventDialogSubmission(state, student, openEvent)).toMatchObject({
 			kind: "signUp",
 		});
+	});
+});
+
+test("specific time options use quarter hours inside the event", () => {
+	expect(eventTimeOptions({ startTime: "10:04", endTime: "10:55" })).toEqual([
+		"10:15",
+		"10:30",
+		"10:45",
+	]);
+});
+
+test("specific times survive a rejected request and switching to whole event", () => {
+	const draft = run(
+		{ type: "chooseAvailability", specific: true },
+		...fillSlot(0, "11:00", "11:45"),
+		{ type: "saveStarted" },
+		{ type: "saveRejected" },
+	);
+
+	expect(eventDialogSubmission(draft, student, openEvent)).toEqual({
+		kind: "signUp",
+		timeslots: [{ startTime: "11:00", endTime: "11:45" }],
+	});
+
+	const whole = eventDialogTransition(draft, {
+		type: "chooseAvailability",
+		specific: false,
+	});
+
+	expect(eventDialogSubmission(whole, student, openEvent)).toEqual({
+		kind: "signUp",
+		timeslots: [{ startTime: "10:00", endTime: "14:00" }],
 	});
 });

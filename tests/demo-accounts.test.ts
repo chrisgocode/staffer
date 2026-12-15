@@ -177,7 +177,7 @@ describe("seedDemoAccounts", () => {
 
 		expect(data.events.length).toBeGreaterThanOrEqual(3);
 		expect(data.signups.length).toBeGreaterThanOrEqual(2);
-		expect(data.schedules).toMatchObject([{ isActive: true }]);
+		expect(data.schedules).toMatchObject([{ status: "PUBLISHED" }]);
 		expect(data.shifts.length).toBeGreaterThanOrEqual(2);
 
 		for (const event of data.events) {

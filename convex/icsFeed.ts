@@ -61,11 +61,19 @@ export function generateICS(items: FeedItem[], holidays: Holiday[]): string {
 
 	const lines = [
 		...CALENDAR_HEADER,
-		...items.flatMap((item) =>
-			item.type === "event"
-				? eventSignupVEvents(item)
-				: weeklyShiftVEvent(item, holidays),
-		),
+		...items.flatMap((item) => {
+			if (item.type === "event") return eventSignupVEvents(item);
+
+			if (item.type === "shift") return weeklyShiftVEvent(item, holidays);
+
+			return confirmedVEvent([
+				`UID:${item.requestId}@nc-events-coverage`,
+				`DTSTAMP:${formatICSUtc(item.updatedAt)}`,
+				...newYorkTimeRange(item.date, item),
+				"SUMMARY:Staff Shift - Coverage",
+				"LOCATION:Newbury Center",
+			]);
+		}),
 		...substitutionDayVEvents(weeklyShifts, holidays),
 		"END:VCALENDAR",
 	];
@@ -100,14 +108,13 @@ function weeklyShiftVEvent(shift: WeeklyShift, holidays: Holiday[]): string[] {
 			),
 		);
 
-	const skippedDates = holidays.flatMap(({ date }) => {
+	const skippedDates = [...new Set([...holidays.map((holiday) => holiday.date), ...shift.coveredDates])].filter((date) => {
 		const holidayDate = parseISODateLocal(date);
 
-		const fallsOnThisShift =
+		return (
 			isWithinSemester(holidayDate, shift) &&
-			mondayBasedWeekday(holidayDate) === shift.dayOfWeek;
-
-		return fallsOnThisShift ? [date] : [];
+			mondayBasedWeekday(holidayDate) === shift.dayOfWeek
+		);
 	});
 
 	return confirmedVEvent([
@@ -140,7 +147,7 @@ function substitutionDayVEvents(
 		.flatMap((substitution) =>
 			mondayShifts
 				.filter((shift) =>
-					isWithinSemester(parseISODateLocal(substitution.date), shift),
+					!shift.coveredDates.includes(substitution.date) && isWithinSemester(parseISODateLocal(substitution.date), shift),
 				)
 				.flatMap((shift) =>
 					confirmedVEvent([

@@ -98,9 +98,9 @@ export const Dropzone = ({
         variant="outline"
         {...getRootProps()}
       >
-        <input {...getInputProps()} disabled={disabled} />
         {children}
       </Button>
+      <input {...getInputProps()} disabled={disabled} />
     </DropzoneContext.Provider>
   );
 };

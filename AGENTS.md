@@ -17,3 +17,17 @@ Three test seams (Convex functions, screen logic modules, browser smoke), the re
 ### Domain docs
 
 Single-context: one `GLOSSARY.md` and one `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+### UI screenshot evidence
+
+Every UI change requires screenshot evidence in the PR description. Capture the running app with realistic test data on phone (375×667) and desktop (1280×800). Show before and after at matching sizes for changed screens, and show each new screen and materially different state. Include error and empty states when changed.
+
+Keep screenshots out of Git. Save PNGs in a temporary directory and attach them directly to GitHub. Use a GitHub CLI version that lists `--attach` in `gh pr edit --help`. In the full PR body, use labeled tables under Evidence with Markdown images such as `![Phone before](./before.png)`. From the directory containing the files, run:
+
+```sh
+gh pr edit "$PR" --repo chrisgocode/staffer --body-file body.md --attach ./before.png --attach ./after.png
+```
+
+Use the same paths in Markdown and the flags so GitHub CLI replaces the links in place. Attach up to 50 files per command. For additional batches, start from the latest published body to preserve uploaded URLs. If the CLI lacks attachment support, drag the files into the GitHub PR editor.
+
+Inspect the captures, verify every attachment URL and read back the PR body before handing it over. Check for local paths even if only some uploads failed. Refresh screenshots when the UI changes. Test results supplement screenshots. If capture or publication fails, report the blocker and keep the PR pending until the evidence is available.

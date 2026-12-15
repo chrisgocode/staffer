@@ -24,6 +24,14 @@ const jwks = JSON.stringify({
 	keys: [{ use: "sig", ...publicKey.export({ format: "jwk" }) }],
 });
 
+const vapid = generateKeyPairSync("ec", { namedCurve: "prime256v1" }).privateKey.export({ format: "jwk" });
+
+const vapidPublicKey = Buffer.concat([
+	Buffer.from([4]),
+	Buffer.from(vapid.x ?? "", "base64url"),
+	Buffer.from(vapid.y ?? "", "base64url"),
+]).toString("base64url");
+
 const directory = mkdtempSync(join(tmpdir(), "e2e-env-"));
 const envFile = join(directory, ".env");
 
@@ -37,6 +45,8 @@ writeFileSync(
 		`SITE_URL=${siteUrl}`,
 		`JWT_PRIVATE_KEY="${pem.trimEnd().replaceAll("\n", " ")}"`,
 		`JWKS='${jwks}'`,
+		`VAPID_PUBLIC_KEY=${vapidPublicKey}`,
+		`VAPID_PRIVATE_KEY=${vapid.d ?? ""}`,
 	].join("\n"),
 );
 

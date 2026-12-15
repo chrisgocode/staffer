@@ -26,3 +26,15 @@ export const scheduleValidator = v.object({
 		),
 	),
 });
+
+export const scheduleStatusValidator = v.union(
+	v.literal("DRAFT"),
+	v.literal("PUBLISHED"),
+	v.literal("SUPERSEDED"),
+);
+
+export const checklistStepValidator = v.union(
+	v.literal("schedule"),
+	v.literal("preferences"),
+	v.literal("calendar"),
+);

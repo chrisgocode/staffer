@@ -19,6 +19,10 @@ export function formatTime(time: string) {
 	return `${displayHour}:${minutes} ${ampm}`;
 }
 
+export function formatTimeRange(startTime: string, endTime: string) {
+	return `${formatTime(startTime)} – ${formatTime(endTime)}`;
+}
+
 export function parseLocalDate(dateStr: string) {
 	const [y, m, d] = dateStr.split("-").map((v) => Number.parseInt(v));
 

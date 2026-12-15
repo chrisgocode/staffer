@@ -51,14 +51,14 @@ export function BlockedTimeOverlay({
 					const label = isPreference ? "Preference" : "Class Time";
 
 					const bgColor = isPreference
-						? "bg-amber-500/20 bg-stripe-pattern"
-						: "bg-red-500/20 bg-stripe-pattern";
+						? "bg-warn/20 bg-stripe-pattern"
+						: "bg-danger/20 bg-stripe-pattern";
 
 					const borderColor = isPreference
-						? "border-amber-400/50"
-						: "border-red-400/50";
+						? "border-warn/50"
+						: "border-danger/50";
 
-					const textColor = isPreference ? "text-amber-700" : "text-red-600";
+					const textColor = isPreference ? "text-warn" : "text-danger";
 
 					return (
 						<div
@@ -71,7 +71,7 @@ export function BlockedTimeOverlay({
 						>
 							<div className="flex items-center justify-center h-full">
 								<span
-									className={`text-xs font-semibold ${textColor} bg-white/80 px-2 py-1 rounded`}
+									className={`text-xs font-semibold ${textColor} bg-surface/80 px-2 py-1 rounded-sm`}
 								>
 									{label}
 								</span>
