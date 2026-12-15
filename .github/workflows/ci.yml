@@ -18,8 +18,8 @@ jobs:
       contents: read
       pull-requests: read
     outputs:
-      unit: ${{ steps.filter.outputs.unit }}
-      e2e: ${{ steps.filter.outputs.e2e }}
+      unit: ${{ startsWith(github.head_ref, 'release-please--') || steps.filter.outputs.unit == 'true' }}
+      e2e: ${{ startsWith(github.head_ref, 'release-please--') || steps.filter.outputs.e2e == 'true' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: github.event_name == 'push'
