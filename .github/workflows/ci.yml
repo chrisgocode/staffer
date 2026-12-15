@@ -118,6 +118,13 @@ jobs:
       - name: Start local Convex backend
         run: |
           nohup bunx convex dev --typecheck disable --tail-logs always > "$RUNNER_TEMP/convex.log" 2>&1 &
+
+      # Install while Convex starts. Downloading the shell takes less time
+      # than backend startup and avoids a cache upload on lockfile changes.
+      - run: bunx playwright install --only-shell chromium
+
+      - name: Wait for local Convex
+        run: |
           for _ in $(seq 1 240); do
             grep -q "Convex functions ready" "$RUNNER_TEMP/convex.log" && exit 0
             sleep 0.5
@@ -127,16 +134,6 @@ jobs:
 
       - name: Configure the backend for browser tests (E2E_TEST and the mock Google issuer)
         run: bun scripts/setup-e2e-convex-env.ts
-
-      - name: Cache Playwright browsers
-        id: playwright-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-shell-${{ runner.os }}-${{ hashFiles('bun.lock') }}
-      - name: Install Playwright headless shell
-        if: steps.playwright-cache.outputs.cache-hit != 'true'
-        run: bunx playwright install --only-shell chromium
 
       - name: Build the app the way production serves it
         run: bunx opennextjs-cloudflare build

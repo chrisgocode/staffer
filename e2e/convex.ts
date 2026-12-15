@@ -1,12 +1,20 @@
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
+import { readFileSync } from "node:fs";
 import { config } from "dotenv";
 import { z } from "zod";
 import { localConvexEnv } from "../scripts/local-convex-env";
 
 config({ path: ".env.local", quiet: true });
 
-const run = promisify(execFile);
+const deploymentConfig = z.object({
+	deploymentName: z.string(),
+	ports: z.object({ cloud: z.number().int().min(1).max(65535) }),
+	adminKey: z.string().min(1),
+});
+
+const mutationResult = z.discriminatedUnion("status", [
+	z.object({ status: z.literal("success"), value: z.unknown() }),
+	z.object({ status: z.literal("error"), errorMessage: z.string() }),
+]);
 
 export type AccessGrant = {
 	role: "ADMIN" | "STUDENT";
@@ -26,17 +34,35 @@ type ConvexArgs = Record<
 >;
 
 async function convexRun(functionName: string, args: ConvexArgs) {
-	const { stdout } = await run(
-		"bunx",
-		["convex", "run", functionName, JSON.stringify(args)],
-		{ env: localConvexEnv(process.env) },
+	const env = localConvexEnv(process.env);
+
+	const { deploymentName, ports, adminKey } = deploymentConfig.parse(
+		JSON.parse(readFileSync(".convex/local/default/config.json", "utf8")),
 	);
 
-	return stdout;
+	if (env.CONVEX_DEPLOYMENT?.split(":")[1] !== deploymentName) {
+		throw new Error("Browser tests require the project's local Convex deployment");
+	}
+
+	const response = await fetch(`http://127.0.0.1:${ports.cloud}/api/mutation`, {
+		method: "POST",
+		redirect: "error",
+		headers: {
+			Authorization: `Convex ${adminKey}`,
+			"Content-Type": "application/json",
+		},
+		body: JSON.stringify({ path: functionName, args: [args], format: "convex_encoded_json" }),
+	});
+
+	const result = mutationResult.parse(await response.json());
+
+	if (result.status === "error") throw new Error(result.errorMessage);
+
+	return result.value;
 }
 
 async function convexRunForString(functionName: string, args: ConvexArgs) {
-	return z.string().parse(JSON.parse(await convexRun(functionName, args)));
+	return z.string().parse(await convexRun(functionName, args));
 }
 
 export async function seedAccessGrant(email: string, grant: AccessGrant) {
