@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.0.0](https://github.com/chrisgocode/staffer/compare/v0.3.0...v1.0.0) (2026-12-15)
+
+
+### Features
+
+* Pocket+ redesign for students, event managers and admins ([#225](https://github.com/chrisgocode/staffer/issues/225)) ([394368e](https://github.com/chrisgocode/staffer/commit/394368e56e7d2d396276ca4b923ed71e4a403a87))
+
+
+### Dependencies
+
+* bump actions/setup-node ([#160](https://github.com/chrisgocode/staffer/issues/160)) ([c357e37](https://github.com/chrisgocode/staffer/commit/c357e379a4d273c272420fc90ecb92f7b8352b5a))
+* bump the holiday-scraper-minor-and-patch group ([#161](https://github.com/chrisgocode/staffer/issues/161)) ([1d517b6](https://github.com/chrisgocode/staffer/commit/1d517b6376f3916d6cc9a79e3faea923f3a760ea))
+* bump the minor-and-patch group across 1 directory with 38 updates ([#263](https://github.com/chrisgocode/staffer/issues/263)) ([d669b5d](https://github.com/chrisgocode/staffer/commit/d669b5d49257638ef4366c47325e7bf61542cd5f))
+
 ## [0.3.0](https://github.com/chrisgocode/staffer/compare/v0.2.4...v0.3.0) (2026-12-15)
 
 
