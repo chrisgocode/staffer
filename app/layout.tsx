@@ -7,6 +7,7 @@ import "./globals.css";
 import { ConvexAuthNextjsServerProvider } from "@convex-dev/auth/nextjs/server";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import ConvexClientProvider from "@/components/ConvexClientProvider";
+import { NewVersionNotice } from "@/components/new-version-notice";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import themeColors from "@/lib/theme-colors.json";
 
@@ -62,6 +63,9 @@ export default function RootLayout({
 						</ThemeProvider>
 					</ConvexClientProvider>
 					<Toaster />
+					{process.env.NEXT_PUBLIC_APP_VERSION && (
+						<NewVersionNotice currentVersion={process.env.NEXT_PUBLIC_APP_VERSION} />
+					)}
 					<Analytics />
 					<SpeedInsights />
 				</body>
