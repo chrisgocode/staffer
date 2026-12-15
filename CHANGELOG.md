@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.1](https://github.com/chrisgocode/staffer/compare/v1.0.0...v1.0.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **schedule:** serve class schedule PDFs only to their signed-in owner ([#278](https://github.com/chrisgocode/staffer/issues/278)) ([b32a0f1](https://github.com/chrisgocode/staffer/commit/b32a0f14c5ee09a40c25a86685c5c63df6e08c47))
+
 ## [1.0.0](https://github.com/chrisgocode/staffer/compare/v0.3.0...v1.0.0) (2026-12-15)
 
 
