@@ -115,3 +115,16 @@ Browser tests are a thin smoke layer: a few real flows, not a place for rules.
 On pull requests limited to top-level `lib/*.ts` and `tests/*.test.ts` files, CI uses Bun's build metadata to find tests that import a changed module directly or transitively. It runs those files with coverage and labels the summary as partial. The Convex harness loads functions dynamically, so any module used by a Convex entry point triggers the full suite. Unmatched files, other changes, selection errors, release PRs and pushes to main also use the full suite when the unit job runs.
 
 Run `bun run test:coverage` locally for the full report. When a test reads a file outside the import graph, include that file in the unit paths in the CI workflow and keep it out of targeted selection.
+
+## Browser test shards in CI
+
+CI runs the browser tests on four runners. `scripts/e2e-shards.ts` gives each runner a share of the tests by their recorded run time in `e2e/durations.json`, so the runners finish together. Tests in a `describe` block stay on one runner. A test with no recorded time counts as the median, so new tests run without any setup. The planning test checks that every test runs on exactly one runner.
+
+Refresh the durations when a runner regularly finishes well after the others. Each passing CI runner uploads an `e2e-durations-N` artifact. Download them from a full run on `main`, record them, and commit the result:
+
+```sh
+gh run download <run-id> --repo chrisgocode/staffer --pattern 'e2e-durations-*' --dir /tmp/e2e-durations
+bun scripts/e2e-shards.ts record /tmp/e2e-durations/*/durations.json
+```
+
+Record CI durations, not local ones: the local dev server runs about twice as slowly and in different proportions.

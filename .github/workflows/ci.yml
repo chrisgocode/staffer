@@ -160,6 +160,11 @@ jobs:
       # than backend startup and avoids a cache upload on lockfile changes.
       - run: bunx playwright install --only-shell chromium
 
+      # Split by the durations in e2e/durations.json so shards finish together.
+      # Every runner computes the same plan, and each test lands in one shard.
+      - name: Pick this shard's tests
+        run: bun scripts/e2e-shards.ts plan ${{ matrix.shard }} ${{ strategy.job-total }} > "$RUNNER_TEMP/shard-tests.txt"
+
       - name: Wait for local Convex
         run: |
           for _ in $(seq 1 240); do
@@ -175,7 +180,15 @@ jobs:
       - name: Build the app the way production serves it
         run: bunx opennextjs-cloudflare build
 
-      - run: bun run test:e2e --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+      - run: bun run test:e2e --test-list "$RUNNER_TEMP/shard-tests.txt"
+
+      - name: Upload test durations
+        if: success()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-durations-${{ matrix.shard }}
+          path: test-results/durations.json
+          retention-days: 14
 
       - name: Upload Playwright report, traces and Convex log
         if: failure()
