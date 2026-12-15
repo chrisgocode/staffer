@@ -1,15 +1,5 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
-import { z } from "zod";
-
-const PLUGIN = resolve(import.meta.dir, "../lint/staffer-plugin.mts");
-const OXLINT = resolve(import.meta.dir, "../node_modules/.bin/oxlint");
-
-const oxlintReport = z.object({
-	diagnostics: z.array(z.object({ message: z.string() })),
-});
+import { describe, expect, test } from "bun:test";
+import { lintFixtures } from "./support/lint-fixtures";
 
 const NO_COMMENTS_MESSAGE =
 	"Remove this comment. Make the code say it instead: rename, extract a well-named function or constant, or simplify.";
@@ -38,41 +28,10 @@ const allowed = {
 	"URL inside a string": 'export const docs = "https://example.com/a//b";',
 };
 
-let dir: string;
-
-beforeAll(() => {
-	dir = mkdtempSync(join(tmpdir(), "no-comments-"));
-	writeFileSync(
-		join(dir, ".oxlintrc.json"),
-		JSON.stringify({
-			categories: { correctness: "off" },
-			jsPlugins: [PLUGIN],
-			rules: { "staffer/no-comments": "error" },
-		}),
-	);
-});
-
-afterAll(() => {
-	rmSync(dir, { recursive: true, force: true });
-});
-
-function lint(code: string): string[] {
-	const file = join(dir, `${crypto.randomUUID()}.ts`);
-	writeFileSync(file, code);
-
-	const result = Bun.spawnSync([
-		OXLINT,
-		"-c",
-		join(dir, ".oxlintrc.json"),
-		"--format",
-		"json",
-		file,
-	]);
-
-	const report = oxlintReport.parse(JSON.parse(result.stdout.toString()));
-
-	return report.diagnostics.map((diagnostic) => diagnostic.message);
-}
+const lint = lintFixtures("staffer/no-comments", [
+	...Object.values(flagged),
+	...Object.values(allowed),
+]);
 
 describe("staffer/no-comments", () => {
 	test.each(Object.entries(flagged))("flags a %s", (_, code) => {
