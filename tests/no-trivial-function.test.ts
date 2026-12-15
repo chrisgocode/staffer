@@ -1,15 +1,5 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
-import { z } from "zod";
-
-const PLUGIN = resolve(import.meta.dir, "../lint/staffer-plugin.mts");
-const OXLINT = resolve(import.meta.dir, "../node_modules/.bin/oxlint");
-
-const oxlintReport = z.object({
-	diagnostics: z.array(z.object({ message: z.string() })),
-});
+import { describe, expect, test } from "bun:test";
+import { lintFixtures } from "./support/lint-fixtures";
 
 const flagged = {
 	isRecord:
@@ -35,41 +25,10 @@ const allowed = {
 	"nullish coalescing": "export const orNull = (value: unknown) => value ?? null;",
 };
 
-let dir: string;
-
-beforeAll(() => {
-	dir = mkdtempSync(join(tmpdir(), "no-trivial-function-"));
-	writeFileSync(
-		join(dir, ".oxlintrc.json"),
-		JSON.stringify({
-			categories: { correctness: "off" },
-			jsPlugins: [PLUGIN],
-			rules: { "staffer/no-trivial-function": "error" },
-		}),
-	);
-});
-
-afterAll(() => {
-	rmSync(dir, { recursive: true, force: true });
-});
-
-function lint(code: string): string[] {
-	const file = join(dir, `${crypto.randomUUID()}.ts`);
-	writeFileSync(file, code);
-
-	const result = Bun.spawnSync([
-		OXLINT,
-		"-c",
-		join(dir, ".oxlintrc.json"),
-		"--format",
-		"json",
-		file,
-	]);
-
-	const report = oxlintReport.parse(JSON.parse(result.stdout.toString()));
-
-	return report.diagnostics.map((diagnostic) => diagnostic.message);
-}
+const lint = lintFixtures("staffer/no-trivial-function", [
+	...Object.values(flagged),
+	...Object.values(allowed),
+]);
 
 describe("staffer/no-trivial-function", () => {
 	test.each(Object.entries(flagged))("flags %s", (name, code) => {

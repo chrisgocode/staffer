@@ -14,7 +14,14 @@ export default defineConfig({
 	forbidOnly: inCi,
 	retries: inCi ? 2 : 0,
 	failOnFlakyTests: inCi,
-	reporter: inCi ? [["github"], ["list"], ["html", { open: "never" }]] : "list",
+	reporter: inCi
+		? [
+			["github"],
+			["list"],
+			["html", { open: "never" }],
+			["json", { outputFile: "test-results/durations.json" }],
+		]
+		: "list",
 	use: {
 		baseURL,
 		trace: "on-first-retry",

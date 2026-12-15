@@ -1,4 +1,5 @@
 import { appendFileSync } from "node:fs";
+import { pullRequestTests } from "./affected-tests";
 
 const COVERAGE_DIR = "coverage";
 const SOURCE_GLOB = "{convex,lib}/**/*.{ts,tsx}";
@@ -59,11 +60,17 @@ export function reportFailure(reason: string): string {
 }
 
 if (import.meta.main) {
+	const selected = process.env.SELECT_AFFECTED_TESTS === "true"
+		? await pullRequestTests().catch(() => null)
+		: null;
+
+	console.info(selected ? `Affected tests: ${selected.join(", ")}` : "Running all unit tests");
+
 	const tests = Bun.spawn(
 		[
 			"bun",
 			"test",
-			"tests",
+			...(selected?.map((path) => `./${path}`) ?? ["tests"]),
 			"--coverage",
 			"--coverage-reporter=text",
 			"--coverage-reporter=lcov",
@@ -87,7 +94,9 @@ if (import.meta.main) {
 		const sourceFiles = await Array.fromAsync(new Bun.Glob(SOURCE_GLOB).scan("."));
 		const lcov = await Bun.file(`${COVERAGE_DIR}/lcov.info`).text();
 
-		report = coverageReport(testOutput, unloadedModules(sourceFiles, lcov));
+		report = selected
+			? `## Affected tests only (${selected.length} files)\n\n\`\`\`\n${coverageTable(testOutput)}\n\`\`\`\n`
+			: coverageReport(testOutput, unloadedModules(sourceFiles, lcov));
 	} catch (error) {
 		report = reportFailure(String(error));
 	}
