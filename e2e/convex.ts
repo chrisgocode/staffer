@@ -20,9 +20,16 @@ export type StaffShift = {
 	endTime: string;
 };
 
+export type ClassMeeting = {
+	days: string;
+	startTime: string;
+	endTime: string;
+	dates: string;
+};
+
 type ConvexArgs = Record<
 	string,
-	string | number | boolean | StaffShift[] | undefined
+	string | number | boolean | StaffShift[] | ClassMeeting[] | undefined
 >;
 
 async function convexRun(functionName: string, args: ConvexArgs) {
@@ -43,6 +50,14 @@ export async function seedAccessGrant(email: string, grant: AccessGrant) {
 	await convexRun("e2e:seedAccessGrant", { email, ...grant });
 }
 
+export async function revokeAccessGrant(email: string) {
+	await convexRun("e2e:revokeAccessGrant", { email });
+}
+
+export async function seedClassSchedule(email: string, classes: ClassMeeting[]) {
+	await convexRun("e2e:seedClassSchedule", { email, classes });
+}
+
 export async function purgeAccount(email: string) {
 	await convexRun("e2e:purgeAccount", { email });
 }
@@ -51,6 +66,7 @@ export async function seedEvent(
 	ownerEmail: string,
 	event: {
 		title?: string;
+		description?: string;
 		location?: string;
 		startTime?: string;
 		endTime?: string;

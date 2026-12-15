@@ -3,13 +3,16 @@ import { eventPhase } from "../lib/event-phase";
 import { dateInNewYork } from "../lib/read-only-schedule";
 import {
 	type Timeslot,
+	sameTimeslots,
 	sortTimeslots,
 	timeslotsOverlap,
 } from "../lib/timeslots";
 import type { Id } from "./_generated/dataModel";
 import { mutation, type QueryCtx, query } from "./_generated/server";
 import { assertTime } from "./dateTimeFormat";
-import { assertHasOpenSpot, syncOpenSpots } from "./eventCapacity";
+import { applySignupDecision, removeSignup } from "./signupDecision";
+import { syncOpenSpots } from "./eventCapacity";
+import { eventDay, eventManagerIds, notify, tellStudentAboutSignup } from "./inbox";
 import {
 	getActiveIdentity,
 	isEventManager,
@@ -44,11 +47,11 @@ function validTimeslotsInTimeOrder(
 		assertTime(slot.endTime);
 
 		if (slot.startTime < event.startTime || slot.endTime > event.endTime) {
-			throw new Error("Time slot must be within event duration");
+			throw new ConvexError("Time slot must be within event duration");
 		}
 
 		if (slot.startTime >= slot.endTime) {
-			throw new Error("Time slot start must be before end time");
+			throw new ConvexError("Time slot start must be before end time");
 		}
 	}
 
@@ -72,7 +75,7 @@ export const signupForEvent = mutation({
 		const event = await ctx.db.get("events", args.eventId);
 
 		if (!event) {
-			throw new Error("Event not found");
+			throw new ConvexError("Event not found");
 		}
 
 		assertStudentsCanStillChangeSignups(event);
@@ -87,7 +90,7 @@ export const signupForEvent = mutation({
 			.unique();
 
 		if (existingSignup) {
-			throw new Error("You have already signed up for this event");
+			throw new ConvexError("You have already signed up for this event");
 		}
 
 		return await ctx.db.insert("signups", {
@@ -114,29 +117,27 @@ export const editSignupEvent = mutation({
 		const signup = await ctx.db.get("signups", args.signupId);
 
 		if (!signup) {
-			throw new Error("Signup not found");
+			throw new ConvexError("Signup not found");
 		}
 
 		if (signup.studentId !== userId) {
-			throw new Error("You can only edit your own signups");
+			throw new ConvexError("You can only edit your own signups");
 		}
 
 		const event = await ctx.db.get("events", signup.eventId);
 
 		if (!event) {
-			throw new Error("Event not found");
+			throw new ConvexError("Event not found");
 		}
 
 		assertStudentsCanStillChangeSignups(event);
 
 		const timeslots = validTimeslotsInTimeOrder(event, args.timeslots);
 
-		await ctx.db.patch("signups", args.signupId, {
-			timeslots,
-			status: "PENDING",
-		});
+		if (sameTimeslots(timeslots, signup.timeslots)) return null;
 
-		await syncOpenSpots(ctx, event._id);
+		await ctx.db.patch("signups", args.signupId, { timeslots });
+		await applySignupDecision(ctx, signup, event, "PENDING");
 
 		return null;
 	},
@@ -154,19 +155,29 @@ export const cancelSignup = mutation({
 		const signup = await ctx.db.get("signups", args.signupId);
 
 		if (!signup) {
-			throw new Error("Signup not found");
+			throw new ConvexError("Signup not found");
 		}
 
 		if (signup.studentId !== userId) {
-			throw new Error("You can only cancel your own signups");
+			throw new ConvexError("You can only cancel your own signups");
 		}
 
 		const eventStillExists = await ctx.db.get("events", signup.eventId);
 
 		if (eventStillExists) assertStudentsCanStillChangeSignups(eventStillExists);
 
-		await ctx.db.delete("signups", args.signupId);
+		await removeSignup(ctx, signup);
 		await syncOpenSpots(ctx, signup.eventId);
+
+		if (eventStillExists && signup.status === "SCHEDULED") {
+			await notify(ctx, await eventManagerIds(ctx), {
+				kind: "signupCancelled",
+				subject: signup._id,
+				title: "Signup cancelled",
+				body: `${user.name} cancelled ${eventStillExists.title} on ${eventDay(eventStillExists.date)}`,
+				url: `/admin/event/${eventStillExists._id}`,
+			});
+		}
 
 		return null;
 	},
@@ -248,14 +259,14 @@ export const getEventSignups = query({
 		const event = await ctx.db.get("events", args.eventId);
 
 		if (!event) {
-			throw new Error("Event not found");
+			throw new ConvexError("Event not found");
 		}
 
 		const canSeeAllSignups =
 			(await isEventManager(ctx)) || event.createdBy === identity.user._id;
 
 		if (!canSeeAllSignups) {
-			throw new Error("You are not authorized to view signups for this event");
+			throw new ConvexError("You are not authorized to view signups for this event");
 		}
 
 		return await signupsWithStudentImages(ctx, args.eventId);
@@ -307,6 +318,25 @@ export const getPublicEventSignups = query({
 	},
 });
 
+export const calendarNames = query({
+	args: { eventIds: v.array(v.id("events")) },
+	returns: v.record(v.id("events"), v.string()),
+	handler: async (ctx, { eventIds }) => {
+		if (!(await getActiveIdentity(ctx))) return {};
+		const names: Record<Id<"events">, string> = {};
+
+		await Promise.all([...new Set(eventIds)].map(async (eventId) => {
+			const scheduled = await ctx.db.query("signups")
+				.withIndex("by_event_and_status", (q) => q.eq("eventId", eventId).eq("status", "SCHEDULED"))
+				.collect();
+
+			names[eventId] = scheduled.map((signup) => signup.studentName.split(" ")[0]).join(", ");
+		}));
+
+		return names;
+	},
+});
+
 export const getPublicEventSignupsBatch = query({
 	args: {
 		eventIds: v.array(v.id("events")),
@@ -325,6 +355,27 @@ export const getPublicEventSignupsBatch = query({
 		}
 
 		return rosterByEvent;
+	},
+});
+
+export const mySignupSummaries = query({
+	args: {},
+	returns: v.array(v.object({
+		_id: signupFields._id,
+		eventId: signupFields.eventId,
+		status: signupFields.status,
+		timeslots: signupFields.timeslots,
+	})),
+	handler: async (ctx) => {
+		const identity = await getActiveIdentity(ctx);
+
+		if (!identity) return [];
+
+		const mine = await ctx.db.query("signups")
+			.withIndex("by_student_id", (q) => q.eq("studentId", identity.user._id))
+			.collect();
+
+		return mine.map(({ _id, eventId, status, timeslots }) => ({ _id, eventId, status, timeslots }));
 	},
 });
 
@@ -406,6 +457,32 @@ export const getPendingCountsForEvents = query({
 	},
 });
 
+export const getPendingSignupCount = query({
+	args: {},
+	returns: v.number(),
+	handler: async (ctx) => {
+		if (!(await isEventManager(ctx))) return 0;
+
+		const upcomingEvents = await ctx.db
+			.query("events")
+			.withIndex("by_date", (q) => q.gte("date", dateInNewYork()))
+			.collect();
+
+		const pendingByEvent = await Promise.all(
+			upcomingEvents.map(async (event) => {
+				const signups = await ctx.db
+					.query("signups")
+					.withIndex("by_event_and_status", (q) => q.eq("eventId", event._id).eq("status", "PENDING"))
+					.collect();
+
+				return signups.length;
+			}),
+		);
+
+		return pendingByEvent.reduce((total, count) => total + count, 0);
+	},
+});
+
 export const isSignedUpForEvent = query({
 	args: {
 		eventId: v.id("events"),
@@ -454,23 +531,18 @@ export const confirmSignup = mutation({
 		const signup = await ctx.db.get("signups", args.signupId);
 
 		if (!signup) {
-			throw new Error("Signup not found");
+			throw new ConvexError("Signup not found");
 		}
 
 		const event = await ctx.db.get("events", signup.eventId);
 
 		if (!event) {
-			throw new Error("Event not found");
+			throw new ConvexError("Event not found");
 		}
 
-		if (signup.status !== "SCHEDULED" && args.confirmed) {
-			await assertHasOpenSpot(ctx, event);
-		}
+		const result = await applySignupDecision(ctx, signup, event, args.confirmed ? "SCHEDULED" : "PENDING");
 
-		await ctx.db.patch("signups", args.signupId, {
-			status: args.confirmed ? "SCHEDULED" : "PENDING",
-		});
-		await syncOpenSpots(ctx, signup.eventId);
+		if (result === "full") throw new ConvexError("This event is full");
 
 		return null;
 	},
@@ -487,11 +559,15 @@ export const deleteSignup = mutation({
 		const signup = await ctx.db.get("signups", args.signupId);
 
 		if (!signup) {
-			throw new Error("Signup not found");
+			throw new ConvexError("Signup not found");
 		}
 
-		await ctx.db.delete("signups", args.signupId);
+		await removeSignup(ctx, signup);
 		await syncOpenSpots(ctx, signup.eventId);
+
+		const event = await ctx.db.get("events", signup.eventId);
+
+		if (event) await tellStudentAboutSignup(ctx, signup.status === "PENDING" ? "signupRejected" : "signupRemoved", signup, event);
 
 		return null;
 	},

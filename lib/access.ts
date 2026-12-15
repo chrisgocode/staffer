@@ -38,7 +38,7 @@ const HOME: Record<Exclude<AccessKind, "loading">, Route> = {
 	signedOut: "/",
 	revoked: "/unauthorized",
 	admin: "/admin",
-	eventManager: "/admin",
+	eventManager: "/student",
 	student: "/student",
 };
 
@@ -54,6 +54,7 @@ export function redirectFor(
 export const ROUTE_ACCESS = {
 	"/": ["signedOut"],
 	"/admin": ["admin", "eventManager"],
+	"/admin/people": ["admin"],
 	"/admin/schedule": ["admin"],
 	"/admin/settings": ["admin"],
 	"/student": ["student", "eventManager"],

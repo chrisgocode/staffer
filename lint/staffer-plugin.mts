@@ -210,10 +210,116 @@ function isNullish(node: Expression): boolean {
 	);
 }
 
+const COLOUR_UTILITY =
+	/^(?:bg|text|border(?:-[trblxyse])?|ring|ring-offset|fill|stroke|from|to|via|outline|divide|decoration|caret|shadow|accent|placeholder)-/;
+
+const PALETTE_COLOUR =
+	/^(?:black|white|(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3})(?:\/\d+)?$/;
+
+const ARBITRARY_COLOUR = /^\[(?:#|rgba?\(|hsla?\(|oklch\(|oklab\()/;
+
+const HEX_COLOUR =
+	/^#(?:(?=[0-9a-fA-F]*[a-fA-F])[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
+
+const CLASS_SEPARATORS = /[\s"'`]+/;
+
+const TRAILING_PUNCTUATION = /[),.;]+$/;
+
+const FUNCTION_COLOUR = /^(?:rgba?|hsla?|oklch|oklab)\(/;
+
+const RADIUS_SIDES = new Set([
+	"t",
+	"r",
+	"b",
+	"l",
+	"tl",
+	"tr",
+	"bl",
+	"br",
+	"s",
+	"e",
+	"ss",
+	"se",
+	"es",
+	"ee",
+]);
+
+const RADIUS_TOKENS = new Set(["sm", "md", "lg", "xl", "full", "none"]);
+
+const noLiteralStyle: CreateOnceRule = {
+	meta: {
+		type: "suggestion",
+		docs: {
+			description:
+				"Disallow literal colours and radii in strings: use the colour roles and radius tokens from globals.css",
+		},
+		schema: [],
+		messages: {
+			literal:
+				"`{{value}}` is a literal colour or radius. Use a colour role (bg-surface, text-ok, bg-staff-1) or a radius token (rounded-md, rounded-full) from globals.css.",
+		},
+	},
+	createOnce(context) {
+		function check(node: ESTree.Node, text: string): void {
+			const tokens = text.split(CLASS_SEPARATORS);
+
+			if (tokens.length === 1 && tokens[0] === "rounded") return;
+
+			for (const value of tokens) {
+				if (isLiteralStyle(value)) {
+					context.report({ node, messageId: "literal", data: { value } });
+
+					return;
+				}
+			}
+		}
+
+		return {
+			Literal(node) {
+				if (STARTS_WITH_QUOTE.test(node.raw ?? "")) check(node, String(node.value));
+			},
+			TemplateElement(node) {
+				check(node, node.value.cooked ?? node.value.raw);
+			},
+		};
+	},
+};
+
+function isLiteralStyle(token: string): boolean {
+	if (HEX_COLOUR.test(token) || FUNCTION_COLOUR.test(token)) return true;
+
+	const utility = token
+		.slice(token.lastIndexOf(":") + 1)
+		.replace(/^!/, "")
+		.replace(TRAILING_PUNCTUATION, "");
+
+	return isLiteralColourUtility(utility) || isLiteralRadiusUtility(utility);
+}
+
+function isLiteralColourUtility(utility: string): boolean {
+	const prefix = COLOUR_UTILITY.exec(utility);
+
+	if (prefix === null) return false;
+	const value = utility.slice(prefix[0].length);
+
+	return PALETTE_COLOUR.test(value) || ARBITRARY_COLOUR.test(value);
+}
+
+function isLiteralRadiusUtility(utility: string): boolean {
+	const [head, ...rest] = utility.split("-");
+
+	if (head !== "rounded") return false;
+
+	if (rest.length > 0 && RADIUS_SIDES.has(rest[0] ?? "")) rest.shift();
+
+	return rest.length !== 1 || !RADIUS_TOKENS.has(rest[0] ?? "");
+}
+
 export default eslintCompatPlugin({
 	meta: { name: "staffer" },
 	rules: {
 		"no-comments": noComments,
 		"no-trivial-function": noTrivialFunction,
+		"no-literal-style": noLiteralStyle,
 	},
 });

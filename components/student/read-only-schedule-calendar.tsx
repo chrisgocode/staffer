@@ -1,10 +1,12 @@
 "use client";
 
+import { LoadingRegion } from "@/components/ui/skeleton";
 import { useQuery } from "convex/react";
 import { addDays, addWeeks, format, parseISO, startOfWeek } from "date-fns";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { usePhone } from "@/hooks/use-phone";
 import { useMemo, useState } from "react";
-import { ShiftDetailsDialog } from "@/components/admin/schedule/ShiftDetailsDialog";
+import { ShiftSheet, type OpenedShift } from "@/components/student/shift-sheet";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -15,20 +17,23 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select";
-import { Spinner } from "@/components/ui/spinner";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import {
+	type CoveredDate,
 	dateInNewYork,
 	initialScheduleDate,
 	shiftsForDate,
 } from "@/lib/read-only-schedule";
+import { coverageMarks } from "@/lib/coverage-requests";
 import { getStaffColor } from "@/lib/schedule-colors";
 import { daysOfWeek, getShiftPosition, timeSlots } from "@/lib/schedule-utils";
 import { calculateShiftLayout } from "@/lib/shift-layout-utils";
-import type { Shift } from "@/lib/types";
+import { formatTime, formatTimeRange } from "@/lib/date-utils";
 
-type ReadOnlyShift = {
+import { ScheduleAgenda } from "./schedule-agenda";
+
+export type ReadOnlyShift = {
 	_id: Id<"staffShifts">;
 	userId: Id<"users">;
 	userName: string;
@@ -47,16 +52,6 @@ function weekDates(date: string) {
 	const monday = startOfWeek(parseISO(date), { weekStartsOn: 1 });
 
 	return Array.from({ length: 5 }, (_, index) => addDays(monday, index));
-}
-
-function moveWeekday(date: string, direction: -1 | 1) {
-	let next = addDays(parseISO(date), direction);
-
-	while (next.getDay() === 0 || next.getDay() === 6) {
-		next = addDays(next, direction);
-	}
-
-	return toISODate(next);
 }
 
 function isWithinSemester(
@@ -95,93 +90,110 @@ function scheduleNavigation(
 		canMoveWeekBack:
 			!semesterRange || previousWeekFriday >= semesterRange.startDate,
 		canMoveWeekForward: !semesterRange || nextWeek <= semesterRange.endDate,
-		previousDay: moveWeekday(focusDate, -1),
-		nextDay: moveWeekday(focusDate, 1),
 	};
 }
 
-export function ReadOnlyScheduleCalendar() {
-	const [chosenSemester, setChosenSemester] = useState<string>();
-	const [today] = useState(() => dateInNewYork());
+function linkedScheduleDate(date: string | undefined, chosen: string | undefined, range?: { startDate: string; endDate: string }) {
+	if (chosen || !date || !isWithinSemester(date, range)) return undefined;
 
+	return date;
+}
+
+function useWeekFocus(semester: string | undefined, semesterRange: ReturnType<typeof completeSemesterRange>, target: string | undefined, today: string) {
 	const [focusWithinSemester, setFocusWithinSemester] = useState<{
 		semester: string | undefined;
 		date: string;
 	} | null>(null);
 
-	const [mobileView, setMobileView] = useState<"day" | "week">("day");
-	const [selectedShift, setSelectedShift] = useState<Shift | null>(null);
+	const focusDate = focusWithinSemester && focusWithinSemester.semester === semester
+		? focusWithinSemester.date
+		: initialScheduleDate(target ?? today, semesterRange);
 
-	const data = useQuery(
-		api.schedule.schedule.getStudentSchedule,
-		chosenSemester ? { semester: chosenSemester } : {},
-	);
+	const setFocusDate = (date: string) =>
+		setFocusWithinSemester({ semester, date });
 
-	const selectedSemester = data?.visibleSemesters.find(
+	return { focusDate, setFocusDate, highlight: focusWithinSemester ? undefined : target };
+}
+
+export function StudentScheduleSkeleton() {
+	return <ReadOnlyScheduleCalendar preview />;
+}
+
+export function ReadOnlyScheduleCalendar({ preview = false, linkedDate }: { linkedDate?: string; preview?: boolean }) {
+	const [chosenSemester, setChosenSemester] = useState<string>();
+	const [today] = useState(() => dateInNewYork());
+
+	const phone = usePhone();
+
+	const [selectedShift, setSelectedShift] = useState<OpenedShift | null>(null);
+
+	const query = chosenSemester ? { semester: chosenSemester } : { date: linkedDate };
+	const result = useQuery(api.schedule.schedule.getStudentSchedule, preview ? "skip" : query);
+	const loading = result === undefined;
+
+	const data = result ?? {
+		visibleSemesters: [],
+		selectedSemester: undefined,
+		holidays: [],
+		schedule: null,
+		coverage: [],
+	};
+
+	const requests = useQuery(api.coverage.listForStudent, preview ? "skip" : {});
+
+	const marked = coverageMarks(requests);
+
+	const selectedSemester = data.visibleSemesters.find(
 		(item) => item.semester === data.selectedSemester,
 	);
 
 	const shifts = useMemo<ReadOnlyShift[]>(() => {
-		const rawShifts = data?.schedule?.shifts ?? [];
+		const rawShifts = data.schedule?.shifts ?? [];
 		const staffIds = [...new Set(rawShifts.map((shift) => shift.userId))];
 
 		return rawShifts.map((shift) => ({
 			...shift,
 			color: getStaffColor(staffIds.indexOf(shift.userId)),
 		}));
-	}, [data?.schedule?.shifts]);
-
-	if (data === undefined) {
-		return (
-			<div className="flex min-h-96 items-center justify-center">
-				<Spinner />
-			</div>
-		);
-	}
+	}, [data.schedule?.shifts]);
 
 	const semesterRange = completeSemesterRange(selectedSemester);
 
-	const focusDate =
-		focusWithinSemester !== null &&
-		focusWithinSemester.semester === data.selectedSemester
-			? focusWithinSemester.date
-			: initialScheduleDate(today, semesterRange);
+	const target = linkedScheduleDate(linkedDate, chosenSemester, semesterRange);
 
-	const setFocusDate = (date: string) =>
-		setFocusWithinSemester({ semester: data.selectedSemester, date });
+	const { focusDate, setFocusDate, highlight } = useWeekFocus(data.selectedSemester, semesterRange, target, today);
 
-	const {
-		dates,
-		previousWeek,
-		nextWeek,
-		canMoveWeekBack,
-		canMoveWeekForward,
-		previousDay,
-		nextDay,
-	} = scheduleNavigation(focusDate, semesterRange);
+	const { dates, previousWeek, nextWeek, canMoveWeekBack, canMoveWeekForward } =
+		scheduleNavigation(focusDate, semesterRange);
 
-	const openShift = (shift: ReadOnlyShift) => {
-		setSelectedShift({ ...shift, zIndex: 1 });
+	const openShift = (shift: ReadOnlyShift, date: string) => {
+		setSelectedShift({ shift, date });
 	};
 
-	return (
+	const content = (
 		<div className="space-y-4">
-			<Card className="overflow-hidden">
-				<div className="space-y-5 p-4 sm:p-6">
+			<Card className="overflow-hidden max-md:gap-0 max-md:border-0 max-md:bg-transparent max-md:py-0 max-md:shadow-none">
+				<div className="space-y-3 md:space-y-5 md:p-6">
 					<div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
 						<div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-							<div>
-								<h1 className="text-2xl font-semibold">Schedule</h1>
+							<div className="max-md:hidden">
 								<p className="text-sm text-muted-foreground">
 									Published weekly staffing coverage
 								</p>
 							</div>
+							{loading && (
+								<Select>
+									<SelectTrigger className="w-full sm:w-48">
+										<SelectValue />
+									</SelectTrigger>
+								</Select>
+							)}
 							{data.selectedSemester && (
 								<Select
 									value={data.selectedSemester}
 									onValueChange={setChosenSemester}
 								>
-									<SelectTrigger className="w-full sm:w-48">
+									<SelectTrigger aria-label="Semester" className="w-full sm:w-48">
 										<SelectValue />
 									</SelectTrigger>
 									<SelectContent>
@@ -230,145 +242,65 @@ export function ReadOnlyScheduleCalendar() {
 						</div>
 					</div>
 
-					<div className="flex items-center justify-between gap-3 md:hidden">
-						<div className="flex rounded-md border p-1">
-							<Button
-								size="sm"
-								variant={mobileView === "day" ? "default" : "ghost"}
-								onClick={() => {
-									setFocusDate(initialScheduleDate(focusDate, semesterRange));
-									setMobileView("day");
-								}}
-							>
-								Day
-							</Button>
-							<Button
-								size="sm"
-								variant={mobileView === "week" ? "default" : "ghost"}
-								onClick={() => setMobileView("week")}
-							>
-								Week
-							</Button>
-						</div>
-						{mobileView === "day" ? (
-							<DateNavigation
-								label={format(parseISO(focusDate), "EEE, MMM d")}
-								canGoBack={isWithinSemester(previousDay, selectedSemester)}
-								canGoForward={isWithinSemester(nextDay, selectedSemester)}
-								onBack={() => setFocusDate(previousDay)}
-								onForward={() => setFocusDate(nextDay)}
-							/>
-						) : (
-							<DateNavigation
-								label={`${format(dates[0], "MMM d")}–${format(dates[4], "MMM d")}`}
-								canGoBack={canMoveWeekBack}
-								canGoForward={canMoveWeekForward}
-								onBack={() => setFocusDate(previousWeek)}
-								onForward={() => setFocusDate(nextWeek)}
-							/>
-						)}
-					</div>
-
-					<section
-						className="hidden overflow-x-auto md:block"
-						aria-label="Weekly staff schedule"
-						tabIndex={0}
-					>
-						<WeekGrid
-							dates={dates}
+					{phone ? (
+						<ScheduleAgenda
+							key={data.selectedSemester}
+							linkedDate={target}
 							semester={semesterRange}
 							shifts={shifts}
 							holidays={data.holidays}
+							coverage={data.coverage}
+							needsCover={marked}
+							published={loading || data.schedule !== null}
+							preview={loading}
 							onShiftClick={openShift}
 						/>
-					</section>
-					<div className="md:hidden">
-						{mobileView === "day" ? (
-							<DayGrid
-								date={parseISO(focusDate)}
+					) : (
+						<section
+							className="hidden overflow-x-auto md:block"
+							aria-label="Weekly staff schedule"
+							tabIndex={0}
+						>
+							<WeekGrid
+								highlight={highlight}
+								dates={dates}
 								semester={semesterRange}
 								shifts={shifts}
 								holidays={data.holidays}
+								coverage={data.coverage}
+								needsCover={marked}
 								onShiftClick={openShift}
 							/>
-						) : (
-							<section
-								className="overflow-x-auto"
-								aria-label="Weekly staff schedule"
-								tabIndex={0}
-							>
-								<WeekGrid
-									dates={dates}
-									semester={semesterRange}
-									shifts={shifts}
-									holidays={data.holidays}
-									onShiftClick={openShift}
-								/>
-							</section>
-						)}
-					</div>
+						</section>
+					)}
 				</div>
 			</Card>
 
-			<ShiftDetailsDialog
-				shift={selectedShift}
-				isOpen={selectedShift !== null}
-				onClose={() => setSelectedShift(null)}
-			/>
+			{selectedShift && <ShiftSheet opened={selectedShift} onClose={() => setSelectedShift(null)} />}
 		</div>
 	);
-}
 
-function DateNavigation({
-	label,
-	canGoBack,
-	canGoForward,
-	onBack,
-	onForward,
-}: {
-	label: string;
-	canGoBack: boolean;
-	canGoForward: boolean;
-	onBack: () => void;
-	onForward: () => void;
-}) {
-	return (
-		<div className="flex items-center gap-1">
-			<Button
-				variant="ghost"
-				size="icon"
-				aria-label="Previous"
-				disabled={!canGoBack}
-				onClick={onBack}
-			>
-				<ChevronLeft className="h-4 w-4" />
-			</Button>
-			<span className="min-w-24 text-center text-sm font-medium">{label}</span>
-			<Button
-				variant="ghost"
-				size="icon"
-				aria-label="Next"
-				disabled={!canGoForward}
-				onClick={onForward}
-			>
-				<ChevronRight className="h-4 w-4" />
-			</Button>
-		</div>
-	);
+	return loading ? <LoadingRegion>{content}</LoadingRegion> : content;
 }
 
 function WeekGrid({
+	highlight,
 	dates,
 	semester,
 	shifts,
 	holidays,
+	coverage,
+	needsCover,
 	onShiftClick,
 }: {
+	highlight?: string;
 	dates: Date[];
 	semester?: { startDate: string; endDate: string };
 	shifts: ReadOnlyShift[];
 	holidays: Array<{ date: string; name: string; isSubstitution: boolean }>;
-	onShiftClick: (shift: ReadOnlyShift) => void;
+	coverage: CoveredDate[];
+	needsCover: Set<string>;
+	onShiftClick: (shift: ReadOnlyShift, date: string) => void;
 }) {
 	return (
 		<div className="min-w-[900px] overflow-hidden rounded-lg border">
@@ -381,7 +313,7 @@ function WeekGrid({
 					const holiday = holidays.find((item) => item.date === isoDate);
 
 					return (
-						<div key={isoDate} className="border-l p-3 text-center">
+						<div key={isoDate} data-linked={isoDate === highlight} className="border-l p-3 text-center data-[linked=true]:bg-accent-soft data-[linked=true]:text-primary">
 							<div className="text-sm font-semibold">{daysOfWeek[index]}</div>
 							<div className="text-xs text-muted-foreground">
 								{format(date, "MMM d")}
@@ -404,31 +336,11 @@ function WeekGrid({
 						semester={semester}
 						shifts={shifts}
 						holidays={holidays}
+						coverage={coverage}
+						needsCover={needsCover}
 						onShiftClick={onShiftClick}
 					/>
 				))}
-			</div>
-		</div>
-	);
-}
-
-function DayGrid(
-	props: Omit<React.ComponentProps<typeof ScheduleDay>, "showHeader">,
-) {
-	const isoDate = toISODate(props.date);
-	const holiday = props.holidays.find((item) => item.date === isoDate);
-
-	return (
-		<div className="overflow-hidden rounded-lg border">
-			<div className="border-b bg-muted/50 p-3 text-center">
-				<div className="font-semibold">
-					{format(props.date, "EEEE, MMMM d")}
-				</div>
-				{holiday && <div className="text-sm text-primary">{holiday.name}</div>}
-			</div>
-			<div className="grid grid-cols-[72px_1fr]">
-				<TimeLabels />
-				<ScheduleDay {...props} />
 			</div>
 		</div>
 	);
@@ -442,7 +354,7 @@ function TimeLabels() {
 					key={time}
 					className="h-16 border-b px-2 py-2 text-xs text-muted-foreground last:border-b-0"
 				>
-					{time}
+					{formatTime(time)}
 				</div>
 			))}
 		</div>
@@ -454,14 +366,17 @@ function ScheduleDay({
 	semester,
 	shifts,
 	holidays,
+	coverage,
+	needsCover,
 	onShiftClick,
 }: {
 	date: Date;
 	semester?: { startDate: string; endDate: string };
 	shifts: ReadOnlyShift[];
 	holidays: Array<{ date: string; name: string; isSubstitution: boolean }>;
-	onShiftClick: (shift: ReadOnlyShift) => void;
-	showHeader?: boolean;
+	coverage: CoveredDate[];
+	needsCover: Set<string>;
+	onShiftClick: (shift: ReadOnlyShift, date: string) => void;
 }) {
 	const isoDate = toISODate(date);
 
@@ -470,6 +385,7 @@ function ScheduleDay({
 		semester,
 		shifts,
 		holidays,
+		coverage,
 	});
 
 	const dayOfWeek = date.getDay() - 1;
@@ -491,32 +407,34 @@ function ScheduleDay({
 				{displayShifts.map((shift) => {
 					const position = getShiftPosition(shift.startTime, shift.endTime);
 					const layout = layouts.get(shift._id);
+					const needed = needsCover.has(`${shift._id}|${isoDate}`);
 
 					return (
 						<button
 							key={shift._id}
 							type="button"
-							className={`pointer-events-auto absolute rounded-md border-l-2 p-2 text-left shadow-sm transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${shift.color} ${shift.isCurrentUser ? "ring-2 ring-primary" : ""}`}
+							className={`pointer-events-auto absolute rounded-md border-l-2 p-2 text-left shadow-sm transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${shift.color} ${shift.isCurrentUser ? "ring-2 ring-primary" : ""} ${needed ? "outline-2 outline-offset-1 outline-dashed outline-warn" : ""}`}
 							style={{
 								top: position.top,
 								height: position.height,
 								left: layout?.left ?? "4px",
 								width: layout?.width ?? "calc(100% - 8px)",
 							}}
-							onClick={() => onShiftClick(shift)}
-							aria-label={`${shift.userName}, ${shift.startTime} to ${shift.endTime}`}
+							onClick={() => onShiftClick(shift, isoDate)}
+							aria-label={`${shift.userName}, ${formatTime(shift.startTime)} to ${formatTime(shift.endTime)}${needed ? ", needs cover" : ""}`}
 						>
 							<div className="flex min-w-0 items-center gap-1">
 								<span className="truncate text-xs font-semibold">
 									{shift.userName}
 								</span>
 								{shift.isCurrentUser && (
-									<Badge className="px-1 py-0 text-[10px]">You</Badge>
+									<Badge className="px-1 py-0 text-xs">You</Badge>
 								)}
 							</div>
 							<div className="truncate text-xs opacity-75">
-								{shift.startTime}–{shift.endTime}
+								{formatTimeRange(shift.startTime, shift.endTime)}
 							</div>
+							{needed && <div className="truncate text-xs font-semibold text-warn">Needs cover</div>}
 						</button>
 					);
 				})}

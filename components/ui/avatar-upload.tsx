@@ -1,36 +1,44 @@
 "use client";
 
-import { type ChangeEvent } from "react";
+import { type ChangeEvent, useState } from "react";
 import { TrashIcon, UploadIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Image from "next/image";
 import { api } from "@/convex/_generated/api";
 import { useMutation } from "convex/react";
-import { toast } from "sonner";
 import type { Id } from "@/convex/_generated/dataModel";
 import { getConvexErrorMessage } from "@/lib/convex-error";
 
-const AVATAR_TYPES_THE_SERVER_ACCEPTS = ["image/png", "image/jpeg", "image/gif", "image/webp"];
+const AVATAR_TYPES_THE_SERVER_ACCEPTS = [
+  "image/png",
+  "image/jpeg",
+  "image/gif",
+  "image/webp",
+];
+
 const AVATAR_MAX_BYTES = 5 * 1024 * 1024;
 
 export default function AvatarUpload({ imageUrl }: { imageUrl?: string }) {
   const generateUploadUrl = useMutation(api.users.generateUploadUrl);
   const updateUserAvatar = useMutation(api.users.updateUserAvatar);
   const deleteUserAvatar = useMutation(api.users.deleteUserAvatar);
+  const [problem, setProblem] = useState<string | null>(null);
 
   const handleAvatarUpload = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
 
     if (!file) return;
 
+    setProblem(null);
+
     if (!AVATAR_TYPES_THE_SERVER_ACCEPTS.includes(file.type)) {
-      toast.error("Please select a PNG, JPEG, GIF, or WebP image");
+      setProblem("Choose a PNG, JPEG, GIF or WebP image.");
 
       return;
     }
 
     if (file.size > AVATAR_MAX_BYTES) {
-      toast.error("Avatars must be 5 MB or smaller");
+      setProblem("Photos must be 5 MB or smaller.");
 
       return;
     }
@@ -54,7 +62,9 @@ export default function AvatarUpload({ imageUrl }: { imageUrl?: string }) {
       await updateUserAvatar({ storageId });
     } catch (err) {
       console.error("Error uploading avatar:", err);
-      toast.error(getConvexErrorMessage(err, "Failed to upload avatar"));
+      setProblem(
+        getConvexErrorMessage(err, "Couldn't upload your photo. Try again."),
+      );
     }
   };
 
@@ -67,45 +77,48 @@ export default function AvatarUpload({ imageUrl }: { imageUrl?: string }) {
   };
 
   return (
-    <div className="relative w-32 h-32 rounded-full overflow-hidden">
-      {imageUrl ? (
-        <Image
-          src={imageUrl}
-          alt="User Avatar"
-          width={128}
-          height={128}
-          className="w-full h-full object-cover"
-          style={{ aspectRatio: "128/128", objectFit: "cover" }}
-        />
-      ) : (
-        <div className="absolute inset-0 bg-muted/50 flex items-center justify-center group-hover:opacity-100 transition-opacity duration-200">
-          <UploadIcon className="w-8 h-8 text-muted-foreground" />
+    <div className="flex flex-col items-center gap-2">
+      <div data-slot="avatar-upload" className="relative size-32">
+        <div className="relative size-full overflow-hidden rounded-full">
+          {imageUrl ? (
+            <Image
+              src={imageUrl}
+              alt="User Avatar"
+              width={128}
+              height={128}
+              className="w-full h-full object-cover"
+              style={{ aspectRatio: "128/128", objectFit: "cover" }}
+            />
+          ) : (
+            <div className="absolute inset-0 bg-muted/50 flex items-center justify-center">
+              <UploadIcon className="w-8 h-8 text-muted-foreground" />
+            </div>
+          )}
+          <input
+            type="file"
+            aria-label="Upload profile photo"
+            accept={AVATAR_TYPES_THE_SERVER_ACCEPTS.join(",")}
+            className="absolute inset-0 size-full cursor-pointer opacity-0"
+            onChange={(event) => void handleAvatarUpload(event)}
+          />
         </div>
-      )}
-      <label
-        htmlFor="avatar-upload"
-        className="absolute inset-0 cursor-pointer group"
-      >
-        <input
-          id="avatar-upload"
-          type="file"
-          accept={AVATAR_TYPES_THE_SERVER_ACCEPTS.join(",")}
-          className="sr-only"
-          onChange={(event) => void handleAvatarUpload(event)}
-        />
         {imageUrl && (
-          <div className="absolute inset-0 bg-muted/50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-200">
-            <Button
-              variant="ghost"
-              size="icon"
-              className="rounded-full"
-              onClick={() => void handleAvatarDelete()}
-            >
-              <TrashIcon className="w-6 h-6 text-muted-foreground" />
-            </Button>
-          </div>
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label="Remove photo"
+            className="absolute -right-1 -bottom-1 rounded-full bg-surface"
+            onClick={() => void handleAvatarDelete()}
+          >
+            <TrashIcon className="w-5 h-5 text-muted-foreground" />
+          </Button>
         )}
-      </label>
+      </div>
+      {problem && (
+        <p role="alert" className="max-w-48 text-center text-sm text-danger">
+          {problem}
+        </p>
+      )}
     </div>
   );
 }

@@ -1,5 +1,3 @@
-import { ChevronLeft, ChevronRight } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import {
 	Select,
 	SelectContent,
@@ -7,84 +5,52 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select";
+import type { ScheduleHeaderControl } from "@/lib/schedule-editor-view";
 
 interface ScheduleHeaderProps {
 	selectedSemester: string;
 	semesters: string[];
 	onSemesterChange: (semester: string) => void;
-	weekOffset: number;
-	onWeekOffsetChange: (offset: number) => void;
-	hasUnpublishedChanges: boolean;
-	onPublish: () => void;
-	isPublishing: boolean;
+	note: string;
+	controls: ScheduleHeaderControl[];
+	isLocked: boolean;
 }
 
 export function ScheduleHeader({
 	selectedSemester,
 	semesters,
 	onSemesterChange,
-	weekOffset,
-	onWeekOffsetChange,
-	hasUnpublishedChanges,
-	onPublish,
-	isPublishing,
+	note,
+	controls,
+	isLocked,
 }: ScheduleHeaderProps) {
 	return (
-		<div className="flex items-center justify-between">
-			<div className="flex items-center gap-4">
+		<div className="flex flex-wrap items-center justify-between gap-4">
+			<div className="flex w-full min-w-0 flex-wrap items-center gap-4">
 				<div>
-					<h2 className="text-2xl font-semibold text-foreground">
+					<h2 className="text-xl font-semibold text-foreground">
 						Staff Schedule
 					</h2>
+					<p className="text-sm text-muted-foreground">{note}</p>
 				</div>
-				<Select
-					value={selectedSemester}
-					onValueChange={onSemesterChange}
-					disabled={semesters.length === 0 || isPublishing}
-				>
-					<SelectTrigger className="w-[180px]">
-						<SelectValue placeholder="Select semester" />
-					</SelectTrigger>
-					<SelectContent>
-						{semesters.map((semester) => (
-							<SelectItem key={semester} value={semester}>
-								{semester}
-							</SelectItem>
-						))}
-					</SelectContent>
-				</Select>
-			</div>
-			<div className="flex items-center gap-4">
-				<Button
-					onClick={onPublish}
-					disabled={!hasUnpublishedChanges || isPublishing}
-					variant={hasUnpublishedChanges ? "default" : "outline"}
-				>
-					{isPublishing ? "Publishing..." : "Publish Schedule"}
-				</Button>
-				<div className="flex items-center gap-2">
-					<Button
-						variant="outline"
-						size="icon"
-						onClick={() => onWeekOffsetChange(weekOffset - 1)}
+				{controls.includes("semesterPicker") && (
+					<Select
+						value={selectedSemester}
+						onValueChange={onSemesterChange}
+						disabled={semesters.length === 0 || isLocked}
 					>
-						<ChevronLeft className="h-4 w-4" />
-					</Button>
-					<Button
-						variant="outline"
-						onClick={() => onWeekOffsetChange(0)}
-						className="min-w-[80px]"
-					>
-						Today
-					</Button>
-					<Button
-						variant="outline"
-						size="icon"
-						onClick={() => onWeekOffsetChange(weekOffset + 1)}
-					>
-						<ChevronRight className="h-4 w-4" />
-					</Button>
-				</div>
+						<SelectTrigger aria-label="Semester" className="w-full min-w-0 sm:w-60">
+							<SelectValue placeholder="Select semester" />
+						</SelectTrigger>
+						<SelectContent>
+							{semesters.map((semester) => (
+								<SelectItem key={semester} value={semester}>
+									{semester}
+								</SelectItem>
+							))}
+						</SelectContent>
+					</Select>
+				)}
 			</div>
 		</div>
 	);

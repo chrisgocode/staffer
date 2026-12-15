@@ -1,7 +1,7 @@
 "use client";
 
 import { useAuthActions } from "@convex-dev/auth/react";
-import { toast } from "sonner";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
 	Card,
@@ -13,28 +13,34 @@ import {
 
 export function GoogleSignIn() {
 	const { signIn } = useAuthActions();
+	const [problem, setProblem] = useState<string | null>(null);
 
 	const handleSignIn = async () => {
 		try {
 			await signIn("google");
 		} catch (error) {
 			console.error(error);
-			toast.error("Access has not been granted for this account");
+			setProblem("Couldn't start Google sign-in. Try again.");
 		}
 	};
 
 	return (
 		<Card className="w-full max-w-md">
 			<CardHeader className="space-y-1">
-				<CardTitle className="text-2xl font-semibold">Sign In</CardTitle>
+				<CardTitle className="text-xl font-semibold">Sign In</CardTitle>
 				<CardDescription>
 					Use your @bu.edu email to access the platform
 				</CardDescription>
 			</CardHeader>
-			<CardContent>
+			<CardContent className="space-y-3">
 				<Button onClick={() => void handleSignIn()} className="w-full">
 					Sign in with Google
 				</Button>
+				{problem && (
+					<p role="alert" className="text-sm text-danger">
+						{problem}
+					</p>
+				)}
 			</CardContent>
 		</Card>
 	);

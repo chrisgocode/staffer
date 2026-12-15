@@ -2,7 +2,7 @@
 
 import { useAuthActions } from "@convex-dev/auth/react";
 import { useQuery } from "convex/react";
-import { toast } from "sonner";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
 	Card,
@@ -21,23 +21,26 @@ const demoAccounts = [
 
 export function DemoSignIn() {
 	const { signIn } = useAuthActions();
+	const [problem, setProblem] = useState<string | null>(null);
 	const enabled = useQuery(api.demoAccounts.isEnabled);
 
 	if (!enabled) return null;
 
 	const handleSignIn = async (account: string) => {
 		try {
-			await signIn("demo", { account });
+			const { signingIn } = await signIn("demo", { account });
+
+			if (signingIn) window.location.replace("/");
 		} catch (error) {
 			console.error(error);
-			toast.error("Could not sign in as the demo account");
+			setProblem("Couldn't sign in to the demo account. Try again.");
 		}
 	};
 
 	return (
 		<Card className="mt-4 w-full max-w-md">
 			<CardHeader className="space-y-1">
-				<CardTitle className="text-lg font-semibold">Demo accounts</CardTitle>
+				<CardTitle className="text-xl font-semibold">Demo accounts</CardTitle>
 				<CardDescription>
 					This preview has demo accounts. No Google account needed.
 				</CardDescription>
@@ -52,6 +55,11 @@ export function DemoSignIn() {
 						{label}
 					</Button>
 				))}
+				{problem && (
+					<p role="alert" className="text-sm text-danger">
+						{problem}
+					</p>
+				)}
 			</CardContent>
 		</Card>
 	);

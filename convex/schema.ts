@@ -1,7 +1,23 @@
 import { authTables } from "@convex-dev/auth/server";
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
-import { scheduleValidator } from "./schedule/state";
+import { checklistStepValidator, scheduleStatusValidator, scheduleValidator } from "./schedule/state";
+
+export const notificationKind = v.union(
+	v.literal("signupApproved"),
+	v.literal("signupRejected"),
+	v.literal("signupRemoved"),
+	v.literal("signupCancelled"),
+	v.literal("eventChanged"),
+	v.literal("eventCancelled"),
+	v.literal("schedulePublished"),
+	v.literal("scheduleUploadRejected"),
+	v.literal("coverageOffered"),
+	v.literal("coverageApproved"),
+	v.literal("coverageAssigned"),
+	v.literal("coverageFilled"),
+	v.literal("coverageWithdrawn"),
+);
 
 const roleValidator = v.union(v.literal("ADMIN"), v.literal("STUDENT"));
 
@@ -18,6 +34,9 @@ export default defineSchema({
 		phone: v.optional(v.string()),
 		phoneVerificationTime: v.optional(v.number()),
 		calendarToken: v.optional(v.string()),
+		calendarFetchedAt: v.optional(v.number()),
+		seenRedesignWelcome: v.optional(v.boolean()),
+		dismissedChecklistSteps: v.optional(v.array(checklistStepValidator)),
 		schedule: v.optional(scheduleValidator),
 		preferences: v.optional(
 			v.object({
@@ -149,6 +168,7 @@ export default defineSchema({
 	})
 		// oxlint-disable-next-line @convex-dev/no-duplicate-indexes
 		.index("by_event_id", ["eventId"])
+		.index("by_event_and_status", ["eventId", "status"])
 		.index("by_student_id", ["studentId"])
 		.index("by_event_and_student", ["eventId", "studentId"]),
 
@@ -156,9 +176,12 @@ export default defineSchema({
 		semester: v.string(),
 		createdAt: v.number(),
 		createdBy: v.id("users"),
-		isActive: v.boolean(),
+		status: v.optional(scheduleStatusValidator),
+		isActive: v.optional(v.boolean()),
+		updatedAt: v.optional(v.number()),
+		updatedBy: v.optional(v.id("users")),
 	})
-		.index("by_semester_and_active", ["semester", "isActive"]),
+		.index("by_semester_and_status", ["semester", "status"]),
 
 	staffShifts: defineTable({
 		scheduleId: v.id("staffSchedules"),
@@ -188,4 +211,62 @@ export default defineSchema({
 		endDate: v.string(),
 		createdAt: v.number(),
 	}).index("by_semester", ["semester"]),
+
+	notifications: defineTable({
+		userId: v.id("users"),
+		kind: notificationKind,
+		subject: v.string(),
+		title: v.string(),
+		body: v.string(),
+		url: v.string(),
+		readAt: v.optional(v.number()),
+		createdAt: v.number(),
+	})
+		.index("by_user_and_created", ["userId", "createdAt"])
+		.index("by_user_and_read", ["userId", "readAt"])
+		.index("by_kind_and_subject", ["kind", "subject"]),
+
+	coverageRequests: defineTable({
+		shiftId: v.id("staffShifts"),
+		scheduleId: v.id("staffSchedules"),
+		date: v.string(),
+		startTime: v.string(),
+		endTime: v.string(),
+		requesterId: v.id("users"),
+		note: v.optional(v.string()),
+		status: v.union(v.literal("OPEN"), v.literal("COVERED"), v.literal("CANCELLED")),
+		coveredBy: v.optional(v.id("users")),
+		decidedBy: v.optional(v.id("users")),
+		decidedAt: v.optional(v.number()),
+		createdAt: v.number(),
+	})
+		.index("by_status_and_date", ["status", "date"])
+		.index("by_schedule", ["scheduleId"])
+		.index("by_shift_and_date", ["shiftId", "date"])
+		.index("by_volunteer", ["coveredBy"])
+		.index("by_requester", ["requesterId"]),
+
+	coverageOffers: defineTable({
+		requestId: v.id("coverageRequests"),
+		volunteerId: v.id("users"),
+		createdAt: v.number(),
+	})
+		.index("by_request_and_volunteer", ["requestId", "volunteerId"]),
+
+	pushSubscriptions: defineTable({
+		userId: v.id("users"),
+		endpoint: v.string(),
+		p256dh: v.string(),
+		auth: v.string(),
+		createdAt: v.number(),
+	})
+		.index("by_user", ["userId"])
+		.index("by_endpoint", ["endpoint"]),
+
+	coveragePasses: defineTable({
+		requestId: v.id("coverageRequests"),
+		userId: v.id("users"),
+		createdAt: v.number(),
+	})
+		.index("by_user_and_request", ["userId", "requestId"]),
 });

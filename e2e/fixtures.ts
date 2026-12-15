@@ -43,136 +43,14 @@ type KnownViolationWithGeneratedId = {
 	reason: string;
 };
 
-const SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL =
-	"Under 44px today; the mobile overhaul (#131) resizes it";
-
-const LOW_CONTRAST_UNTIL_THE_MOBILE_OVERHAUL =
-	"Fails colour contrast today; the mobile overhaul (#131) restyles it";
-
-const KNOWN_VIOLATIONS: KnownViolation[] = [
-	{
-		rule: "target-size",
-		element: 'button "Sign in with Google"',
-		reason: SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL,
-	},
-	{
-		rule: "target-size",
-		element: 'a "Schedule"',
-		reason: SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL,
-	},
-	{
-		rule: "target-size",
-		element: 'a "Events"',
-		reason: SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL,
-	},
-	{
-		rule: "target-size",
-		element: 'a "Sign Up For Events"',
-		reason: SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL,
-	},
-	{
-		rule: "target-size",
-		element: 'button "ES"',
-		reason: SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL,
-	},
-	{
-		rule: "target-size",
-		element: 'button "EEM"',
-		reason: SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL,
-	},
-	{
-		rule: "target-size",
-		element: 'button "EA"',
-		reason: SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL,
-	},
-	{
-		rule: "target-size",
-		element: 'button "Toggle theme"',
-		reason: SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL,
-	},
-	{
-		rule: "target-size",
-		element: 'button "Create new event"',
-		reason: SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL,
-	},
-	{
-		rule: "target-size",
-		element: 'div "DayWeek"',
-		reason: SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL,
-	},
-	{
-		rule: "target-size",
-		element: 'button "Day"',
-		reason: SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL,
-	},
-	{
-		rule: "target-size",
-		element: 'button "Week"',
-		reason: SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL,
-	},
-	{
-		rule: "target-size",
-		element: 'button "Previous day"',
-		reason: SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL,
-	},
-	{
-		rule: "target-size",
-		element: 'button "Next day"',
-		reason: SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL,
-	},
-	{
-		rule: "target-size",
-		element: 'button "Filters"',
-		reason: SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL,
-	},
-	{
-		rule: "target-size",
-		element: 'button "Edit event"',
-		reason: SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL,
-	},
-	{
-		rule: "target-size",
-		element: 'button "Delete event"',
-		reason: SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL,
-	},
-	{
-		rule: "target-size",
-		element: 'button "Back to Dashboard"',
-		reason: SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL,
-	},
-	{
-		rule: "target-size",
-		element: 'div "Pending1Scheduled"',
-		reason: SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL,
-	},
-	{
-		rule: "target-size",
-		element: 'button "Pending1"',
-		reason: SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL,
-	},
-	{
-		rule: "target-size",
-		element: 'button "Scheduled"',
-		reason: SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL,
-	},
-	{
-		rule: "target-size",
-		element: 'button "Approve"',
-		reason: SMALL_TARGET_UNTIL_THE_MOBILE_OVERHAUL,
-	},
-	{
-		rule: "color-contrast",
-		element: '.py-0\\.5 "PENDING"',
-		reason: LOW_CONTRAST_UNTIL_THE_MOBILE_OVERHAUL,
-	},
-];
+const KNOWN_VIOLATIONS: KnownViolation[] = [];
 
 const KNOWN_VIOLATIONS_WITH_GENERATED_ID: KnownViolationWithGeneratedId[] = [
 	{
-		rule: "aria-valid-attr-value",
-		element: /^#radix-[^ ]+-trigger-day$/,
+		rule: "target-size",
+		element: /^button ".+from \d{1,2}:\d{2} [AP]M to \d{1,2}:\d{2} [AP]M, \d+\/\d+ spots filled/,
 		reason:
-			"The calendar's Day tab points at a panel that is not rendered, and Radix generates a new id on every render; #131 reworks the calendar",
+			"Events in the admin Today week calendar are shorter than 44px; #179 replaces that calendar with the approvals queue",
 	},
 ];
 
@@ -251,6 +129,18 @@ function summarize({ rule, element }: FoundViolation): string {
 }
 
 export async function expectMobileBasics(page: Page) {
+	await page.evaluate(() =>
+		Promise.allSettled(
+			document
+				.getAnimations()
+				.filter(
+					(animation) =>
+						animation.effect?.getComputedTiming().endTime !== Infinity,
+				)
+				.map((animation) => animation.finished),
+		),
+	);
+
 	expect(await overflowsHorizontally(page), "horizontal scroll").toBe(false);
 
 	const violations = [
@@ -281,7 +171,7 @@ const ACCOUNTS = {
 		slug: "event-manager",
 		name: "E2E Event Manager",
 		grant: { role: "STUDENT", canManageEvents: true },
-		home: "/admin",
+		home: "/student",
 	},
 	admin: {
 		slug: "admin",
@@ -307,22 +197,26 @@ type Fixtures = {
 };
 
 export const test = base.extend<Fixtures>({
-	signIn: async ({ browser }, provide, testInfo) => {
+	signIn: async (
+		{
+			browser,
+			baseURL,
+			viewport,
+			userAgent,
+			deviceScaleFactor,
+			isMobile,
+			hasTouch,
+		},
+		provide,
+	) => {
 		const emails: string[] = [];
 		const contexts: BrowserContext[] = [];
 
 		await provide(async (role) => {
-			const { slug, name, grant, home } = ACCOUNTS[role];
-			const email = `e2e-${slug}-${randomUUID().slice(0, 8)}@example.com`;
-
-			const {
-				baseURL,
-				viewport,
-				userAgent,
-				deviceScaleFactor,
-				isMobile,
-				hasTouch,
-			} = testInfo.project.use;
+			const { slug, grant, home } = ACCOUNTS[role];
+			const suffix = randomUUID().slice(0, 8);
+			const email = `e2e-${slug}-${suffix}@example.com`;
+			const name = `${ACCOUNTS[role].name} ${suffix}`;
 
 			emails.push(email);
 			await seedAccessGrant(email, grant);
@@ -342,6 +236,7 @@ export const test = base.extend<Fixtures>({
 
 			await continueWithGoogleAs(page, email, name);
 			await expect(page).toHaveURL(home);
+			await page.getByRole("button", { name: "Got it", exact: true }).click();
 
 			return { role, email, name, page };
 		});

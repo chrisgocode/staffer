@@ -1,4 +1,5 @@
 import { getAuthUserId } from "@convex-dev/auth/server";
+import { ConvexError } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { normalizeEmail } from "./accessControl";
@@ -65,7 +66,7 @@ export async function getActiveIdentity(
 export async function requireActiveUser(ctx: Ctx): Promise<ActiveIdentity> {
 	const identity = await getActiveIdentity(ctx);
 
-	if (!identity) throw new Error("Active access required");
+	if (!identity) throw new ConvexError("Active access required");
 
 	return identity;
 }
@@ -74,7 +75,7 @@ export async function requireStudent(ctx: Ctx): Promise<ActiveIdentity> {
 	const identity = await requireActiveUser(ctx);
 
 	if (identity.access.role !== "STUDENT") {
-		throw new Error("Student access required");
+		throw new ConvexError("Student access required");
 	}
 
 	return identity;
@@ -84,7 +85,7 @@ export async function requireAdmin(ctx: Ctx): Promise<ActiveIdentity> {
 	const identity = await requireActiveUser(ctx);
 
 	if (identity.access.role !== "ADMIN") {
-		throw new Error("Admin access required");
+		throw new ConvexError("Admin access required");
 	}
 
 	return identity;
@@ -94,7 +95,7 @@ export async function requireEventManager(ctx: Ctx): Promise<ActiveIdentity> {
 	const identity = await requireActiveUser(ctx);
 
 	if (identity.access.role !== "ADMIN" && !identity.access.canManageEvents) {
-		throw new Error("Event management access required");
+		throw new ConvexError("Event management access required");
 	}
 
 	return identity;

@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/select";
 import { type api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
+import { manageEventsUnavailableReason } from "@/lib/people-access";
 import { isUserRole } from "@/lib/types";
 import type { PendingAccessChange } from "./pending-access-change-dialog";
 
@@ -41,16 +42,16 @@ export function AccessGrantRow({
 }) {
 	const statusLabel = STATE_LABELS[grant.state];
 
+	const unavailableReason = manageEventsUnavailableReason(grant);
+
 	const cannotManageEvents =
-		grant.role !== "STUDENT" ||
-		grant.status !== "ACTIVE" ||
-		!grant.userId ||
-		requestInFlight(grant.userId) === "eventManager";
+		unavailableReason !== null ||
+		(grant.userId !== undefined && requestInFlight(grant.userId) === "eventManager");
 
 	const isRestoring = requestInFlight(grant.email) === "restore";
 
 	return (
-		<div className="grid gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_9rem_11rem_auto] lg:items-center">
+		<li className="grid gap-3 p-4 lg:grid-cols-[minmax(0,1fr)_11rem_14rem_auto] lg:items-center">
 			<div className="min-w-0">
 				<p className="truncate font-medium">
 					{grant.name || grant.email}
@@ -89,10 +90,11 @@ export function AccessGrantRow({
 					</SelectItem>
 				</SelectContent>
 			</Select>
-			<div className="flex items-center gap-2 text-sm text-muted-foreground">
+			<div className="grid grid-cols-[auto_1fr] items-center gap-x-2 text-sm">
 				<Checkbox
 					id={`manage-events-${grant._id}`}
 					aria-label={`Manage events for ${grant.name || grant.email}`}
+					aria-describedby={unavailableReason ? `manage-events-reason-${grant._id}` : undefined}
 					checked={grant.canManageEvents}
 					disabled={cannotManageEvents}
 					onCheckedChange={(checked) =>
@@ -103,6 +105,11 @@ export function AccessGrantRow({
 				<label htmlFor={`manage-events-${grant._id}`}>
 					Manage events
 				</label>
+				{unavailableReason && (
+					<p id={`manage-events-reason-${grant._id}`} className="col-start-2 text-xs text-muted-foreground">
+						{unavailableReason}
+					</p>
+				)}
 			</div>
 			{grant.status === "REVOKED" ? (
 				<Button
@@ -127,6 +134,6 @@ export function AccessGrantRow({
 					Revoke
 				</Button>
 			)}
-		</div>
+		</li>
 	);
 }

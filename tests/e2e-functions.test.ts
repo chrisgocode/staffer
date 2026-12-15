@@ -359,7 +359,7 @@ async function seedSpringWithShift(t: Backend) {
 }
 
 describe("a seeded staff schedule", () => {
-	test("is the active schedule for Spring 2026, with the shifts the caller gives", async () => {
+	test("is the published schedule for Spring 2026, with the shifts the caller gives", async () => {
 		const t = newBackend();
 		const { admin } = await seedSpringWithShift(t);
 
@@ -367,8 +367,6 @@ describe("a seeded staff schedule", () => {
 			api.schedule.schedule.getScheduleForSemester,
 			{ semester: `Spring 2026 (${OTHER_E2E_EMAIL})` },
 		);
-
-		expect(schedule?.isActive).toBe(true);
 
 		expect(
 			schedule?.shifts.map((shift) => [
@@ -468,6 +466,37 @@ describe("a seeded staff schedule", () => {
 	});
 });
 
+describe("a seeded class schedule", () => {
+	test("is the student's current schedule with the classes the caller gives", async () => {
+		const t = newBackend();
+		const student = await signedInAccount(t, E2E_EMAIL);
+
+		const classes = [
+			{ days: "MoWe", startTime: "10:10 am", endTime: "11:00 am", dates: "9/2 - 12/17" },
+		];
+
+		await t.mutation(internal.e2e.seedClassSchedule, { email: E2E_EMAIL, classes });
+
+		const user = await student.as.query(api.users.getCurrentUser, {});
+
+		expect(user?.schedule?.current?.filename).toBe("class-schedule.pdf");
+		expect(user?.schedule?.current?.classes).toEqual(classes);
+	});
+
+	test("needs a browser-test account", async () => {
+		const t = newBackend();
+
+		expect(
+			await rejectionOf(
+				t.mutation(internal.e2e.seedClassSchedule, {
+					email: "someone@bu.edu",
+					classes: [],
+				}),
+			),
+		).toBe("someone@bu.edu is not a browser-test account");
+	});
+});
+
 describe("a seeded access grant", () => {
 	test("is linked by the real grant matching when the account first signs in", async () => {
 		const t = newBackend();
@@ -529,6 +558,61 @@ describe("a seeded access grant", () => {
 		expect(await t.run((ctx) => ctx.db.query("accessGrants").collect())).toEqual(
 			[],
 		);
+	});
+});
+
+describe("a revoked access grant", () => {
+	for (const flag of [undefined, "0", "true", ""]) {
+		test(`cannot be made when E2E_TEST is ${JSON.stringify(flag)}`, async () => {
+			const t = newBackend();
+			const { as } = await signedInAccount(t, E2E_EMAIL);
+
+			if (flag === undefined) delete process.env.E2E_TEST;
+			else process.env.E2E_TEST = flag;
+
+			const message = await rejectionOf(
+				t.mutation(internal.e2e.revokeAccessGrant, { email: E2E_EMAIL }),
+			);
+
+			expect(message).toContain(REFUSAL);
+			expect((await as.query(api.users.getAccess, {}))?.accessStatus).toBe(
+				"ACTIVE",
+			);
+		});
+	}
+
+	test("turns a signed-in student's access off", async () => {
+		const t = newBackend();
+		const { as } = await signedInAccount(t, E2E_EMAIL);
+
+		await t.mutation(internal.e2e.revokeAccessGrant, { email: E2E_EMAIL });
+
+		expect(await as.query(api.users.getAccess, {})).toEqual({
+			accessStatus: "REVOKED",
+			role: "STUDENT",
+			canManageEvents: false,
+		});
+	});
+
+	test("is refused for an email outside the browser-test namespace", async () => {
+		const t = newBackend();
+		const student = await signIn(t, { name: "Sam Student", role: "STUDENT" });
+
+		const message = await rejectionOf(
+			t.mutation(internal.e2e.revokeAccessGrant, { email: student.email }),
+		);
+
+		expect(message).toContain("not a browser-test account");
+	});
+
+	test("needs an account that has a grant", async () => {
+		const t = newBackend();
+
+		const message = await rejectionOf(
+			t.mutation(internal.e2e.revokeAccessGrant, { email: E2E_EMAIL }),
+		);
+
+		expect(message).toContain(`${E2E_EMAIL} has no access grant`);
 	});
 });
 

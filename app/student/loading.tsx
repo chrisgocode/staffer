@@ -1,3 +1,1 @@
-export default function Loading() {
-	return null;
-}
+export { HomeSkeleton as default } from "@/components/loading-states";
