@@ -11,7 +11,7 @@
     "build": "next build",
     "start": "next start",
     "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
-    "lint": "next typegen && GOMAXPROCS=2 GOMEMLIMIT=400MiB oxlint --deny-warnings",
+    "lint": "next typegen && GOMAXPROCS=${GOMAXPROCS:-2} GOMEMLIMIT=${GOMEMLIMIT:-400MiB} oxlint --deny-warnings",
     "test": "bun test tests",
     "test:coverage": "bun scripts/coverage-report.ts",
     "dev:e2e": "next dev --turbopack -p 3100",

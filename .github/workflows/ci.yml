@@ -73,9 +73,16 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-      - run: bun install --frozen-lockfile
-      - run: bun install --frozen-lockfile --cwd holiday-scraper
+      - name: Install app and scraper dependencies in parallel
+        run: |
+          bun install --frozen-lockfile --cwd holiday-scraper &
+          scraper_pid=$!
+          bun install --frozen-lockfile
+          wait "$scraper_pid"
       - run: bun run lint
+        env:
+          GOMAXPROCS: "4"
+          GOMEMLIMIT: 2GiB
 
   test:
     needs: changes
