@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.3.0](https://github.com/chrisgocode/staffer/compare/v0.2.4...v0.3.0) (2026-12-15)
+
+
+### chore
+
+* release 0.3.0 ([#271](https://github.com/chrisgocode/staffer/issues/271)) ([68b263a](https://github.com/chrisgocode/staffer/commit/68b263a158620433c8057ac9738d3f7517d34b54))
+
+
+### Features
+
+* deploy production to Cloudflare Workers at nc-staffer.com ([#140](https://github.com/chrisgocode/staffer/issues/140)) ([4ec27e0](https://github.com/chrisgocode/staffer/commit/4ec27e0dfecf33ce1c4b7c3aa959073127da021a)), closes [#75](https://github.com/chrisgocode/staffer/issues/75)
+
+
+### Performance Improvements
+
+* **e2e:** run local browser tests through one command that queues and cleans up ([#252](https://github.com/chrisgocode/staffer/issues/252)) ([f2c8479](https://github.com/chrisgocode/staffer/commit/f2c84793f9048b1e24a295e27bdc1c82044255c6))
+
 ## [0.2.4](https://github.com/chrisgocode/staffer/compare/v0.2.3...v0.2.4) (2026-12-10)
 
 
