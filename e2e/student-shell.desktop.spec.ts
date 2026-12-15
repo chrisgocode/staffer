@@ -124,3 +124,37 @@ test("an event manager gets a Manage tab that leads to the admin page", async ({
 
 	await expect(page).toHaveURL("/admin");
 });
+
+test("on a desktop the sidebar collapses to its icons, stays collapsed across pages and expands again", async ({
+	signIn,
+}) => {
+	test.skip(test.info().project.name !== "desktop");
+
+	const { page } = await signIn("student");
+	const navigation = page.getByRole("navigation", { name: "Main" });
+	const eventsTab = navigation.getByRole("link", { name: "Events", exact: true });
+	const expandedWidth = (await navigation.boundingBox())?.width ?? 0;
+
+	await navigation.getByRole("button", { name: "Collapse sidebar" }).click();
+
+	await expect(navigation.getByRole("button", { name: "Expand sidebar" })).toHaveAttribute(
+		"aria-expanded",
+		"false",
+	);
+	await expect.poll(async () => (await navigation.boundingBox())?.width).toBeLessThan(expandedWidth / 2);
+	await expect(eventsTab.locator("svg")).toBeVisible();
+
+	await eventsTab.click();
+	await expect(page).toHaveURL("/student/events");
+	await page.reload();
+
+	await expect(eventsTab).toHaveAttribute("aria-current", "page");
+	await expect(navigation.getByRole("button", { name: "Expand sidebar" })).toBeVisible();
+
+	await navigation.getByRole("button", { name: "Expand sidebar" }).click();
+
+	await expect.poll(async () => (await navigation.boundingBox())?.width).toBe(expandedWidth);
+	await expect
+		.poll(async () => (await navigation.getByText("Events", { exact: true }).boundingBox())?.width)
+		.toBeGreaterThan(20);
+});
