@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { dateInNewYork } from "../lib/read-only-schedule";
 import type { Id } from "./_generated/dataModel";
-import { internalMutation, type MutationCtx } from "./_generated/server";
+import { env, internalMutation, type MutationCtx } from "./_generated/server";
 import {
 	demoAccounts,
 	demoAccountsEnabled,
@@ -18,7 +18,7 @@ export const seedDemoAccounts = internalMutation({
 	args: {},
 	returns: v.null(),
 	handler: async (ctx) => {
-		if (!demoAccountsEnabled(process.env)) {
+		if (!demoAccountsEnabled(env)) {
 			throw new ConvexError(demoAccountsOff);
 		}
 

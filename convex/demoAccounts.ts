@@ -2,10 +2,10 @@ import { ConvexCredentials } from "@convex-dev/auth/providers/ConvexCredentials"
 import { v } from "convex/values";
 import { z } from "zod";
 import { internal } from "./_generated/api";
-import { internalQuery, query } from "./_generated/server";
+import { env, internalQuery, query } from "./_generated/server";
 import type { GrantState } from "./grantLifecycle";
 
-export type DemoEnv = Record<string, string | undefined>;
+type DemoEnv = Partial<Pick<typeof env, "PREVIEW_DEMO_ACCOUNTS">>;
 
 export const demoAccounts = {
 	admin: {
@@ -28,15 +28,15 @@ export const demoAccounts = {
 	{ name: string; email: string; state: GrantState }
 >;
 
-export function demoAccountsEnabled(env: DemoEnv) {
-	return env.PREVIEW_DEMO_ACCOUNTS === "true";
+export function demoAccountsEnabled(settings: DemoEnv) {
+	return settings.PREVIEW_DEMO_ACCOUNTS === "true";
 }
 
 export const demoAccountsOff =
 	"Demo accounts only exist on a preview deployment (PREVIEW_DEMO_ACCOUNTS is not set to true)";
 
-export function demoProviders(env: DemoEnv) {
-	if (!demoAccountsEnabled(env)) return [];
+export function demoProviders(settings: DemoEnv) {
+	if (!demoAccountsEnabled(settings)) return [];
 
 	return [
 		ConvexCredentials({
@@ -65,14 +65,14 @@ export function demoProviders(env: DemoEnv) {
 export const isEnabled = query({
 	args: {},
 	returns: v.boolean(),
-	handler: () => demoAccountsEnabled(process.env),
+	handler: () => demoAccountsEnabled(env),
 });
 
 export const userFor = internalQuery({
 	args: { account: v.string() },
 	returns: v.union(v.id("users"), v.null()),
 	handler: async (ctx, args) => {
-		if (!demoAccountsEnabled(process.env)) throw new Error(demoAccountsOff);
+		if (!demoAccountsEnabled(env)) throw new Error(demoAccountsOff);
 
 		const demo = Object.entries(demoAccounts).find(
 			([name]) => name === args.account,

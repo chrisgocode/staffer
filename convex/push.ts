@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { internalMutation, internalQuery, mutation, type MutationCtx, query, type QueryCtx } from "./_generated/server";
+import { env, internalMutation, internalQuery, mutation, type MutationCtx, query, type QueryCtx } from "./_generated/server";
 import { getUserAccess, requireActiveUser } from "./permissions";
 import { recordFeatureUse } from "./analytics";
 
@@ -30,7 +30,7 @@ export async function queuePush(ctx: MutationCtx, notificationId: Id<"notificati
 export const publicKey = query({
 	args: {},
 	returns: v.union(v.string(), v.null()),
-	handler: () => process.env.VAPID_PUBLIC_KEY ?? null,
+	handler: () => env.VAPID_PUBLIC_KEY ?? null,
 });
 
 export const subscribe = mutation({

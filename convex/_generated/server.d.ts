@@ -30,8 +30,18 @@ import type { DataModel } from "./dataModel.js";
 type Env = {
   readonly CONVEX_CLOUD_URL: string;
   readonly CONVEX_SITE_URL: string;
+  readonly E2E_GOOGLE_ISSUER: string | undefined;
+  readonly E2E_TEST: string | undefined;
+  readonly HTTP_API_KEY: string | undefined;
   readonly POSTHOG_HOST: string | undefined;
   readonly POSTHOG_PROJECT_TOKEN: string | undefined;
+  readonly PREVIEW_DEMO_ACCOUNTS: string | undefined;
+  readonly PREVIEW_OAUTH_CALLBACK_URL: string | undefined;
+  readonly PREVIEW_OAUTH_STATE: string | undefined;
+  readonly PREVIEW_OAUTH_STATE_SECRET: string | undefined;
+  readonly VAPID_PRIVATE_KEY: string | undefined;
+  readonly VAPID_PUBLIC_KEY: string | undefined;
+  readonly VAPID_SUBJECT: string | undefined;
 };
 
 /**

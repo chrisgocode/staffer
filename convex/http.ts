@@ -1,7 +1,7 @@
 import { type FunctionReturnType, httpRouter } from "convex/server";
 import { z } from "zod";
 import { internal } from "./_generated/api";
-import { type ActionCtx, httpAction } from "./_generated/server";
+import { type ActionCtx, env, httpAction } from "./_generated/server";
 import { auth } from "./auth";
 import { reportError } from "./errorTracking";
 import { generateICS } from "./icsFeed";
@@ -18,7 +18,7 @@ http.route({
 		const url = new URL(request.url);
 
 		const origin = await previewOriginFromState(
-			process.env.PREVIEW_OAUTH_STATE_SECRET,
+			env.PREVIEW_OAUTH_STATE_SECRET,
 			url.searchParams.get("state"),
 		);
 
@@ -59,7 +59,7 @@ async function secretsMatchInConstantTime(
 async function scraperAuthorizationFailure(
 	request: Request,
 ): Promise<Response | null> {
-	const apiKey = process.env.HTTP_API_KEY;
+	const apiKey = env.HTTP_API_KEY;
 
 	if (!apiKey) return jsonError(500, "API key not configured");
 

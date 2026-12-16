@@ -1,18 +1,19 @@
 import { customFetch } from "@auth/core";
 import Google from "@auth/core/providers/google";
 import { z } from "zod";
+import type { env } from "./_generated/server";
 
 const CONVEX_AUTH_VERIFIER_WHEN_PKCE_COOKIE_MISSING = "decoy";
 
-export type PreviewEnv = {
-	PREVIEW_OAUTH_CALLBACK_URL?: string;
-	PREVIEW_OAUTH_STATE?: string;
-};
-
-export type GoogleEnv = PreviewEnv & {
-	E2E_TEST?: string;
-	E2E_GOOGLE_ISSUER?: string;
-};
+type GoogleEnv = Partial<
+	Pick<
+		typeof env,
+		| "E2E_TEST"
+		| "E2E_GOOGLE_ISSUER"
+		| "PREVIEW_OAUTH_CALLBACK_URL"
+		| "PREVIEW_OAUTH_STATE"
+	>
+>;
 
 function mockIssuer(env: GoogleEnv) {
 	return env.E2E_TEST === "1" && env.E2E_GOOGLE_ISSUER
