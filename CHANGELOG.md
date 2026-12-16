@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.2](https://github.com/chrisgocode/staffer/compare/v1.1.1...v1.1.2) (2026-12-16)
+
+
+### Bug Fixes
+
+* **convex:** bundle @posthog/convex into Node actions ([#286](https://github.com/chrisgocode/staffer/issues/286)) ([dc5cfcf](https://github.com/chrisgocode/staffer/commit/dc5cfcfcb14aad0c19da281015acd17c75012901))
+
 ## [1.1.1](https://github.com/chrisgocode/staffer/compare/v1.1.0...v1.1.1) (2026-12-16)
 
 
