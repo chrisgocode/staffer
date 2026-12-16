@@ -143,6 +143,7 @@ export const editSignupEvent = mutation({
 
 		await ctx.db.patch("signups", args.signupId, { timeslots });
 		await applySignupDecision(ctx, signup, event, "PENDING");
+		await recordFeatureUse(ctx, userId, "signup_changed", { event_id: signup.eventId });
 
 		return null;
 	},

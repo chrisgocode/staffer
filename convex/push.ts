@@ -59,7 +59,10 @@ export const unsubscribe = mutation({
 		const { user } = await requireActiveUser(ctx);
 		const existing = await deviceAt(ctx, endpoint);
 
-		if (existing?.userId === user._id) await ctx.db.delete("pushSubscriptions", existing._id);
+		if (existing?.userId === user._id) {
+			await ctx.db.delete("pushSubscriptions", existing._id);
+			await recordFeatureUse(ctx, user._id, "push_notifications_disabled");
+		}
 
 		return null;
 	},

@@ -11,6 +11,19 @@ type FeatureUse =
 	| "class_schedule_uploaded"
 	| "calendar_feed_created"
 	| "calendar_feed_subscribed"
+	| "calendar_feed_synced"
+	| "notification_opened"
+	| "signup_changed"
+	| "student_removed_from_event"
+	| "coverage_withdrawn"
+	| "coverage_passed"
+	| "event_updated"
+	| "event_deleted"
+	| "staff_schedule_draft_started"
+	| "staff_schedule_draft_discarded"
+	| "push_notifications_disabled"
+	| "schedule_preferences_updated"
+	| "class_schedule_deleted"
 	| "push_notifications_enabled"
 	| "event_created"
 	| "signups_approved"
@@ -22,7 +35,7 @@ export async function recordFeatureUse(
 	ctx: Pick<MutationCtx, "scheduler">,
 	userId: Id<"users">,
 	event: FeatureUse,
-	properties: Record<string, string | number> = {},
+	properties: Record<string, string | number | boolean> = {},
 ) {
 	if (!process.env.POSTHOG_PROJECT_TOKEN) return;
 

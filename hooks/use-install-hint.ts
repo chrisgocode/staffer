@@ -1,8 +1,9 @@
 import { useSyncExternalStore } from "react";
+import { posthog } from "posthog-js";
 import { shouldShowInstallHint } from "@/lib/install-hint";
+import { runningAsInstalledApp } from "@/lib/installed-app";
 
 const DISMISSED_KEY = "install-hint-dismissed";
-const STANDALONE_QUERY = "(display-mode: standalone)";
 
 const listeners = new Set<() => void>();
 let dismissedThisSession = false;
@@ -29,15 +30,14 @@ function currentlyShown() {
 	return shouldShowInstallHint({
 		userAgent: navigator.userAgent,
 		maxTouchPoints: navigator.maxTouchPoints,
-		standalone:
-			matchMedia(STANDALONE_QUERY).matches ||
-			("standalone" in navigator && navigator.standalone === true),
+		standalone: runningAsInstalledApp(),
 		dismissed: dismissedThisSession || storedDismissal(),
 	});
 }
 
 function dismiss() {
 	dismissedThisSession = true;
+	posthog.capture("install_hint_dismissed");
 
 	try {
 		localStorage.setItem(DISMISSED_KEY, "true");

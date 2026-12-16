@@ -73,6 +73,38 @@ describe("feature usage", () => {
 				distinct_id: student.userId,
 				properties: { calendar_client: "google", user_agent: "Google-Calendar-Importer" },
 			},
+			{ event: "calendar_feed_synced", distinct_id: student.userId, properties: { calendar_client: "google" } },
+		]);
+	});
+
+	test("a subscribed calendar is recorded as synced at most once a day in New York", async () => {
+		const { t, student } = await setup();
+		const feed = await student.as.mutation(api.calendar.generateCalendarToken, {});
+		const fromIphone = { headers: { "User-Agent": "iOS/17.4.1 (21E236) dataaccessd/1.0" } };
+
+		await t.fetch(`/calendar/${feed?.token}.ics`, fromIphone);
+		setNewYorkTime("2026-03-01 23:30 New York");
+		await t.fetch(`/calendar/${feed?.token}.ics`, fromIphone);
+		setNewYorkTime("2026-03-02 00:15 New York");
+		await t.fetch(`/calendar/${feed?.token}.ics`, fromIphone);
+
+		const syncs = (await recorded(t)).filter(({ event }) => event === "calendar_feed_synced");
+
+		expect(syncs.map(({ properties }) => properties)).toEqual([{ calendar_client: "apple" }, { calendar_client: "apple" }]);
+	});
+
+	test("opening a notification is recorded once, with what kind it was", async () => {
+		const { t, admin, student, eventId } = await setup();
+		const signupId = await createSignup(t, { eventId, student, status: "PENDING" });
+		await createSemester(t);
+		await admin.as.mutation(api.approvals.approveSignups, { signupIds: [signupId] });
+		const [approval] = await student.as.query(api.inbox.list, {});
+
+		await student.as.mutation(api.inbox.markRead, { notificationId: approval._id });
+		await student.as.mutation(api.inbox.markRead, { notificationId: approval._id });
+
+		expect((await recorded(t)).filter(({ event }) => event === "notification_opened")).toEqual([
+			{ event: "notification_opened", distinct_id: student.userId, properties: { kind: "signupApproved" } },
 		]);
 	});
 

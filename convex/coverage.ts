@@ -102,6 +102,7 @@ export const cancelCoverage = mutation({
 		if (request.requesterId !== user._id) throw new ConvexError("You can only withdraw your own request");
 
 		await ctx.db.patch("coverageRequests", requestId, { status: "CANCELLED" });
+		await recordFeatureUse(ctx, user._id, "coverage_withdrawn", { request_id: requestId });
 		await notify(ctx, (await offersOn(ctx, requestId)).map((offer) => offer.volunteerId), {
 			kind: "coverageWithdrawn",
 			subject: requestId,
@@ -188,7 +189,10 @@ export const passOnCoverage = mutation({
 
 		if (offer) await ctx.db.delete("coverageOffers", offer._id);
 
-		if (!await passOf(ctx, user._id, requestId)) await ctx.db.insert("coveragePasses", { requestId, userId: user._id, createdAt: Date.now() });
+		if (!await passOf(ctx, user._id, requestId)) {
+			await ctx.db.insert("coveragePasses", { requestId, userId: user._id, createdAt: Date.now() });
+			await recordFeatureUse(ctx, user._id, "coverage_passed", { request_id: requestId });
+		}
 
 		return null;
 	},
