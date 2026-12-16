@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.1.0](https://github.com/chrisgocode/staffer/compare/v1.0.1...v1.1.0) (2026-12-16)
+
+
+### Features
+
+* **deploy:** smart placement, source maps and one-click Worker rollback ([#280](https://github.com/chrisgocode/staffer/issues/280)) ([71331d8](https://github.com/chrisgocode/staffer/commit/71331d8532cd2322409aa02a244f2139bac50ff3))
+* **observability:** report errors and feature usage to PostHog ([#282](https://github.com/chrisgocode/staffer/issues/282)) ([8645204](https://github.com/chrisgocode/staffer/commit/86452042923e5b522658115a91979b30b6f2ef9b))
+
 ## [1.0.1](https://github.com/chrisgocode/staffer/compare/v1.0.0...v1.0.1) (2026-12-15)
 
 
