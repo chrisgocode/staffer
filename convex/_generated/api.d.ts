@@ -10,6 +10,7 @@
 
 import type * as access from "../access.js";
 import type * as accessControl from "../accessControl.js";
+import type * as analytics from "../analytics.js";
 import type * as approvals from "../approvals.js";
 import type * as auth from "../auth.js";
 import type * as calendar from "../calendar.js";
@@ -17,6 +18,7 @@ import type * as coverage from "../coverage.js";
 import type * as dateTimeFormat from "../dateTimeFormat.js";
 import type * as demoAccounts from "../demoAccounts.js";
 import type * as e2e from "../e2e.js";
+import type * as errorTracking from "../errorTracking.js";
 import type * as eventCapacity from "../eventCapacity.js";
 import type * as events from "../events.js";
 import type * as fileOwnership from "../fileOwnership.js";
@@ -54,6 +56,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   access: typeof access;
   accessControl: typeof accessControl;
+  analytics: typeof analytics;
   approvals: typeof approvals;
   auth: typeof auth;
   calendar: typeof calendar;
@@ -61,6 +64,7 @@ declare const fullApi: ApiFromModules<{
   dateTimeFormat: typeof dateTimeFormat;
   demoAccounts: typeof demoAccounts;
   e2e: typeof e2e;
+  errorTracking: typeof errorTracking;
   eventCapacity: typeof eventCapacity;
   events: typeof events;
   fileOwnership: typeof fileOwnership;

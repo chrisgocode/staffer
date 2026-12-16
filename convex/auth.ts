@@ -1,24 +1,14 @@
 import { convexAuth } from "@convex-dev/auth/server";
 import { v } from "convex/values";
-import { internalMutation, type MutationCtx } from "./_generated/server";
+import { env, internalMutation, type MutationCtx } from "./_generated/server";
 import { normalizeEmail } from "./accessControl";
 import { demoProviders } from "./demoAccounts";
 import { saveGrant, stateOf } from "./grantLifecycle";
 import {
-	type GoogleEnv,
 	googleProvider,
 	previewVerifierSignature,
 	verifierSignature,
 } from "./previewGoogle";
-
-function googleEnv(): GoogleEnv {
-	return {
-		E2E_TEST: process.env.E2E_TEST,
-		E2E_GOOGLE_ISSUER: process.env.E2E_GOOGLE_ISSUER,
-		PREVIEW_OAUTH_CALLBACK_URL: process.env.PREVIEW_OAUTH_CALLBACK_URL,
-		PREVIEW_OAUTH_STATE: process.env.PREVIEW_OAUTH_STATE,
-	};
-}
 
 const {
 	auth,
@@ -27,7 +17,7 @@ const {
 	store: convexAuthStore,
 	isAuthenticated,
 } = convexAuth({
-	providers: [googleProvider(googleEnv()), ...demoProviders(process.env)],
+	providers: [googleProvider(env), ...demoProviders(env)],
 	callbacks: {
 		async afterUserCreatedOrUpdated(ctx, args) {
 			// oxlint-disable-next-line typescript/no-unsafe-type-assertion
@@ -110,7 +100,7 @@ export const store = internalMutation({
 
 		return await convexAuthPrivateStoreHandler(ctx, {
 			args: signature.success
-				? previewVerifierSignature(signature.data, googleEnv())
+				? previewVerifierSignature(signature.data, env)
 				: args,
 		});
 	},

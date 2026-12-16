@@ -3,19 +3,19 @@
 import { v, type Infer } from "convex/values";
 import { sendNotification, WebPushError } from "web-push";
 import { internal } from "./_generated/api";
-import { type ActionCtx, internalAction } from "./_generated/server";
+import { type ActionCtx, env, internalAction } from "./_generated/server";
 import { reportError } from "./errorTracking";
 import type { pushMessage } from "./push";
 
 type Device = { endpoint: string; p256dh: string; auth: string };
 
 async function sendAll(ctx: ActionCtx, devices: Device[], message: Infer<typeof pushMessage>) {
-	const publicKey = process.env.VAPID_PUBLIC_KEY;
-	const privateKey = process.env.VAPID_PRIVATE_KEY;
+	const publicKey = env.VAPID_PUBLIC_KEY;
+	const privateKey = env.VAPID_PRIVATE_KEY;
 
 	if (!publicKey || !privateKey) return;
 
-	const vapidDetails = { subject: process.env.VAPID_SUBJECT ?? "mailto:noreply@nc-staffer.com", publicKey, privateKey };
+	const vapidDetails = { subject: env.VAPID_SUBJECT ?? "mailto:noreply@nc-staffer.com", publicKey, privateKey };
 
 	await Promise.all(devices.map(async ({ endpoint, p256dh, auth }) => {
 		try {

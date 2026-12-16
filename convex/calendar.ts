@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import { isStale } from "./schedule/coverage";
 import {
+	env,
 	internalMutation,
 	internalQuery,
 	mutation,
@@ -61,7 +62,7 @@ export const getMyCalendarUrl = query({
 			return null;
 		}
 
-		const siteUrl = process.env.CONVEX_SITE_URL || "";
+		const siteUrl = env.CONVEX_SITE_URL || "";
 
 		return {
 			url: `${siteUrl}/calendar/${user.calendarToken}.ics`,

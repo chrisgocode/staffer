@@ -1,6 +1,6 @@
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
-import { internalMutation, type MutationCtx } from "./_generated/server";
+import { env, internalMutation, type MutationCtx } from "./_generated/server";
 import { dateInNewYork } from "../lib/read-only-schedule";
 import { normalizeEmail } from "./accessControl";
 import { syncOpenSpots } from "./eventCapacity";
@@ -14,7 +14,7 @@ export const browserTestHelpersOff =
 	"Browser-test helpers only run when E2E_TEST=1";
 
 function assertBrowserTestAccount(email: string) {
-	if (process.env.E2E_TEST !== "1") throw new ConvexError(browserTestHelpersOff);
+	if (env.E2E_TEST !== "1") throw new ConvexError(browserTestHelpersOff);
 
 	if (!BROWSER_TEST_EMAIL.test(email)) {
 		throw new ConvexError(`${email} is not a browser-test account`);

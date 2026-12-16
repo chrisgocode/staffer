@@ -255,7 +255,7 @@
         "@convex-dev/no-top-of-hour-crons": "error",
         "@convex-dev/no-schema-import-cycle": "error",
         "@convex-dev/no-duplicate-indexes": "error",
-        "@convex-dev/no-process-env": "off",
+        "@convex-dev/no-process-env": "error",
         "no-await-in-loop": "off"
       }
     },

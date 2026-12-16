@@ -1,7 +1,7 @@
 import { PostHog } from "@posthog/convex";
 import { components } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import type { MutationCtx } from "./_generated/server";
+import { env, type MutationCtx } from "./_generated/server";
 
 type FeatureUse =
 	| "signup_requested"
@@ -37,7 +37,7 @@ export async function recordFeatureUse(
 	event: FeatureUse,
 	properties: Record<string, string | number | boolean> = {},
 ) {
-	if (!process.env.POSTHOG_PROJECT_TOKEN) return;
+	if (!env.POSTHOG_PROJECT_TOKEN) return;
 
 	await new PostHog(components.posthog).capture(ctx, { distinctId: userId, event, properties });
 }
