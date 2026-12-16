@@ -1,8 +1,9 @@
 import { type FunctionReturnType, httpRouter } from "convex/server";
 import { z } from "zod";
 import { internal } from "./_generated/api";
-import { httpAction } from "./_generated/server";
+import { type ActionCtx, httpAction } from "./_generated/server";
 import { auth } from "./auth";
+import { reportError } from "./errorTracking";
 import { generateICS } from "./icsFeed";
 import { previewOriginFromState } from "./previewOAuthState";
 
@@ -133,7 +134,9 @@ async function readUpload<T>(
 		: { rejection: jsonError(400, z.prettifyError(parsed.error)) };
 }
 
-function internalError(cause: unknown) {
+async function internalError(ctx: ActionCtx, cause: unknown) {
+	await reportError(ctx, cause);
+
 	return new Response(
 		JSON.stringify({
 			error: "Internal server error",
@@ -169,7 +172,7 @@ http.route({
 
 			return uploaded(holidays.length);
 		} catch (cause) {
-			return internalError(cause);
+			return await internalError(ctx, cause);
 		}
 	}),
 });
@@ -193,7 +196,7 @@ http.route({
 
 			return uploaded(semesters.length);
 		} catch (cause) {
-			return internalError(cause);
+			return await internalError(ctx, cause);
 		}
 	}),
 });
@@ -210,30 +213,39 @@ http.route({
 
 		if (!token) return new Response("Invalid calendar URL", { status: 404 });
 
-		const items = await ctx.runQuery(
-			internal.calendar.getScheduledEventsForToken,
-			{ token },
-		);
-
-		await ctx.runMutation(internal.calendar.recordFeedFetch, { token });
-
-		const holidays = await ctx.runQuery(
-			internal.calendar.getHolidaysInRange,
-			holidayRangeCovering(items),
-		);
-
-		return new Response(generateICS(items, holidays), {
-			status: 200,
-			headers: {
-				"Content-Type": "text/calendar; charset=utf-8",
-				"Content-Disposition": 'inline; filename="calendar.ics"',
-				"Cache-Control": "no-cache, no-store, must-revalidate, max-age=0",
-				Pragma: "no-cache",
-				Expires: "0",
-			},
-		});
+		try {
+			return await calendarFeed(ctx, token);
+		} catch (cause) {
+			await reportError(ctx, cause);
+			throw cause;
+		}
 	}),
 });
+
+async function calendarFeed(ctx: ActionCtx, token: string) {
+	const items = await ctx.runQuery(
+		internal.calendar.getScheduledEventsForToken,
+		{ token },
+	);
+
+	await ctx.runMutation(internal.calendar.recordFeedFetch, { token });
+
+	const holidays = await ctx.runQuery(
+		internal.calendar.getHolidaysInRange,
+		holidayRangeCovering(items),
+	);
+
+	return new Response(generateICS(items, holidays), {
+		status: 200,
+		headers: {
+			"Content-Type": "text/calendar; charset=utf-8",
+			"Content-Disposition": 'inline; filename="calendar.ics"',
+			"Cache-Control": "no-cache, no-store, must-revalidate, max-age=0",
+			Pragma: "no-cache",
+			Expires: "0",
+		},
+	});
+}
 
 function holidayRangeCovering(
 	items: FunctionReturnType<typeof internal.calendar.getScheduledEventsForToken>,

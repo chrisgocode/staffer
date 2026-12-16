@@ -31,3 +31,15 @@ gh pr edit "$PR" --repo chrisgocode/staffer --body-file body.md --attach ./befor
 Use the same paths in Markdown and the flags so GitHub CLI replaces the links in place. Attach up to 50 files per command. For additional batches, start from the latest published body to preserve uploaded URLs. If the CLI lacks attachment support, drag the files into the GitHub PR editor.
 
 Inspect the captures, verify every attachment URL and read back the PR body before handing it over. Check for local paths even if only some uploads failed. Refresh screenshots when the UI changes. Test results supplement screenshots. If capture or publication fails, report the blocker and keep the PR pending until the evidence is available.
+
+<!-- posthog:setup:start -->
+## PostHog
+
+PostHog error tracking reports only from production. Dev, preview and browser-test deployments have no project token, so they send nothing.
+
+- Browser: `instrumentation-client.ts` starts PostHog. `components/ConvexClientProvider.tsx` reports failed mutations and actions, and `app/error.tsx` reports what reaches the error page. Intentional `ConvexError`s are not reported (`lib/error-report.ts`).
+- Convex: on the free plan a failed query or mutation rolls back anything it sends, so only actions and HTTP actions report, through `reportError` in `convex/errorTracking.ts`.
+- Worker: `middleware.ts` reports a failed access check.
+
+Production gets `POSTHOG_PROJECT_TOKEN` from the Production environment's variables in `deploy.yml`. `posthog.json` names the project for the `hog` CLI.
+<!-- posthog:setup:end -->

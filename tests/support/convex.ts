@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { Id } from "../../convex/_generated/dataModel";
 import { saveGrant } from "../../convex/grantLifecycle";
 import schema from "../../convex/schema";
+import posthogSchema from "../../node_modules/@posthog/convex/src/events-only/schema";
 
 const convexDir = `${import.meta.dir}/../../convex`;
 
@@ -13,6 +14,16 @@ const modules = Object.fromEntries(
 		path.endsWith(".d.ts")
 			? []
 			: [[`../../convex/${path}`, () => import(`${convexDir}/${path}`)] as const],
+	),
+);
+
+const posthogDir = `${import.meta.dir}/../../node_modules/@posthog/convex/src/events-only`;
+
+const posthogModules = Object.fromEntries(
+	[...new Bun.Glob("**/*.ts").scanSync(posthogDir)].flatMap((path) =>
+		path.endsWith(".test.ts")
+			? []
+			: [[`./posthog/${path}`, () => import(`${posthogDir}/${path}`)] as const],
 	),
 );
 
@@ -28,7 +39,11 @@ type ClassMeeting = {
 };
 
 export function newBackend() {
-	return convexTest(schema, modules);
+	const t = convexTest(schema, modules);
+
+	t.registerComponent("posthog", posthogSchema, posthogModules);
+
+	return t;
 }
 
 export async function signIn(

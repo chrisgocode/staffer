@@ -4,6 +4,7 @@ import { v } from "convex/values";
 import { PDFParse } from "pdf-parse";
 import { internal } from "../_generated/api";
 import { internalAction } from "../_generated/server";
+import { reportError } from "../errorTracking";
 
 interface ClassSchedule {
 	days: string;
@@ -91,6 +92,7 @@ export const parseSchedulePDF = internalAction({
 			}
 		} catch (error) {
 			console.error("Failed to parse schedule PDF:", error);
+			await reportError(ctx, error, args.userId);
 		}
 
 		await ctx.runMutation(internal.schedule.schedule.finishScheduleUpload, {

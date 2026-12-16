@@ -73,6 +73,16 @@ jobs:
           TAG: ${{ inputs.tag }}
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
       - run: bun install --frozen-lockfile
+      # Only production reports to PostHog. Dev, preview and browser-test
+      # deployments have no token, so their errors stay out of it.
+      - name: Point Convex at PostHog
+        run: |
+          bunx convex env set POSTHOG_PROJECT_TOKEN "$POSTHOG_PROJECT_TOKEN"
+          bunx convex env set POSTHOG_HOST "$POSTHOG_HOST"
+        env:
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+          POSTHOG_PROJECT_TOKEN: ${{ vars.POSTHOG_PROJECT_TOKEN }}
+          POSTHOG_HOST: https://us.i.posthog.com
       # `--cmd` runs with the deployment's URL set, which is the only place the
       # CLI reports it. The client and middleware inline it at build time, so
       # the Worker needs no vars.
@@ -84,6 +94,8 @@ jobs:
             --cmd 'bunx opennextjs-cloudflare build && echo "url=$NEXT_PUBLIC_CONVEX_URL" >> "$GITHUB_OUTPUT"'
         env:
           CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+          NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN: ${{ vars.POSTHOG_PROJECT_TOKEN }}
+          NEXT_PUBLIC_POSTHOG_HOST: https://us.i.posthog.com
       # No `--keep-vars`: the Worker's config lives only in wrangler.jsonc, so a
       # var added in the dashboard is dropped on the next deploy.
       - name: Deploy the Worker
