@@ -1,0 +1,69 @@
+name: Roll back Worker
+
+# Points nc-staffer.com back at an earlier Worker version that Cloudflare
+# already holds. Nothing is built and Convex is not touched, so it takes
+# seconds. Use it for a frontend regression; when a release changed Convex in a
+# way the older frontend can't use, re-run Deploy with the previous tag instead.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Worker version ID to serve (from a Deploy run's summary). Leave empty for the version deployed before the current one.
+        type: string
+        required: false
+      reason:
+        description: Why you are rolling back
+        type: string
+        required: true
+
+permissions: {}
+
+jobs:
+  rollback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: Production
+      url: https://nc-staffer.com
+    permissions:
+      contents: read
+    concurrency:
+      group: production
+      cancel-in-progress: false
+    steps:
+      - name: Check version ID
+        if: ${{ inputs.version != '' }}
+        run: |
+          if [[ ! "$VERSION" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]; then
+            echo "::error::$VERSION is not a Worker version ID"
+            exit 1
+          fi
+        env:
+          VERSION: ${{ inputs.version }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - run: bun install --frozen-lockfile
+      - name: Roll back the Worker
+        run: bunx wrangler rollback ${VERSION:+"$VERSION"} --message "$REASON" --yes
+        env:
+          VERSION: ${{ inputs.version }}
+          REASON: ${{ inputs.reason }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Summary
+        if: ${{ !cancelled() }}
+        run: |
+          {
+            echo "### Rolled back nc-staffer"
+            echo
+            echo "| | |"
+            echo "| --- | --- |"
+            echo "| Version | ${VERSION:-the one before the current deployment} |"
+            echo "| Reason | $REASON |"
+          } >> "$GITHUB_STEP_SUMMARY"
+        env:
+          VERSION: ${{ inputs.version }}
+          REASON: ${{ inputs.reason }}

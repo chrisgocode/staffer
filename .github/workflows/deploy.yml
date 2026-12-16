@@ -3,7 +3,8 @@ name: Deploy
 # Deploys a release tag to production: Convex first, with the frontend Worker
 # built inside `convex deploy` so a failed build ships nothing, then the Worker
 # at nc-staffer.com. Called by release-please.yml when a release is cut; run it
-# by hand to redeploy or roll back to an earlier tag.
+# by hand to redeploy an earlier tag. For a frontend-only rollback with no
+# rebuild, use rollback.yml.
 on:
   workflow_call:
     inputs:
@@ -96,8 +97,8 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
       # Proves the Worker serves this release's build against this Convex
-      # backend, and that middleware runs. No auto-rollback: re-run this
-      # workflow with the previous tag.
+      # backend, and that middleware runs. No auto-rollback: run Roll back
+      # Worker, or re-run this workflow with the previous tag.
       - name: Smoke check
         shell: bash
         run: |
@@ -137,7 +138,7 @@ jobs:
             echo "Smoke check attempt $attempt failed. Retrying in 5 seconds."
             sleep 5
           done
-          echo "::error::$SITE failed the smoke check for a minute. Roll back by re-running Deploy with the previous tag."
+          echo "::error::$SITE failed the smoke check for a minute. Roll back with the Roll back Worker workflow, or re-run Deploy with the previous tag."
           exit 1
         env:
           CONVEX_URL: ${{ steps.convex.outputs.url }}

@@ -7,11 +7,25 @@ Merges to `main` don't deploy. [release-please](https://github.com/googleapis/re
 1. `convex deploy` pushes production's functions and, inside its `--cmd`, runs the OpenNext build with `NEXT_PUBLIC_CONVEX_URL` set. A failed build ships nothing, Convex included.
 2. `wrangler deploy` uploads the Worker `nc-staffer`, served at `https://nc-staffer.com`. Its configuration lives only in `wrangler.jsonc`: a var or setting changed in the dashboard is overwritten on the next deploy.
 3. A smoke check, retried for a minute, checks that `/` serves a script with production's Convex URL in it and that `/admin` sends a signed-out visitor to `/`. A failure fails the job but rolls nothing back.
-4. The job summary shows the tag, the Convex URL and the Worker version ID.
+4. The job summary shows the tag, the Convex URL and the Worker version ID, which **Roll back Worker** takes.
 
-To redeploy or roll back, run the **Deploy** workflow by hand with an earlier release tag. Only `vX.Y.Z` tags on `main` are accepted, and releases from before the move to Cloudflare (those with a `vercel.json`) are refused before Convex is touched.
+### Rolling back
 
-`www.nc-staffer.com` redirects to the apex with a Cloudflare Redirect Rule. Workers Logs are on, and the account's `workers.dev` subdomain is never used.
+There are two ways back, and they differ in what they touch:
+
+- **Roll back Worker** (`.github/workflows/rollback.yml`) points `nc-staffer.com` at a Worker version Cloudflare already holds, with `wrangler rollback`. It builds nothing and leaves Convex alone, so it takes seconds. Give it a version ID from an earlier Deploy run's summary, or leave it empty for the version deployed before the current one. Use it when the regression is in the frontend and the release's Convex changes are ones the older frontend still works with (new fields, new functions).
+- **Deploy** with an earlier release tag rebuilds that release and redeploys both Convex and the Worker. Use it when the older frontend can't work with the current Convex functions, or when the regression is in Convex. Only `vX.Y.Z` tags on `main` are accepted, and releases from before the move to Cloudflare (those with a `vercel.json`) are refused before Convex is touched.
+
+Both run in the `Production` environment, so both wait for approval, and they share one concurrency group with deploys.
+
+### Worker settings
+
+- **Smart Placement** (`placement.mode: smart`): every server render and middleware access check calls the single-region Convex backend, so Cloudflare runs the Worker near Convex rather than near the visitor. Static assets under `/_next/static` are still served from the edge. Placement takes a few minutes of traffic to settle after a deploy; the Worker's Metrics tab in the dashboard shows whether it's placed.
+- **Source maps** (`upload_source_maps`): exceptions in Workers Logs point at the original source instead of the bundled `.open-next/worker.js`.
+- **Workers Logs** keep console output and one log per request (`invocation_logs`).
+- **No incremental cache.** The root layout wraps every page in `ConvexAuthNextjsServerProvider`, which reads the auth cookie, so every route renders on demand and there is nothing prerendered for OpenNext to cache. Revisit `open-next.config.ts` only if a page becomes static or uses `revalidate`.
+
+`www.nc-staffer.com` redirects to the apex with a Cloudflare Redirect Rule. The zone forces HTTPS (Always Use HTTPS and HSTS with `includeSubDomains`) and accepts TLS 1.2 or later; these are zone settings in the dashboard, not in `wrangler.jsonc`. The account's `workers.dev` subdomain is never used.
 
 ### Holiday scraper
 
