@@ -6,6 +6,7 @@ import { useQuery } from "convex/react";
 import { LogOut } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import { posthog } from "posthog-js";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { api } from "@/convex/_generated/api";
@@ -20,6 +21,7 @@ export default function Unauthorized() {
 	const handleSignOut = async () => {
 		setIsSigningOut(true);
 		await signOut();
+		posthog.reset();
 		window.location.replace("/");
 	};
 

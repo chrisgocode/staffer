@@ -116,4 +116,6 @@ export declare const internal: FilterApi<
   FunctionReference<any, "internal">
 >;
 
-export declare const components: {};
+export declare const components: {
+  posthog: import("@posthog/convex/events-only/_generated/component.js").ComponentApi<"posthog">;
+};

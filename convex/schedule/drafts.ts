@@ -15,6 +15,7 @@ import {
 	findScheduleWithStatus,
 	schedulesOfSemester,
 } from "./status";
+import { recordFeatureUse } from "../analytics";
 
 type ShiftInput = typeof shiftInputValidator.type;
 
@@ -117,6 +118,8 @@ export const saveScheduleDraft = mutation({
 				status: "DRAFT",
 			}));
 
+		if (!draft) await recordFeatureUse(ctx, admin._id, "staff_schedule_draft_started", { semester: args.semester });
+
 		await ctx.db.patch("staffSchedules", scheduleId, {
 			updatedAt: now,
 			updatedBy: admin._id,
@@ -180,6 +183,7 @@ export const publishScheduleDraft = mutation({
 			createdBy: admin._id,
 		});
 
+		await recordFeatureUse(ctx, admin._id, "staff_schedule_published", { semester: args.semester, shift_count: shifts.length });
 		await notify(ctx, shifts.map((shift) => shift.userId), {
 			kind: "schedulePublished",
 			subject: args.semester,
@@ -196,7 +200,7 @@ export const discardScheduleDraft = mutation({
 	args: { semester: v.string() },
 	returns: v.null(),
 	handler: async (ctx, args) => {
-		await requireAdmin(ctx);
+		const { user: admin } = await requireAdmin(ctx);
 
 		const draft = await findScheduleWithStatus(ctx, args.semester, "DRAFT");
 
@@ -204,6 +208,7 @@ export const discardScheduleDraft = mutation({
 
 		await replaceShifts(ctx, draft._id, []);
 		await ctx.db.delete("staffSchedules", draft._id);
+		await recordFeatureUse(ctx, admin._id, "staff_schedule_draft_discarded", { semester: args.semester });
 
 		return null;
 	},

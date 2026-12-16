@@ -14,6 +14,7 @@ import {
 	getUserAccess,
 	requireActiveUser,
 } from "./permissions";
+import { recordFeatureUse } from "./analytics";
 
 export const getAccess = query({
 	args: {},
@@ -65,6 +66,7 @@ export const getCurrentUser = query({
 			canManageEvents: v.boolean(),
 			calendarToken: v.optional(v.string()),
 			calendarFetchedAt: v.optional(v.number()),
+			calendarSyncedOn: v.optional(v.string()),
 			seenRedesignWelcome: v.optional(v.boolean()),
 			dismissedChecklistSteps: v.optional(v.array(checklistStepValidator)),
 			schedule: v.optional(scheduleValidator),
@@ -255,6 +257,7 @@ export const uploadSchedule = mutation({
 		await assertScheduleFile(ctx, args.storageId);
 
 		await startUpload(ctx, user, args);
+		await recordFeatureUse(ctx, user._id, "class_schedule_uploaded");
 
 		return null;
 	},
@@ -266,6 +269,7 @@ export const deleteSchedule = mutation({
 	handler: async (ctx) => {
 		const { user } = await requireActiveUser(ctx);
 		await clearSchedule(ctx, user);
+		await recordFeatureUse(ctx, user._id, "class_schedule_deleted");
 
 		return null;
 	},
@@ -409,6 +413,7 @@ export const updateSchedulePreferences = mutation({
 				},
 			},
 		});
+		await recordFeatureUse(ctx, userId, "schedule_preferences_updated", { semester: args.semester });
 
 		return null;
 	},

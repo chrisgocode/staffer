@@ -31,3 +31,32 @@ gh pr edit "$PR" --repo chrisgocode/staffer --body-file body.md --attach ./befor
 Use the same paths in Markdown and the flags so GitHub CLI replaces the links in place. Attach up to 50 files per command. For additional batches, start from the latest published body to preserve uploaded URLs. If the CLI lacks attachment support, drag the files into the GitHub PR editor.
 
 Inspect the captures, verify every attachment URL and read back the PR body before handing it over. Check for local paths even if only some uploads failed. Refresh screenshots when the UI changes. Test results supplement screenshots. If capture or publication fails, report the blocker and keep the PR pending until the evidence is available.
+
+## PostHog
+
+PostHog error tracking reports only from production. Dev, preview and browser-test deployments have no project token, so they send nothing.
+
+- Browser: `instrumentation-client.ts` starts PostHog. `components/ConvexClientProvider.tsx` reports failed mutations and actions, and `app/error.tsx` reports what reaches the error page. Intentional `ConvexError`s are not reported (`lib/error-report.ts`).
+- Convex: on the free plan a failed query or mutation rolls back anything it sends, so only actions and HTTP actions report, through `reportError` in `convex/errorTracking.ts`.
+- Worker: `middleware.ts` reports a failed access check.
+- Relay: the browser sends to `/relay` on our own domain so ad blockers don't drop it. `app/relay/[...path]/route.ts` forwards only PostHog's own headers (`lib/posthog-relay.ts`), never sign-in cookies.
+
+Feature usage is recorded from Convex mutations with `recordFeatureUse` in `convex/analytics.ts`, after the mutation's checks pass, so a refused or failed mutation records nothing. Event names are the `FeatureUse` type there: add a name before recording a new one. Properties hold IDs and counts, never names, emails or other personal details.
+
+In the browser, every event carries `app_display` (`installed` or `browser`, from `lib/installed-app.ts`), and people who open the installed app get the person property `app_installed`.
+
+Production gets `POSTHOG_PROJECT_TOKEN` from the Production environment's variables in `deploy.yml`.
+
+<!-- posthog:setup:start -->
+This folder sends data to PostHog project 629995 on https://us.posthog.com, set in `posthog.json`. Start PostHog tasks with these commands:
+
+- Debugging errors (error tracking): `hog skills read instrument-error-tracking`
+- Adding tracking for a new feature: `hog skills read instrument-product-analytics`
+- Feature flags and experiments: `hog skills read instrument-feature-flags`, `hog skills read instrument-experiments`
+- Logs, metrics, and tracing (APM): `hog skills read instrument-logs`, `hog skills search metrics`, `hog skills read instrument-tracing`
+- Querying data from other tools (data warehouse): `hog skills read instrument-data-warehouse`
+- Tracking how agents use an MCP server (MCP analytics): `hog skills read instrument-mcp-analytics`
+- Checking metrics or answering product questions: `hog query run "<HogQL>"` (see `hog skills search query data` for how to write HogQL)
+- Sending PostHog's browser requests through the app's own domain (reverse proxy): `hog skills read instrument-reverse-proxy`
+- Anything else: `hog skills search <keywords>`
+<!-- posthog:setup:end -->

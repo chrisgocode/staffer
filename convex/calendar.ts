@@ -13,6 +13,9 @@ import {
 	requireStudent,
 } from "./permissions";
 import { listPublishedSchedules } from "./schedule/status";
+import { calendarClient } from "../lib/calendar-client";
+import { recordFeatureUse } from "./analytics";
+import { dateInNewYork } from "../lib/read-only-schedule";
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -33,6 +36,7 @@ export const generateCalendarToken = mutation({
 		await ctx.db.patch("users", userId, {
 			calendarToken: token,
 		});
+		await recordFeatureUse(ctx, userId, "calendar_feed_created");
 
 		return { token };
 	},
@@ -465,8 +469,10 @@ export const getSemesterDates = internalQuery({
 	},
 });
 
+const MOST_USER_AGENT_CHARACTERS = 200;
+
 export const recordFeedFetch = internalMutation({
-	args: { token: v.string() },
+	args: { token: v.string(), userAgent: v.union(v.string(), v.null()) },
 	returns: v.null(),
 	handler: async (ctx, args) => {
 		const user = await ctx.db
@@ -474,9 +480,23 @@ export const recordFeedFetch = internalMutation({
 			.withIndex("by_calendar_token", (q) => q.eq("calendarToken", args.token))
 			.unique();
 
-		if (!user || user.calendarFetchedAt !== undefined) return null;
+		if (!user) return null;
 
-		await ctx.db.patch("users", user._id, { calendarFetchedAt: Date.now() });
+		const client = calendarClient(args.userAgent);
+		const today = dateInNewYork();
+
+		if (user.calendarFetchedAt === undefined) {
+			await ctx.db.patch("users", user._id, { calendarFetchedAt: Date.now() });
+			await recordFeatureUse(ctx, user._id, "calendar_feed_subscribed", {
+				calendar_client: client,
+				user_agent: args.userAgent?.slice(0, MOST_USER_AGENT_CHARACTERS) ?? "",
+			});
+		}
+
+		if (user.calendarSyncedOn !== today) {
+			await ctx.db.patch("users", user._id, { calendarSyncedOn: today });
+			await recordFeatureUse(ctx, user._id, "calendar_feed_synced", { calendar_client: client });
+		}
 
 		return null;
 	},

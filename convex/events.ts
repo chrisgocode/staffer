@@ -7,6 +7,7 @@ import { assertDate, assertTime } from "./dateTimeFormat";
 import { confirmedCount, syncOpenSpots } from "./eventCapacity";
 import { eventDay, eventWhen, notify, retract, signedUpStudents, tellStudentAboutSignup } from "./inbox";
 import { getActiveIdentity, isEventManager, requireEventManager } from "./permissions";
+import { recordFeatureUse } from "./analytics";
 
 function assertValidSpotsTotal(spotsTotal: number) {
 	if (!Number.isInteger(spotsTotal) || spotsTotal < 1) {
@@ -128,7 +129,7 @@ export const createEvent = mutation({
 
 		assertValidSpotsTotal(args.spotsTotal);
 
-		return await ctx.db.insert("events", {
+		const eventId = await ctx.db.insert("events", {
 			title: args.title,
 			description: args.description,
 			location: args.location,
@@ -140,6 +141,10 @@ export const createEvent = mutation({
 			spotsAvailable: args.spotsTotal,
 			updatedAt: Date.now(),
 		});
+
+		await recordFeatureUse(ctx, user._id, "event_created", { event_id: eventId, spots_total: args.spotsTotal });
+
+		return eventId;
 	},
 });
 
@@ -159,7 +164,7 @@ export const updateEvent = mutation({
 	args: { eventId: v.id("events"), ...eventChanges },
 	returns: v.null(),
 	handler: async (ctx, { eventId, ...changes }) => {
-		await requireEventManager(ctx);
+		const { user: manager } = await requireEventManager(ctx);
 
 		const existingEvent = await ctx.db.get("events", eventId);
 
@@ -199,6 +204,12 @@ export const updateEvent = mutation({
 				url: `/student/events?event=${eventId}`,
 			});
 		}
+
+		await recordFeatureUse(ctx, manager._id, "event_updated", {
+			event_id: eventId,
+			moved: Boolean(moved),
+			spots_changed: event?.spotsTotal !== existingEvent.spotsTotal,
+		});
 
 		return null;
 	},
@@ -282,7 +293,7 @@ export const deleteEvent = mutation({
 	},
 	returns: v.null(),
 	handler: async (ctx, args) => {
-		await requireEventManager(ctx);
+		const { user: manager } = await requireEventManager(ctx);
 
 		const event = await ctx.db.get("events", args.eventId);
 
@@ -306,6 +317,7 @@ export const deleteEvent = mutation({
 
 		await Promise.all(signups.map((s) => removeSignup(ctx, s)));
 		await ctx.db.delete("events", args.eventId);
+		await recordFeatureUse(ctx, manager._id, "event_deleted", { event_id: args.eventId, signup_count: signups.length });
 
 		return null;
 	},
@@ -318,7 +330,7 @@ export const removeStudentFromEvent = mutation({
 	},
 	returns: v.null(),
 	handler: async (ctx, args) => {
-		await requireEventManager(ctx);
+		const { user: manager } = await requireEventManager(ctx);
 
 		const event = await ctx.db.get("events", args.eventId);
 
@@ -340,6 +352,7 @@ export const removeStudentFromEvent = mutation({
 		await removeSignup(ctx, signup);
 		await syncOpenSpots(ctx, args.eventId);
 		await tellStudentAboutSignup(ctx, "signupRemoved", signup, event);
+		await recordFeatureUse(ctx, manager._id, "student_removed_from_event", { event_id: args.eventId });
 
 		return null;
 	},

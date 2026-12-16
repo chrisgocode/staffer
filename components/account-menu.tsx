@@ -4,6 +4,7 @@ import { useAuthActions } from "@convex-dev/auth/react";
 import { useQuery } from "convex/react";
 import { LogOut, Settings } from "lucide-react";
 import Link from "next/link";
+import { posthog } from "posthog-js";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -25,6 +26,7 @@ export function AccountMenu() {
 
 	const handleSignOut = async () => {
 		await signOut();
+		posthog.reset();
 		window.location.replace("/");
 	};
 

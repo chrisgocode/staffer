@@ -5,6 +5,7 @@ import { mutation, type MutationCtx, query } from "./_generated/server";
 import { getUserAccess, requireActiveUser } from "./permissions";
 import { queuePush } from "./push";
 import { notificationKind } from "./schema";
+import { recordFeatureUse } from "./analytics";
 
 type Notification = Doc<"notifications">;
 
@@ -133,7 +134,10 @@ export const markRead = mutation({
 
 		if (notification?.userId !== user._id) throw new ConvexError("Notification not found");
 
-		if (notification.readAt === undefined) await ctx.db.patch("notifications", notificationId, { readAt: Date.now() });
+		if (notification.readAt === undefined) {
+			await ctx.db.patch("notifications", notificationId, { readAt: Date.now() });
+			await recordFeatureUse(ctx, user._id, "notification_opened", { kind: notification.kind });
+		}
 
 		return null;
 	},

@@ -4,6 +4,7 @@ import { v, type Infer } from "convex/values";
 import { sendNotification, WebPushError } from "web-push";
 import { internal } from "./_generated/api";
 import { type ActionCtx, internalAction } from "./_generated/server";
+import { reportError } from "./errorTracking";
 import type { pushMessage } from "./push";
 
 type Device = { endpoint: string; p256dh: string; auth: string };
@@ -27,6 +28,7 @@ async function sendAll(ctx: ActionCtx, devices: Device[], message: Infer<typeof 
 			}
 
 			console.error("Push delivery failed", new URL(endpoint).host, error instanceof WebPushError ? error.statusCode : String(error));
+			await reportError(ctx, error);
 		}
 	}));
 }

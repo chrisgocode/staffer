@@ -3,6 +3,7 @@ import {
   nextjsMiddlewareRedirect,
 } from "@convex-dev/auth/nextjs/server";
 import { ConvexHttpClient } from "convex/browser";
+import { PostHog } from "posthog-node";
 import { api } from "@/convex/_generated/api";
 import {
   type AccessKind,
@@ -13,7 +14,17 @@ import {
 
 const ACCESS_CHECK_TIMEOUT_MS = 1500;
 
-export default convexAuthNextjsMiddleware(async (request, { convexAuth }) => {
+const posthogToken = process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN;
+
+const posthog = posthogToken
+  ? new PostHog(posthogToken, {
+      host: process.env.NEXT_PUBLIC_POSTHOG_HOST,
+      flushAt: 1,
+      flushInterval: 0,
+    })
+  : null;
+
+export default convexAuthNextjsMiddleware(async (request, { event, convexAuth }) => {
   const { pathname } = request.nextUrl;
 
   if (rulesFor(pathname) === null) return undefined;
@@ -30,6 +41,8 @@ export default convexAuthNextjsMiddleware(async (request, { convexAuth }) => {
       kind = resolveAccess(userOrNullIfTokenRejected).kind;
     } catch (error) {
       console.error("Access check failed, letting the request through", error);
+
+      if (posthog) event.waitUntil(posthog.captureExceptionImmediate(error));
 
       return undefined;
     }
