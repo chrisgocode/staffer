@@ -45,7 +45,7 @@ Feature usage is recorded from Convex mutations with `recordFeatureUse` in `conv
 
 In the browser, every event carries `app_display` (`installed` or `browser`, from `lib/installed-app.ts`), and people who open the installed app get the person property `app_installed`.
 
-Production gets `POSTHOG_PROJECT_TOKEN` from the Production environment's variables in `deploy.yml`.
+Production gets the token in two places. The browser build reads `POSTHOG_PROJECT_TOKEN` from the Production environment's variables in `deploy.yml`. Convex reads `POSTHOG_PROJECT_TOKEN` and `POSTHOG_HOST` (`https://us.i.posthog.com`) from the production deployment's environment variables, set by hand in the Convex dashboard: the deploy key can't write them.
 
 <!-- posthog:setup:start -->
 This folder sends data to PostHog project 629995 on https://us.posthog.com, set in `posthog.json`. Start PostHog tasks with these commands:
