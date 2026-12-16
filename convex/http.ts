@@ -214,7 +214,7 @@ http.route({
 		if (!token) return new Response("Invalid calendar URL", { status: 404 });
 
 		try {
-			return await calendarFeed(ctx, token);
+			return await calendarFeed(ctx, token, request.headers.get("User-Agent"));
 		} catch (cause) {
 			await reportError(ctx, cause);
 			throw cause;
@@ -222,13 +222,13 @@ http.route({
 	}),
 });
 
-async function calendarFeed(ctx: ActionCtx, token: string) {
+async function calendarFeed(ctx: ActionCtx, token: string, userAgent: string | null) {
 	const items = await ctx.runQuery(
 		internal.calendar.getScheduledEventsForToken,
 		{ token },
 	);
 
-	await ctx.runMutation(internal.calendar.recordFeedFetch, { token });
+	await ctx.runMutation(internal.calendar.recordFeedFetch, { token, userAgent });
 
 	const holidays = await ctx.runQuery(
 		internal.calendar.getHolidaysInRange,

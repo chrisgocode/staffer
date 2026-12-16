@@ -10,6 +10,7 @@ type FeatureUse =
 	| "coverage_offered"
 	| "class_schedule_uploaded"
 	| "calendar_feed_created"
+	| "calendar_feed_subscribed"
 	| "push_notifications_enabled"
 	| "event_created"
 	| "signups_approved"

@@ -58,6 +58,24 @@ describe("feature usage", () => {
 		expect((await recorded(t)).map(({ event }) => event)).toEqual(["signup_requested"]);
 	});
 
+	test("a calendar feed counts as subscribed the first time a calendar app fetches it, with which app", async () => {
+		const { t, student } = await setup();
+		const feed = await student.as.mutation(api.calendar.generateCalendarToken, {});
+		const fromGoogle = { headers: { "User-Agent": "Google-Calendar-Importer" } };
+
+		await t.fetch(`/calendar/${feed?.token}.ics`, fromGoogle);
+		await t.fetch(`/calendar/${feed?.token}.ics`, fromGoogle);
+
+		expect(await recorded(t)).toEqual([
+			{ event: "calendar_feed_created", distinct_id: student.userId, properties: {} },
+			{
+				event: "calendar_feed_subscribed",
+				distinct_id: student.userId,
+				properties: { calendar_client: "google", user_agent: "Google-Calendar-Importer" },
+			},
+		]);
+	});
+
 	test("an event manager creating an event is recorded with its number of spots", async () => {
 		const { t, admin } = await setup();
 
