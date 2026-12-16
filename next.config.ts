@@ -30,6 +30,7 @@ const nextConfig: NextConfig = {
     ],
   },
   typedRoutes: true,
+  skipTrailingSlashRedirect: true,
   devIndicators: false,
 };
 

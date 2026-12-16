@@ -1,10 +1,12 @@
 import { posthog } from "posthog-js";
+import { RELAY_PATH } from "@/lib/posthog-relay";
 
 const token = process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN;
 
 if (token) {
 	posthog.init(token, {
-		api_host: process.env.NEXT_PUBLIC_POSTHOG_HOST,
+		api_host: RELAY_PATH,
+		ui_host: "https://us.posthog.com",
 		defaults: "2026-08-30",
 		capture_exceptions: true,
 		disable_session_recording: true,
