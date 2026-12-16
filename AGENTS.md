@@ -43,6 +43,8 @@ PostHog error tracking reports only from production. Dev, preview and browser-te
 
 Feature usage is recorded from Convex mutations with `recordFeatureUse` in `convex/analytics.ts`, after the mutation's checks pass, so a refused or failed mutation records nothing. Event names are the `FeatureUse` type there: add a name before recording a new one. Properties hold IDs and counts, never names, emails or other personal details.
 
+In the browser, every event carries `app_display` (`installed` or `browser`, from `lib/installed-app.ts`), and people who open the installed app get the person property `app_installed`.
+
 Production gets `POSTHOG_PROJECT_TOKEN` from the Production environment's variables in `deploy.yml`.
 
 <!-- posthog:setup:start -->
