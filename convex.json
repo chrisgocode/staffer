@@ -1,7 +1,8 @@
 {
   "node": {
     "externalPackages": [
-      "*"
+      "pdf-parse",
+      "web-push"
     ]
   }
 }
