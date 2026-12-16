@@ -41,6 +41,8 @@ PostHog error tracking reports only from production. Dev, preview and browser-te
 - Worker: `middleware.ts` reports a failed access check.
 - Relay: the browser sends to `/relay` on our own domain so ad blockers don't drop it. `app/relay/[...path]/route.ts` forwards only PostHog's own headers (`lib/posthog-relay.ts`), never sign-in cookies.
 
+Feature usage is recorded from Convex mutations with `recordFeatureUse` in `convex/analytics.ts`, after the mutation's checks pass, so a refused or failed mutation records nothing. Event names are the `FeatureUse` type there: add a name before recording a new one. Properties hold IDs and counts, never names, emails or other personal details.
+
 Production gets `POSTHOG_PROJECT_TOKEN` from the Production environment's variables in `deploy.yml`.
 
 <!-- posthog:setup:start -->

@@ -8,6 +8,7 @@ import { mutation, query, type QueryCtx } from "./_generated/server";
 import { applySignupDecision } from "./signupDecision";
 import { isEventManager, requireEventManager } from "./permissions";
 import { studentsOnShift } from "./schedule/roster";
+import { recordFeatureUse } from "./analytics";
 
 const timeslot = v.object({ startTime: v.string(), endTime: v.string() });
 
@@ -209,7 +210,7 @@ export const approveSignups = mutation({
 		skipped: v.array(v.object({ signupId: v.id("signups"), reason: skipReason })),
 	}),
 	handler: async (ctx, { signupIds }) => {
-		await requireEventManager(ctx);
+		const { user } = await requireEventManager(ctx);
 
 		const today = dateInNewYork();
 		const approved: Id<"signups">[] = [];
@@ -243,6 +244,8 @@ export const approveSignups = mutation({
 				approved.push(signupId);
 			}
 		}
+
+		await recordFeatureUse(ctx, user._id, "signups_approved", { approved_count: approved.length, skipped_count: skipped.length });
 
 		return { approved, skipped };
 	},

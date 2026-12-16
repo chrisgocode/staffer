@@ -7,6 +7,7 @@ import { assertDate, assertTime } from "./dateTimeFormat";
 import { confirmedCount, syncOpenSpots } from "./eventCapacity";
 import { eventDay, eventWhen, notify, retract, signedUpStudents, tellStudentAboutSignup } from "./inbox";
 import { getActiveIdentity, isEventManager, requireEventManager } from "./permissions";
+import { recordFeatureUse } from "./analytics";
 
 function assertValidSpotsTotal(spotsTotal: number) {
 	if (!Number.isInteger(spotsTotal) || spotsTotal < 1) {
@@ -128,7 +129,7 @@ export const createEvent = mutation({
 
 		assertValidSpotsTotal(args.spotsTotal);
 
-		return await ctx.db.insert("events", {
+		const eventId = await ctx.db.insert("events", {
 			title: args.title,
 			description: args.description,
 			location: args.location,
@@ -140,6 +141,10 @@ export const createEvent = mutation({
 			spotsAvailable: args.spotsTotal,
 			updatedAt: Date.now(),
 		});
+
+		await recordFeatureUse(ctx, user._id, "event_created", { event_id: eventId, spots_total: args.spotsTotal });
+
+		return eventId;
 	},
 });
 

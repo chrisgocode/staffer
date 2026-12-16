@@ -5,6 +5,7 @@ import { normalizeEmail } from "./accessControl";
 import { saveGrant } from "./grantLifecycle";
 import { getActiveIdentity, requireAdmin } from "./permissions";
 import { EMAIL_PATTERN } from "../lib/people-access";
+import { recordFeatureUse } from "./analytics";
 
 const roleValidator = v.union(v.literal("ADMIN"), v.literal("STUDENT"));
 
@@ -92,7 +93,7 @@ export const grantAccess = mutation({
 	args: { email: v.string(), role: roleValidator },
 	returns: v.id("accessGrants"),
 	handler: async (ctx, args) => {
-		await requireAdmin(ctx);
+		const { user: admin } = await requireAdmin(ctx);
 		const email = normalizeEmail(args.email);
 
 		if (!EMAIL_PATTERN.test(email)) throw new ConvexError("Enter a valid email");
@@ -122,6 +123,8 @@ export const grantAccess = mutation({
 			throw new ConvexError("This user is already linked to another access grant");
 		}
 
+		await recordFeatureUse(ctx, admin._id, "access_granted", { role: args.role, granted_count: 1 });
+
 		return await saveGrant(ctx.db, {
 			email,
 			grant,
@@ -148,7 +151,7 @@ export const grantAccessToMany = mutation({
 		invalid: v.array(v.string()),
 	}),
 	handler: async (ctx, args) => {
-		await requireAdmin(ctx);
+		const { user: admin } = await requireAdmin(ctx);
 
 		if (args.emails.length > MOST_EMAILS_AT_ONCE) {
 			throw new ConvexError(`Paste at most ${MOST_EMAILS_AT_ONCE} emails at a time`);
@@ -172,6 +175,8 @@ export const grantAccessToMany = mutation({
 			if (outcome === "granted") granted.push(email);
 			else duplicates.push(email);
 		}
+
+		await recordFeatureUse(ctx, admin._id, "access_granted", { role: args.role, granted_count: granted.length });
 
 		return { granted, duplicates, invalid };
 	},

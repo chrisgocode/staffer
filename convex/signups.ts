@@ -19,6 +19,7 @@ import {
 	requireEventManager,
 	requireStudent,
 } from "./permissions";
+import { recordFeatureUse } from "./analytics";
 
 function assertStudentsCanStillChangeSignups(event: { date: string }) {
 	if (eventPhase(event, dateInNewYork()) === "past") {
@@ -93,7 +94,7 @@ export const signupForEvent = mutation({
 			throw new ConvexError("You have already signed up for this event");
 		}
 
-		return await ctx.db.insert("signups", {
+		const signupId = await ctx.db.insert("signups", {
 			eventId: args.eventId,
 			studentId: userId,
 			studentName: user.name,
@@ -101,6 +102,10 @@ export const signupForEvent = mutation({
 			status: "PENDING",
 			timeslots,
 		});
+
+		await recordFeatureUse(ctx, userId, "signup_requested", { event_id: args.eventId });
+
+		return signupId;
 	},
 });
 
@@ -168,6 +173,7 @@ export const cancelSignup = mutation({
 
 		await removeSignup(ctx, signup);
 		await syncOpenSpots(ctx, signup.eventId);
+		await recordFeatureUse(ctx, userId, "signup_cancelled", { event_id: signup.eventId });
 
 		if (eventStillExists && signup.status === "SCHEDULED") {
 			await notify(ctx, await eventManagerIds(ctx), {

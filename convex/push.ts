@@ -3,6 +3,7 @@ import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery, mutation, type MutationCtx, query, type QueryCtx } from "./_generated/server";
 import { getUserAccess, requireActiveUser } from "./permissions";
+import { recordFeatureUse } from "./analytics";
 
 export const UNDO_WINDOW_MS = 15_000;
 
@@ -45,6 +46,7 @@ export const subscribe = mutation({
 		else await ctx.db.insert("pushSubscriptions", { userId: user._id, endpoint, ...keys, createdAt: Date.now() });
 
 		await ctx.scheduler.runAfter(0, internal.pushNode.confirm, { endpoint, ...keys });
+		await recordFeatureUse(ctx, user._id, "push_notifications_enabled");
 
 		return null;
 	},

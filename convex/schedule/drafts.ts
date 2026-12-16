@@ -15,6 +15,7 @@ import {
 	findScheduleWithStatus,
 	schedulesOfSemester,
 } from "./status";
+import { recordFeatureUse } from "../analytics";
 
 type ShiftInput = typeof shiftInputValidator.type;
 
@@ -180,6 +181,7 @@ export const publishScheduleDraft = mutation({
 			createdBy: admin._id,
 		});
 
+		await recordFeatureUse(ctx, admin._id, "staff_schedule_published", { semester: args.semester, shift_count: shifts.length });
 		await notify(ctx, shifts.map((shift) => shift.userId), {
 			kind: "schedulePublished",
 			subject: args.semester,

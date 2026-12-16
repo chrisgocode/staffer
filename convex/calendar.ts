@@ -13,6 +13,7 @@ import {
 	requireStudent,
 } from "./permissions";
 import { listPublishedSchedules } from "./schedule/status";
+import { recordFeatureUse } from "./analytics";
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -33,6 +34,7 @@ export const generateCalendarToken = mutation({
 		await ctx.db.patch("users", userId, {
 			calendarToken: token,
 		});
+		await recordFeatureUse(ctx, userId, "calendar_feed_created");
 
 		return { token };
 	},

@@ -14,6 +14,7 @@ import {
 	getUserAccess,
 	requireActiveUser,
 } from "./permissions";
+import { recordFeatureUse } from "./analytics";
 
 export const getAccess = query({
 	args: {},
@@ -255,6 +256,7 @@ export const uploadSchedule = mutation({
 		await assertScheduleFile(ctx, args.storageId);
 
 		await startUpload(ctx, user, args);
+		await recordFeatureUse(ctx, user._id, "class_schedule_uploaded");
 
 		return null;
 	},
