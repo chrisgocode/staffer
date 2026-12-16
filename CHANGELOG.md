@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.1](https://github.com/chrisgocode/staffer/compare/v1.1.0...v1.1.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* **deploy:** stop setting Convex env vars the deploy key can't write ([#284](https://github.com/chrisgocode/staffer/issues/284)) ([c054f6d](https://github.com/chrisgocode/staffer/commit/c054f6db65c124f9224be7f06a05b04b28f09b07))
+
 ## [1.1.0](https://github.com/chrisgocode/staffer/compare/v1.0.1...v1.1.0) (2026-12-16)
 
 
