@@ -20,7 +20,7 @@ Both run in the `Production` environment, so both wait for approval, and they sh
 
 ### Worker settings
 
-- **Smart Placement** (`placement.mode: smart`): every server render and middleware access check calls the single-region Convex backend, so Cloudflare runs the Worker near Convex rather than near the visitor. Static assets under `/_next/static` are still served from the edge. Placement takes a few minutes of traffic to settle after a deploy; the Worker's Metrics tab in the dashboard shows whether it's placed.
+- **Smart Placement** (`placement.mode: smart`): every server render and proxy access check calls the single-region Convex backend, so Cloudflare runs the Worker near Convex rather than near the visitor. Static assets under `/_next/static` are still served from the edge. Placement takes a few minutes of traffic to settle after a deploy; the Worker's Metrics tab in the dashboard shows whether it's placed.
 - **Source maps** (`upload_source_maps`): exceptions in Workers Logs point at the original source instead of the bundled `.open-next/worker.js`.
 - **Workers Logs** keep console output and one log per request (`invocation_logs`).
 - **No incremental cache.** The root layout wraps every page in `ConvexAuthNextjsServerProvider`, which reads the auth cookie, so every route renders on demand and there is nothing prerendered for OpenNext to cache. Revisit `open-next.config.ts` only if a page becomes static or uses `revalidate`.
@@ -80,7 +80,7 @@ A new preview backend has no access grants, so a Google sign-in there has no acc
 | Demo student | Student, not an event manager | `/student` |
 | Demo event manager | Student who can manage events | `/admin` |
 
-They are real accounts with real grants, so each one goes through the same middleware and access checks as anyone else. There is no password, so **anyone who gets past the preview's Cloudflare Access login can sign in as the demo admin**. That is acceptable because a preview backend only holds seed data. The Access login protects the site, not the Convex preview backend, whose URL is in the page.
+They are real accounts with real grants, so each one goes through the same proxy and access checks as anyone else. There is no password, so **anyone who gets past the preview's Cloudflare Access login can sign in as the demo admin**. That is acceptable because a preview backend only holds seed data. The Access login protects the site, not the Convex preview backend, whose URL is in the page.
 
 How it works:
 
