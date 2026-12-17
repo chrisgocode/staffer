@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useEffect, useCallback, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { Id } from "@/convex/_generated/dataModel";
 import { minutesOf } from "@/lib/coverage";
@@ -76,6 +76,25 @@ export function DayLanes({
 	} else if (active) {
 		hint = `Tap a time in ${active.name}'s lane to place an hour`;
 	}
+
+	useEffect(() => {
+		function cancel(event: KeyboardEvent) {
+			if (
+				event.key !== "Escape" ||
+				(!placingId && !moving) ||
+				document.querySelector('[role="dialog"]')
+			)
+				return;
+			event.preventDefault();
+			setMoving(null);
+			setPlacingId(null);
+			setMessage("");
+		}
+
+		document.addEventListener("keydown", cancel);
+
+		return () => document.removeEventListener("keydown", cancel);
+	}, [placingId, moving]);
 
 	const pick = (member: StaffMember) => {
 		setMoving(null);

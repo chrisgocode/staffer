@@ -33,6 +33,11 @@ export function CoverageOptions({ strip }: { strip: ReturnType<typeof useCoverag
 				<input type="checkbox" checked={enabled} onChange={(e) => toggle(e.target.checked)} />
 				Hourly coverage
 			</label>
+			{!enabled && (
+				<span className="ml-auto hidden xl:inline text-muted-foreground">
+					Alt + drag to copy · Ctrl/⌘ + Z to undo · Esc to cancel
+				</span>
+			)}
 			{enabled && (
 				<>
 					<label>

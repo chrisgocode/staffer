@@ -31,7 +31,9 @@ export function ScheduleHeader({
 			<div className="flex w-full min-w-0 flex-wrap items-center gap-2">
 				<div className="mr-auto">
 					<h2 className="text-xl font-semibold text-foreground">Staff Schedule</h2>
-					<p className="text-sm text-muted-foreground">{note}</p>
+					<p className="text-sm text-muted-foreground md:max-w-52 xl:max-w-60 2xl:max-w-none">
+						{note}
+					</p>
 				</div>
 				{controls.includes("semesterPicker") && (
 					<Select
