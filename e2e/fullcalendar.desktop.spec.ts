@@ -65,12 +65,8 @@ test("draw before choosing a student, then drag from the roster, move and resize
 	const box = await shift.boundingBox();
 
 	if (!box) throw Error("Missing shift");
-	const closing = await centerOf(week.getByText("11:00 AM", { exact: true }));
-	await mouseDrag(
-		page,
-		{ x: tuesday.x, y: box.y + box.height - 3 },
-		{ x: tuesday.x, y: closing.y - 3 },
-	);
+	const bottom = box.y + box.height - 3;
+	await mouseDrag(page, { x: tuesday.x, y: bottom }, { x: tuesday.x, y: bottom + box.height });
 	await expect(
 		week.getByRole("button", { name: student.name + ", 9:00 AM – 11:00 AM" }),
 	).toBeVisible();
