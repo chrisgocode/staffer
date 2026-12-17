@@ -1,5 +1,7 @@
 "use client";
 
+import dynamic from "next/dynamic";
+import { useSearchParams } from "next/navigation";
 import { useWorkspace, ViewPicker, WorkspaceToolbar } from "./WorkspaceToolbar";
 import { useCoverageStrip } from "./CoverageStrip";
 
@@ -39,6 +41,9 @@ import { StaffFocus, useStaffFocus } from "./StaffFocus";
 import { useSlot, SlotPicker, ResizeStatus } from "./WeekEditing";
 import { StaffSidebar } from "./StaffSidebar";
 
+const CalendarWeek = dynamic(() => import("./CalendarWeek"), { ssr: false });
+const CalendarDay = dynamic(() => import("./CalendarDay"), { ssr: false });
+
 function useEditedSemester() {
 	const semesterData = useQuery(api.schedule.schedule.listSemesters);
 	const [chosenSemester, setChosenSemester] = useState<string | null>(null);
@@ -59,6 +64,7 @@ function useEditedSemester() {
 
 export function StaffScheduleCalendar() {
 	const phone = usePhone();
+	const prototype = useSearchParams().get("calendar") === "fullcalendar";
 	const [collapsed, setCollapsed] = useState(false);
 
 	const { semesterData, semesterNames, selectedSemester, setChosenSemester } = useEditedSemester();
@@ -251,7 +257,7 @@ export function StaffScheduleCalendar() {
 					/>
 
 					{view !== "Week" ? (
-						<div className="space-y-4">
+						<div className="space-y-4 md:has-[[data-week-editor]]:flex md:has-[[data-week-editor]]:min-h-0 md:has-[[data-week-editor]]:flex-1 md:has-[[data-week-editor]]:flex-col">
 							<ViewPicker workspace={workspace} />
 							{view === "People" && (
 								<>
@@ -273,17 +279,19 @@ export function StaffScheduleCalendar() {
 								<CoverageHeat shifts={shifts} onPick={workspace.pickCoverage} />
 							)}
 							{view === "Day" && (
-								<DayLanes
+								<DayView
+									prototype={prototype}
 									day={laneDay}
 									onDayChange={setLaneDay}
 									staffMembers={staffMembers}
 									shifts={shifts}
 									semester={{ name: selectedSemester, dates: semesterDates }}
-									// oxlint-disable-next-line typescript/no-unsafe-type-assertion
-									newShiftId={() => `temp-lane-${Date.now()}` as Shift["_id"]}
 									onChange={setShifts}
 									onOpenShift={(shift) => shiftSheet.openSheet(shift._id)}
 									onAddShift={(member) => shiftSheet.openSheet(`new:${member._id}`)}
+									onSlot={(member, index, end = index + 4) =>
+										slot.pick(member, { day: laneDay, index, end })
+									}
 									focus={laneFocus}
 								/>
 							)}
@@ -299,23 +307,38 @@ export function StaffScheduleCalendar() {
 								noMatch={noMatch}
 								staffMembers={matches}
 								shifts={shifts}
+								prototype={prototype}
 								onPointerDown={pointer.startStaffDrag}
 								onAddShift={(member) => shiftSheet.openSheet(`new:${member._id}`)}
 								trackerProps={pointer.trackerProps}
 							>
-								<ScheduleGrid
-									onSlot={slot.open}
-									strip={strip}
-									pick={workspace.pickCoverage}
-									onDay={openDay}
-									onOpen={handleShiftTap}
-									shifts={shifts}
-									{...gridViewOf(interaction)}
-									blockedRanges={blockedRangesOfInteractingStaffMember}
-									containerRef={pointer.containerRef}
-									onShiftPointerDown={pointer.startShiftPress}
-									onResizePointerDown={pointer.startResize}
-								/>
+								{prototype ? (
+									<CalendarWeek
+										staff={staffMembers}
+										shifts={shifts}
+										semester={{ name: selectedSemester, dates: semesterDates }}
+										onChange={setShifts}
+										onSlot={slot.open}
+										onOpen={handleShiftTap}
+										onDay={openDay}
+										strip={strip}
+										pick={workspace.pickCoverage}
+									/>
+								) : (
+									<ScheduleGrid
+										onSlot={slot.open}
+										strip={strip}
+										pick={workspace.pickCoverage}
+										onDay={openDay}
+										onOpen={handleShiftTap}
+										shifts={shifts}
+										{...gridViewOf(interaction)}
+										blockedRanges={blockedRangesOfInteractingStaffMember}
+										containerRef={pointer.containerRef}
+										onShiftPointerDown={pointer.startShiftPress}
+										onResizePointerDown={pointer.startResize}
+									/>
+								)}
 							</DesktopEditor>
 						</StaffFocus.Provider>
 					)}
@@ -350,11 +373,47 @@ function useStaffSearch(staffMembers: StaffMember[]) {
 	return { search, setSearch, matches, noMatch };
 }
 
+function DayView({
+	prototype,
+	onSlot,
+	...lanes
+}: Omit<ComponentProps<typeof DayLanes>, "newShiftId"> & {
+	prototype: boolean;
+	onSlot: (member: StaffMember, index: number, end?: number) => void;
+}) {
+	const phone = usePhone();
+
+	if (prototype && !phone)
+		return (
+			<CalendarDay
+				{...lanes}
+				staff={lanes.staffMembers}
+				focus={lanes.focus ?? null}
+				onOpen={(id) => {
+					const shift = lanes.shifts.find((s) => s._id === id);
+
+					if (shift) lanes.onOpenShift(shift);
+				}}
+				onSlot={onSlot}
+			/>
+		);
+
+	return (
+		<DayLanes
+			{...lanes}
+			// oxlint-disable-next-line typescript/no-unsafe-type-assertion
+			newShiftId={() => `temp-lane-${Date.now()}` as Shift["_id"]}
+		/>
+	);
+}
+
 function EmptySearch() {
 	return <output className="p-3 text-sm text-muted-foreground">No matching staff</output>;
 }
 
 function DesktopEditor({
+	prototype,
+	onPointerDown,
 	collapsed,
 	search,
 	onSearch,
@@ -363,6 +422,7 @@ function DesktopEditor({
 	trackerProps,
 	...sidebar
 }: ComponentProps<typeof StaffSidebar> & {
+	prototype: boolean;
 	collapsed: boolean;
 	search: string;
 	onSearch: (query: string) => void;
@@ -382,7 +442,11 @@ function DesktopEditor({
 			{!collapsed && (
 				<aside className="flex min-h-0 min-w-0 flex-col gap-3">
 					<StaffSearch value={search} onChange={onSearch} />
-					{noMatch ? <EmptySearch /> : <StaffSidebar {...sidebar} />}
+					{noMatch ? (
+						<EmptySearch />
+					) : (
+						<StaffSidebar {...sidebar} onPointerDown={prototype ? undefined : onPointerDown} />
+					)}
 				</aside>
 			)}
 			{children}

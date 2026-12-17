@@ -8,26 +8,26 @@ import { formatTimeRange } from "@/lib/date-utils";
 import type { ScheduleInteraction } from "@/lib/schedule-interaction";
 import type { Shift, StaffMember } from "@/lib/types";
 
-function placement(dayOfWeek: number, index: number) {
+function placement(dayOfWeek: number, index: number, end = index + 4) {
 	return {
 		dayOfWeek,
 		startTime: QUARTER_HOURS[index],
-		endTime: QUARTER_HOURS[Math.min(index + 4, QUARTER_HOURS.length - 1)],
+		endTime: QUARTER_HOURS[Math.min(end, QUARTER_HOURS.length - 1)],
 	};
 }
 
 export function useSlot(selected: StaffMember | null, openSheet: (key: string) => void) {
-	const [pending, setPending] = useState<{ day: number; index: number } | null>(null);
+	const [pending, setPending] = useState<{ day: number; index: number; end: number } | null>(null);
 
 	function pick(member: StaffMember, slot = pending) {
 		if (!slot) return;
 		setPending(null);
-		openSheet(["new", member._id, slot.day, slot.index].join(":"));
+		openSheet(["new", member._id, slot.day, slot.index, slot.end].join(":"));
 	}
 
-	function open(day: number, index: number) {
-		if (selected) pick(selected, { day, index });
-		else setPending({ day, index });
+	function open(day: number, index: number, end = index + 4) {
+		if (selected) pick(selected, { day, index, end });
+		else setPending({ day, index, end });
 	}
 
 	return { open, pick, pending, initial, close: () => setPending(null) };
@@ -41,8 +41,8 @@ export function SlotPicker({
 	staff: StaffMember[];
 }) {
 	if (!slot.pending) return null;
-	const { day, index } = slot.pending;
-	const { startTime, endTime } = placement(day, index);
+	const { day, index, end } = slot.pending;
+	const { startTime, endTime } = placement(day, index, end);
 
 	return (
 		<ResponsiveSheet
@@ -98,9 +98,13 @@ export function ResizeStatus({
 }
 
 function initial(value: string | null) {
-	const [, , day, index] = value?.split(":") ?? [];
+	const [, , day, index, end] = value?.split(":") ?? [];
 
 	if (!daysOfWeek[Number(day)] || !QUARTER_HOURS[Number(index) + 1]) return undefined;
 
-	return placement(Number(day), Number(index));
+	return placement(
+		Number(day),
+		Number(index),
+		Number(end) > Number(index) && Number.isInteger(Number(end)) ? Number(end) : undefined,
+	);
 }

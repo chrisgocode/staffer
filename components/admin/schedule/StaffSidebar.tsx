@@ -1,5 +1,5 @@
 import { StaffFocus } from "./StaffFocus";
-import { useContext,useState } from "react";
+import { useContext, useState } from "react";
 import { rosterHours } from "@/lib/people-view";
 import { GripVertical, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,7 @@ interface StaffSidebarProps {
 	roster: StaffMember[];
 	staffMembers: StaffMember[];
 	shifts: Shift[];
-	onPointerDown: (e: React.PointerEvent<HTMLElement>, staff: StaffMember) => void;
+	onPointerDown?: (e: React.PointerEvent<HTMLElement>, staff: StaffMember) => void;
 	onAddShift: (staff: StaffMember) => void;
 }
 
@@ -60,9 +60,10 @@ export function StaffSidebar({
 								type="button"
 								aria-pressed={focus?.member?._id === staff._id}
 								aria-label={"Highlight " + staff.name}
-								onPointerDown={(e) => onPointerDown(e, staff)}
+								data-roster-id={staff._id}
+								onPointerDown={(e) => onPointerDown?.(e, staff)}
 								onClick={(e) => {
-									if (e.detail === 0) focus?.select(staff._id);
+									if (!onPointerDown || e.detail === 0) focus?.select(staff._id);
 								}}
 								className="flex items-center gap-1 min-w-0 flex-1 h-11 cursor-grab rounded-md px-1 aria-pressed:bg-primary/10 aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-primary"
 							>
