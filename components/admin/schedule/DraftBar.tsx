@@ -44,7 +44,7 @@ export function DraftBar({
 	if (!draft && !isSaving) return null;
 
 	return (
-		<div className="md:sticky md:top-14 md:z-20 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface px-3 py-2">
+		<div className="md:sticky md:top-14 md:z-20 flex flex-wrap items-center justify-between gap-3 md:gap-2 rounded-lg border border-border bg-surface px-4 py-3 md:px-3 md:py-2">
 			<div className="space-y-0.5">
 				<div className="flex items-center gap-2 text-sm font-medium text-foreground">
 					<span>{view.headline}</span>
