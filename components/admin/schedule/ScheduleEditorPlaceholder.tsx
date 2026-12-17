@@ -104,7 +104,7 @@ export function EditorSkeleton() {
 								</div>
 							</div>
 						</div>
-						<ScheduleGrid
+						<ScheduleGrid onOpen={() => undefined}
 							containerRef={containerRef}
 							shifts={[]}
 							dropPreview={null}

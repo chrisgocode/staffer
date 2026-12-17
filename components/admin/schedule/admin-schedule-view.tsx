@@ -63,6 +63,7 @@ export function StaffScheduleCalendar() {
 	const shiftSheet = useSheetUrl("shift");
 
 	const [phoneView, setPhoneView] = useState<"People" | "Day" | "Coverage">("People");
+
 	const [laneFocus, setLaneFocus] = useState<{ day: number; time: string; note: string } | null>(
 		null,
 	);
@@ -211,15 +212,14 @@ export function StaffScheduleCalendar() {
 						controls={editorView.headerControls}
 						isLocked={isPublishing || isSaving}
 						actions={
-							!phone && (
-								<Button
-									variant="outline"
-									aria-expanded={!collapsed}
-									onClick={() => setCollapsed(!collapsed)}
-								>
-									{collapsed ? "Show staff" : "Hide staff"}
-								</Button>
-							)
+							<Button
+								className="hidden md:flex"
+								variant="outline"
+								aria-expanded={!collapsed}
+								onClick={() => setCollapsed(!collapsed)}
+							>
+								{collapsed ? "Show staff" : "Hide staff"}
+							</Button>
 						}
 					/>
 
@@ -307,6 +307,7 @@ export function StaffScheduleCalendar() {
 						</div>
 					) : (
 						<DesktopEditor
+							roster={staffMembers}
 							collapsed={collapsed}
 							comparisons={comparisons}
 							search={search}
@@ -378,22 +379,20 @@ function DesktopEditor({
 	trackerProps: ReturnType<typeof useSchedulePointer>["trackerProps"];
 }) {
 	return (
-		<>
-			<div
-				className={cn(
-					"hidden min-w-0 gap-4 md:grid",
-					!collapsed && "md:grid-cols-[15rem_minmax(0,1fr)]",
-				)}
-				{...trackerProps}
-			>
-				{!collapsed && (
-					<aside className="min-w-0 space-y-3">
-						<StaffSearch value={search} onChange={onSearch} />
-						{noMatch ? <EmptySearch /> : <StaffSidebar {...sidebar} />}
-					</aside>
-				)}
-				{children}
-			</div>
-		</>
+		<div
+			className={cn(
+				"hidden min-w-0 gap-4 md:grid",
+				!collapsed && "md:grid-cols-[15rem_minmax(0,1fr)]",
+			)}
+			{...trackerProps}
+		>
+			{!collapsed && (
+				<aside className="min-w-0 space-y-3">
+					<StaffSearch value={search} onChange={onSearch} />
+					{noMatch ? <EmptySearch /> : <StaffSidebar {...sidebar} />}
+				</aside>
+			)}
+			{children}
+		</div>
 	);
 }

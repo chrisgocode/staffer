@@ -78,6 +78,7 @@ export function ShiftCard({
 	const last = names.length > 1 ? names.at(-1)?.[0] : "";
 	const range = formatTimeRange(startTime, endTime);
 	const details = range + " · " + (minutesOf(endTime) - minutesOf(startTime)) / 60 + " h";
+
 	return (
 		<Tooltip.Provider delayDuration={180}>
 			<Tooltip.Root>
@@ -101,7 +102,7 @@ export function ShiftCard({
 					>
 						<ResizeHandle edge="top" onPointerDown={onResizePointerDown} />
 
-						<span className="absolute inset-x-0 top-0.5 truncate text-center text-xs font-semibold @[60px]:px-1.5 @[60px]:text-left">
+						<span className="pointer-events-none absolute inset-x-0 top-0.5 truncate text-center text-xs font-semibold @[60px]:px-1.5 @[60px]:text-left">
 							<span className="hidden @[19px]:inline @[60px]:hidden">
 								{names[0][0]}
 								{last}
