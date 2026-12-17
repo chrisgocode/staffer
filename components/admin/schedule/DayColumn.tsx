@@ -55,7 +55,7 @@ export function DayColumn({
 			{timeSlots.map((time, index) => (
 				<div
 					key={time}
-					className={`h-16 border-b border-border last:border-b-0 transition-colors ${
+					className={`relative after:absolute after:inset-x-0 after:top-1/2 after:border-t after:border-dashed after:border-border/60 h-16 border-b border-border last:border-b-0 transition-colors ${
 						index % 2 === 0 ? "bg-muted/10" : ""
 					} ${
 						dropPreview?.day === dayIndex && dropPreview?.startTime === time
