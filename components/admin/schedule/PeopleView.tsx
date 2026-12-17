@@ -27,13 +27,10 @@ export function PeopleView({
 	}
 
 	return (
-		<ul className="space-y-3">
+		<ul className="grid gap-3 md:grid-cols-[repeat(auto-fit,minmax(20rem,1fr))] items-start">
 			{peopleRows(staffMembers, shifts).map((row) => (
 				<li key={row._id}>
-					<section
-						aria-label={row.name}
-						className="overflow-hidden rounded-xl border bg-surface"
-					>
+					<section aria-label={row.name} className="overflow-hidden rounded-xl border bg-surface">
 						<header className="flex items-center gap-3 px-4 pt-3">
 							<span className={cn("size-3 shrink-0 rounded-full border", row.color)} aria-hidden />
 							<h3 className="min-w-0 grow [overflow-wrap:anywhere] font-semibold">{row.name}</h3>
