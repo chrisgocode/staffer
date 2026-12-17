@@ -218,3 +218,29 @@ test("a scheduler can copy a shift, undo and cancel a drag in fullscreen", async
 	await page.getByRole("dialog").getByRole("button", { name: staff.name }).click();
 	await expect(page.getByRole("dialog").getByLabel("Start")).toHaveValue("10:00");
 });
+
+test("the whole week editor fits a laptop screen and later hours scroll inside the grid", async ({
+	signIn,
+}) => {
+	const { page, email } = await signIn("admin");
+	const semester = await seedSemester(email);
+	await page.setViewportSize({ width: 1470, height: 798 });
+	await openOwnSchedule(page, semester);
+	const week = page.getByRole("region", { name: "Weekly schedule" });
+	await expect(page.getByLabel("Hourly coverage")).toBeVisible();
+
+	const overflow = () =>
+		page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+
+	expect(await overflow()).toBe(0);
+	await page.setViewportSize({ width: 1280, height: 680 });
+	await page.getByLabel("Hourly coverage").check();
+	expect(await overflow()).toBe(0);
+	await week.evaluate((element) => {
+		element.scrollTop = element.scrollHeight;
+	});
+	await expect(week.getByText("8:00 PM", { exact: true })).toBeInViewport();
+	await expect(week.getByRole("button", { name: "Friday", exact: true })).toBeInViewport();
+	await page.getByRole("button", { name: "Enter fullscreen" }).click();
+	await expect(week).toBeInViewport({ ratio: 1 });
+});

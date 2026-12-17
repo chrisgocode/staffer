@@ -46,14 +46,14 @@ export function ScheduleGrid({
 	onResizePointerDown,
 }: ScheduleGridProps) {
 	return (
-		<div className="min-w-0 space-y-1">
+		<div className="flex min-h-0 min-w-0 flex-col gap-1">
 			{strip && <CoverageOptions strip={strip} />}
 			{
 				// oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
 				<section
 					aria-label="Weekly schedule"
 					tabIndex={0}
-					className="border border-border rounded-lg isolate overflow-auto max-h-[max(22rem,calc(100dvh-16rem))] group-data-[fullscreen=true]/editor:max-h-[max(22rem,calc(100dvh-9rem))]"
+					className="border border-border rounded-lg isolate min-h-0 overflow-auto overscroll-contain"
 				>
 					<div className="min-w-160">
 						<div className="sticky top-0 z-[51] grid grid-cols-[80px_repeat(5,1fr)] bg-muted border-b border-border">
