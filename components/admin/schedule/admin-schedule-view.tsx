@@ -32,6 +32,7 @@ import { ScheduleHeader } from "./ScheduleHeader";
 import { DayLanes } from "./DayLanes";
 import { PeopleView } from "./PeopleView";
 import { ShiftSheet, shiftSheetTarget } from "./ShiftSheet";
+import { StaffFocus, useStaffFocus } from "./StaffFocus";
 import { StaffSidebar } from "./StaffSidebar";
 
 function useEditedSemester() {
@@ -134,16 +135,19 @@ export function StaffScheduleCalendar() {
 		shiftSheet.openSheet(shiftId);
 	};
 
+	const focus = useStaffFocus(staffMembers);
+
 	const pointer = useSchedulePointer({
 		store,
 		shifts,
 		onShiftsChange: setShifts,
 		onShiftTap: handleShiftTap,
+		onStaffTap: focus.select,
 		staffMembers,
 		semesterDates,
 	});
 
-	const { staffMember } = interaction;
+	const staffMember = focus.availableFor(interaction.staffMember);
 
 	const blockedRangesOfInteractingStaffMember = useMemo(
 		() =>
@@ -306,29 +310,31 @@ export function StaffScheduleCalendar() {
 							)}
 						</div>
 					) : (
-						<DesktopEditor
-							roster={staffMembers}
-							collapsed={collapsed}
-							comparisons={comparisons}
-							search={search}
-							onSearch={setSearch}
-							noMatch={noMatch}
-							staffMembers={matches}
-							shifts={shifts}
-							onPointerDown={pointer.startStaffDrag}
-							onAddShift={(member) => shiftSheet.openSheet(`new:${member._id}`)}
-							trackerProps={pointer.trackerProps}
-						>
-							<ScheduleGrid
-								onOpen={handleShiftTap}
+						<StaffFocus.Provider value={focus}>
+							<DesktopEditor
+								roster={staffMembers}
+								collapsed={collapsed}
+								comparisons={comparisons}
+								search={search}
+								onSearch={setSearch}
+								noMatch={noMatch}
+								staffMembers={matches}
 								shifts={shifts}
-								{...gridViewOf(interaction)}
-								blockedRanges={blockedRangesOfInteractingStaffMember}
-								containerRef={pointer.containerRef}
-								onShiftPointerDown={pointer.startShiftPress}
-								onResizePointerDown={pointer.startResize}
-							/>
-						</DesktopEditor>
+								onPointerDown={pointer.startStaffDrag}
+								onAddShift={(member) => shiftSheet.openSheet(`new:${member._id}`)}
+								trackerProps={pointer.trackerProps}
+							>
+								<ScheduleGrid
+									onOpen={handleShiftTap}
+									shifts={shifts}
+									{...gridViewOf(interaction)}
+									blockedRanges={blockedRangesOfInteractingStaffMember}
+									containerRef={pointer.containerRef}
+									onShiftPointerDown={pointer.startShiftPress}
+									onResizePointerDown={pointer.startResize}
+								/>
+							</DesktopEditor>
+						</StaffFocus.Provider>
 					)}
 				</div>
 			</Card>
