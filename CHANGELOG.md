@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.3](https://github.com/chrisgocode/staffer/compare/v1.1.2...v1.1.3) (2026-12-17)
+
+
+### Bug Fixes
+
+* **deps:** upgrade @convex-dev/auth to 0.0.99 ([#288](https://github.com/chrisgocode/staffer/issues/288)) ([7eabdbb](https://github.com/chrisgocode/staffer/commit/7eabdbbf4d354b5a88dd5c2470bf99b173c0c2ef))
+
 ## [1.1.2](https://github.com/chrisgocode/staffer/compare/v1.1.1...v1.1.2) (2026-12-16)
 
 
