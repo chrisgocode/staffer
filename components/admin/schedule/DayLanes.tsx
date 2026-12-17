@@ -116,7 +116,11 @@ export function DayLanes({
 			dayOfWeek: day,
 			percentY: ((event.clientY - box.top) / box.height) * 100,
 			moving,
-			context: { shifts, semesterDates: semester.dates, newShiftId: newShiftId() },
+			context: {
+				shifts,
+				semesterDates: semester.dates,
+				newShiftId: newShiftId(),
+			},
 		});
 
 		if (outcome.kind === "refused") {
@@ -144,22 +148,7 @@ export function DayLanes({
 
 	return (
 		<div ref={scrollToFocus} className="scroll-mt-36 space-y-4">
-			<fieldset aria-label="Day" className="grid grid-cols-5 gap-1 rounded-lg bg-muted p-1">
-				{WEEKDAYS.map((name, index) => (
-					<button
-						key={name}
-						type="button"
-						aria-pressed={day === index}
-						onClick={() => onDayChange(index)}
-						className={cn(
-							"min-h-11 rounded-md text-sm font-medium",
-							day === index ? "bg-surface shadow-sm" : "text-muted-foreground",
-						)}
-					>
-						{name}
-					</button>
-				))}
-			</fieldset>
+			<DayPicker day={day} onDayChange={onDayChange} />
 
 			{focus && (
 				<AvailableStaff
@@ -298,7 +287,34 @@ export function DayLanes({
 	);
 }
 
-function AvailableStaff({
+export function DayPicker({
+	day,
+	onDayChange,
+}: {
+	day: number;
+	onDayChange: (day: number) => void;
+}) {
+	return (
+		<fieldset aria-label="Day" className="grid grid-cols-5 gap-1 rounded-lg bg-muted p-1">
+			{WEEKDAYS.map((name, index) => (
+				<button
+					key={name}
+					type="button"
+					aria-pressed={day === index}
+					onClick={() => onDayChange(index)}
+					className={cn(
+						"min-h-11 rounded-md text-sm font-medium",
+						day === index ? "bg-surface shadow-sm" : "text-muted-foreground",
+					)}
+				>
+					{name}
+				</button>
+			))}
+		</fieldset>
+	);
+}
+
+export function AvailableStaff({
 	time,
 	day,
 	shifts,
@@ -317,7 +333,12 @@ function AvailableStaff({
 
 	const available = staff.filter((staffMember) => {
 		const preview = shiftSheetPreview({
-			shift: { userId: staffMember._id, dayOfWeek: day, startTime: time, endTime },
+			shift: {
+				userId: staffMember._id,
+				dayOfWeek: day,
+				startTime: time,
+				endTime,
+			},
 			shiftId: null,
 			staffMember,
 			semester,

@@ -59,3 +59,10 @@
 .calendar-week .fc .fc-scroller {
 	overscroll-behavior: contain;
 }
+.calendar-week .fc .coverage-focus {
+	background: color-mix(in srgb, var(--accent) 14%, transparent);
+	box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.calendar-week .fc .fc-col-header-cell-cushion {
+	max-width: 100%;
+}
