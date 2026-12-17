@@ -1,3 +1,5 @@
+import { StaffFocus } from "./StaffFocus";
+import { useContext } from "react";
 /* oxlint-disable jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { minutesOf } from "@/lib/coverage";
@@ -54,6 +56,7 @@ export function ShiftCard({
 	onPointerDown,
 	onResizePointerDown,
 }: ShiftCardProps) {
+	const focus = useContext(StaffFocus);
 	const position = getShiftPosition(displayShift.startTime, displayShift.endTime);
 
 	const positioningClass = layout ? "absolute" : "absolute left-1 right-1";
@@ -85,12 +88,20 @@ export function ShiftCard({
 				<Tooltip.Trigger asChild>
 					<button
 						type="button"
+						onPointerEnter={(e) => {
+							if (e.pointerType === "mouse") focus?.hover(shift.userId);
+						}}
+						onPointerLeave={() => focus?.hover(null)}
+						onBlur={() => focus?.hover(null)}
+						onFocus={(e) => {
+							if (e.target.matches(":focus-visible")) focus?.hover(shift.userId);
+						}}
 						aria-label={userName + ", " + details}
 						onClick={(e) => {
 							if (e.detail === 0) onOpen(shift._id);
 						}}
 						data-testid={testIds.scheduleShift}
-						className={`${positioningClass} touch-none select-none group @container overflow-hidden rounded-md border-l-[3px] text-left focus-visible:ring-2 focus-visible:ring-primary pointer-events-auto transition-shadow ${
+						className={`${focus?.highlight === shift.userId ? "ring-2 ring-primary" : ""} ${positioningClass} touch-none select-none group @container overflow-hidden rounded-md border-l-[3px] text-left focus-visible:ring-2 focus-visible:ring-primary pointer-events-auto transition-shadow ${
 							shift.color
 						} ${
 							isDragging

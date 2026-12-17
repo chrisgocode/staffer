@@ -32,6 +32,7 @@ import { ScheduleHeader } from "./ScheduleHeader";
 import { DayLanes } from "./DayLanes";
 import { PeopleView } from "./PeopleView";
 import { ShiftSheet, shiftSheetTarget } from "./ShiftSheet";
+import { StaffFocus, useStaffFocus } from "./StaffFocus";
 import { StaffSidebar } from "./StaffSidebar";
 
 function useEditedSemester() {
@@ -62,14 +63,8 @@ export function StaffScheduleCalendar() {
 
 	const shiftSheet = useSheetUrl("shift");
 
-	const [phoneView, setPhoneView] = useState<"People" | "Day" | "Coverage">("People");
-
-	const [laneFocus, setLaneFocus] = useState<{ day: number; time: string; note: string } | null>(
-		null,
-	);
-
-	const [laneDay, setLaneDay] = useState(0);
-
+	const workspace = useWorkspace(phone);
+	const { view, openDay, laneDay, setLaneDay, laneFocus } = workspace;
 	const semesterDates = semesterData?.semesters.find((item) => item.semester === selectedSemester);
 
 	const {
@@ -134,16 +129,19 @@ export function StaffScheduleCalendar() {
 		shiftSheet.openSheet(shiftId);
 	};
 
+	const focus = useStaffFocus(staffMembers);
+
 	const pointer = useSchedulePointer({
 		store,
 		shifts,
 		onShiftsChange: setShifts,
 		onShiftTap: handleShiftTap,
+		onStaffTap: focus.select,
 		staffMembers,
 		semesterDates,
 	});
 
-	const { staffMember } = interaction;
+	const staffMember = focus.availableFor(interaction.staffMember);
 
 	const blockedRangesOfInteractingStaffMember = useMemo(
 		() =>
@@ -212,17 +210,13 @@ export function StaffScheduleCalendar() {
 						controls={editorView.headerControls}
 						isLocked={isPublishing || isSaving}
 						actions={
-							<Button
-								className="hidden md:flex"
-								variant="outline"
-								aria-expanded={!collapsed}
-								onClick={() => setCollapsed(!collapsed)}
-							>
-								{collapsed ? "Show staff" : "Hide staff"}
-							</Button>
+							<WorkspaceToolbar
+								workspace={workspace}
+								collapsed={collapsed}
+								toggle={() => setCollapsed(!collapsed)}
+							/>
 						}
 					/>
-
 					<DraftBar
 						summary={summary}
 						draft={draft}
@@ -232,31 +226,10 @@ export function StaffScheduleCalendar() {
 						onDiscard={() => void discard()}
 					/>
 
-					{phone ? (
-						<div className="space-y-4 md:hidden">
-							<fieldset
-								aria-label="Editor view"
-								className="sticky top-14 z-10 grid grid-cols-3 gap-1 rounded-lg bg-muted p-1"
-							>
-								{(["People", "Day", "Coverage"] as const).map((view) => (
-									<button
-										key={view}
-										type="button"
-										aria-pressed={phoneView === view}
-										onClick={() => {
-											setLaneFocus(null);
-											setPhoneView(view);
-										}}
-										className={cn(
-											"min-h-11 rounded-md text-sm font-medium",
-											phoneView === view ? "bg-surface shadow-sm" : "text-muted-foreground",
-										)}
-									>
-										{view}
-									</button>
-								))}
-							</fieldset>
-							{phoneView === "People" && (
+					{view !== "Week" ? (
+						<div className="space-y-4">
+							<ViewPicker workspace={workspace} />
+							{view === "People" && (
 								<>
 									<StaffSearch value={search} onChange={setSearch} />
 									{noMatch ? (
@@ -272,24 +245,10 @@ export function StaffScheduleCalendar() {
 									)}
 								</>
 							)}
-							{phoneView === "Coverage" && (
-								<CoverageHeat
-									shifts={shifts}
-									onPick={(day, time, count) => {
-										const when = `${WEEKDAYS[day]} at ${formatTime(time)}`;
-
-										setLaneDay(day);
-										setLaneFocus({
-											day,
-											time,
-											note:
-												count === 0 ? `No one is scheduled ${when}` : `${count} scheduled ${when}`,
-										});
-										setPhoneView("Day");
-									}}
-								/>
+							{view === "Coverage" && (
+								<CoverageHeat shifts={shifts} onPick={workspace.pickCoverage} />
 							)}
-							{phoneView === "Day" && (
+							{view === "Day" && (
 								<DayLanes
 									day={laneDay}
 									onDayChange={setLaneDay}
@@ -306,29 +265,32 @@ export function StaffScheduleCalendar() {
 							)}
 						</div>
 					) : (
-						<DesktopEditor
-							roster={staffMembers}
-							collapsed={collapsed}
-							comparisons={comparisons}
-							search={search}
-							onSearch={setSearch}
-							noMatch={noMatch}
-							staffMembers={matches}
-							shifts={shifts}
-							onPointerDown={pointer.startStaffDrag}
-							onAddShift={(member) => shiftSheet.openSheet(`new:${member._id}`)}
-							trackerProps={pointer.trackerProps}
-						>
-							<ScheduleGrid
-								onOpen={handleShiftTap}
+						<StaffFocus.Provider value={focus}>
+							<DesktopEditor
+								roster={staffMembers}
+								collapsed={collapsed}
+								comparisons={comparisons}
+								search={search}
+								onSearch={setSearch}
+								noMatch={noMatch}
+								staffMembers={matches}
 								shifts={shifts}
-								{...gridViewOf(interaction)}
-								blockedRanges={blockedRangesOfInteractingStaffMember}
-								containerRef={pointer.containerRef}
-								onShiftPointerDown={pointer.startShiftPress}
-								onResizePointerDown={pointer.startResize}
-							/>
-						</DesktopEditor>
+								onPointerDown={pointer.startStaffDrag}
+								onAddShift={(member) => shiftSheet.openSheet(`new:${member._id}`)}
+								trackerProps={pointer.trackerProps}
+							>
+								<ScheduleGrid
+									onDay={openDay}
+									onOpen={handleShiftTap}
+									shifts={shifts}
+									{...gridViewOf(interaction)}
+									blockedRanges={blockedRangesOfInteractingStaffMember}
+									containerRef={pointer.containerRef}
+									onShiftPointerDown={pointer.startShiftPress}
+									onResizePointerDown={pointer.startResize}
+								/>
+							</DesktopEditor>
+						</StaffFocus.Provider>
 					)}
 				</div>
 			</Card>
@@ -394,5 +356,108 @@ function DesktopEditor({
 			)}
 			{children}
 		</div>
+	);
+}
+
+type View = "Week" | "People" | "Day" | "Coverage";
+
+function useWorkspace(phone: boolean) {
+	const [choice, choose] = useState<View>("Week");
+	const view = phone && choice === "Week" ? "People" : choice;
+	const [laneDay, setDay] = useState(0);
+	const [laneFocus, setFocus] = useState<{ day: number; time: string; note: string } | null>(null);
+
+	function setLaneDay(day: number) {
+		setFocus(null);
+		setDay(day);
+	}
+
+	function openDay(day: number) {
+		setLaneDay(day);
+		choose("Day");
+	}
+
+	function pickCoverage(day: number, time: string, count: number) {
+		const when = WEEKDAYS[day] + " at " + formatTime(time);
+		openDay(day);
+		setFocus({
+			day,
+			time,
+			note: count === 0 ? "No one is scheduled " + when : count + " scheduled " + when,
+		});
+	}
+
+	const views: View[] = phone
+		? ["People", "Day", "Coverage"]
+		: ["Week", "Day", "People", "Coverage"];
+
+	return {
+		view,
+		views,
+		openDay,
+		laneDay,
+		setLaneDay,
+		laneFocus,
+		pickCoverage,
+		change: (next: View) => {
+			setFocus(null);
+			choose(next);
+		},
+	};
+}
+
+function WorkspaceToolbar({
+	workspace,
+	collapsed,
+	toggle,
+}: {
+	workspace: ReturnType<typeof useWorkspace>;
+	collapsed: boolean;
+	toggle: () => void;
+}) {
+	return (
+		<>
+			<ViewPicker workspace={workspace} desktop />
+			{workspace.view === "Week" && (
+				<Button
+					className="hidden md:flex"
+					variant="outline"
+					aria-expanded={!collapsed}
+					onClick={toggle}
+				>
+					{collapsed ? "Show staff" : "Hide staff"}
+				</Button>
+			)}
+		</>
+	);
+}
+
+function ViewPicker({
+	workspace,
+	desktop = false,
+}: {
+	workspace: ReturnType<typeof useWorkspace>;
+	desktop?: boolean;
+}) {
+	return (
+		<fieldset
+			aria-label="Editor view"
+			className={cn(
+				"w-full grid-flow-col auto-cols-fr gap-1 rounded-lg bg-muted p-1 md:w-auto",
+				desktop ? "hidden md:grid" : "grid sticky top-14 z-10 md:hidden",
+			)}
+		>
+			{workspace.views.map((view) => (
+				<button
+					key={view}
+					type="button"
+					aria-pressed={workspace.view === view}
+					onClick={() => workspace.change(view)}
+					className="min-h-11 md:min-h-9 rounded-md px-2 text-sm font-medium text-muted-foreground aria-pressed:text-foreground aria-pressed:bg-surface aria-pressed:shadow-sm"
+				>
+					{view}
+				</button>
+			))}
+		</fieldset>
 	);
 }

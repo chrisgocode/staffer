@@ -181,3 +181,23 @@ test("an admin adds a shift from the staff list with the keyboard", async ({ sig
 		{ start: "10:00 AM", end: "12:00 PM" },
 	);
 });
+
+test("a scheduler can highlight a student and inspect Friday without losing the selection", async ({
+	signIn,
+}) => {
+	const admin = await signIn("admin");
+	const staff = await signIn("student");
+	const semester = await seedSemester(admin.email);
+	const { page } = admin;
+	await openOwnSchedule(page, semester);
+	const highlight = page.getByRole("button", { name: "Highlight " + staff.name });
+	await highlight.click();
+	await expect(highlight).toHaveAttribute("aria-pressed", "true");
+	await page.getByRole("button", { name: "Friday", exact: true }).click();
+	await expect(page.getByRole("button", { name: "Fri", exact: true })).toHaveAttribute(
+		"aria-pressed",
+		"true",
+	);
+	await page.getByRole("button", { name: "Week", exact: true }).click();
+	await expect(highlight).toHaveAttribute("aria-pressed", "true");
+});

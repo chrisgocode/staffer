@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { StaffFocus } from "./StaffFocus";
+import { useContext,useState } from "react";
 import { rosterHours } from "@/lib/people-view";
 import { GripVertical, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -22,6 +23,7 @@ export function StaffSidebar({
 	onPointerDown,
 	onAddShift,
 }: StaffSidebarProps) {
+	const focus = useContext(StaffFocus);
 	const [order, setOrder] = useState("name");
 	const { rows, median, maximum } = rosterHours(roster, shifts, order);
 	const visible = rows.filter(({ member }) => staffMembers.includes(member));
@@ -50,28 +52,39 @@ export function StaffSidebar({
 						<div
 							key={staff._id}
 							data-testid={testIds.staffMember}
-							onPointerDown={(e) => onPointerDown(e, staff)}
+
 							title={comparisons.get(staff._id) ?? staff.name}
 							className="flex touch-none select-none items-center gap-1 rounded-md py-1 cursor-grab active:cursor-grabbing hover:bg-muted"
 						>
-							<GripVertical className="size-4 text-muted-foreground" />
-							<span className={`size-3 rounded-full border-[6px] ${staff.color}`} />
-							<div className="min-w-0 flex-1">
-								<div className="flex items-center justify-between gap-1 text-[13px] font-medium">
-									<span className="truncate">{staff.name}</span>
-									<span className="text-xs tabular-nums">{hours}h</span>
+							<button
+								type="button"
+								aria-pressed={focus?.member?._id === staff._id}
+								aria-label={"Highlight " + staff.name}
+								onPointerDown={(e) => onPointerDown(e, staff)}
+								onClick={(e) => {
+									if (e.detail === 0) focus?.select(staff._id);
+								}}
+								className="flex items-center gap-1 min-w-0 flex-1 h-11 cursor-grab rounded-md px-1 aria-pressed:bg-primary/10 aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-primary"
+							>
+								<GripVertical className="size-4 text-muted-foreground" />
+								<span className={`size-3 rounded-full border-[6px] ${staff.color}`} />
+								<div className="min-w-0 flex-1">
+									<div className="flex items-center justify-between gap-1 text-[13px] font-medium">
+										<span className="truncate">{staff.name}</span>
+										<span className="text-xs tabular-nums">{hours}h</span>
+									</div>
+									<div className="relative my-1 h-1 rounded-md bg-muted">
+										<div
+											className={`h-full rounded-md border-t-4 ${staff.color}`}
+											style={{ width: (hours / maximum) * 100 + "%" }}
+										/>
+										<span
+											className="absolute -top-0.5 h-2 w-px bg-foreground"
+											style={{ left: (median / maximum) * 100 + "%" }}
+										/>
+									</div>
 								</div>
-								<div className="relative my-1 h-1 rounded-md bg-muted">
-									<div
-										className={`h-full rounded-md border-t-4 ${staff.color}`}
-										style={{ width: (hours / maximum) * 100 + "%" }}
-									/>
-									<span
-										className="absolute -top-0.5 h-2 w-px bg-foreground"
-										style={{ left: (median / maximum) * 100 + "%" }}
-									/>
-								</div>
-							</div>
+							</button>
 							<Button
 								variant="ghost"
 								size="icon"

@@ -7,6 +7,7 @@ import { DayColumn } from "./DayColumn";
 import { formatTime } from "@/lib/date-utils";
 
 interface ScheduleGridProps {
+	onDay?: (day: number) => void;
 	onOpen: (id: string) => void;
 	shifts: Shift[];
 	dropPreview: DropPreview | null;
@@ -20,6 +21,7 @@ interface ScheduleGridProps {
 }
 
 export function ScheduleGrid({
+	onDay,
 	onOpen,
 	shifts,
 	dropPreview,
@@ -36,20 +38,28 @@ export function ScheduleGrid({
 		<section
 			aria-label="Weekly schedule"
 			tabIndex={0}
-			className="border border-border rounded-lg overflow-x-auto"
+			className="border border-border rounded-lg isolate overflow-auto max-h-[max(22rem,calc(100dvh-16rem))]"
 		>
 			<div className="min-w-160">
-				<div className="grid grid-cols-[80px_repeat(5,1fr)] bg-muted/50 border-b border-border">
-					<div className="p-3 text-xs font-medium text-muted-foreground">Time</div>
-					{daysOfWeek.map((day) => (
-						<div key={day} className="p-3 text-center border-l border-border">
-							<div className="text-sm font-semibold text-foreground">{day}</div>
-						</div>
+				<div className="sticky top-0 z-[51] grid grid-cols-[80px_repeat(5,1fr)] bg-muted border-b border-border">
+					<div className="sticky left-0 z-10 bg-muted p-3 text-xs font-medium text-muted-foreground">
+						Time
+					</div>
+					{daysOfWeek.map((day, index) => (
+						<button
+							type="button"
+							disabled={!onDay}
+							onClick={() => onDay?.(index)}
+							key={day}
+							className="p-3 text-center border-l border-border hover:bg-primary/10 hover:text-primary"
+						>
+							<div className="text-sm font-semibold ">{day}</div>
+						</button>
 					))}
 				</div>
 
 				<div className="grid grid-cols-[80px_repeat(5,1fr)] relative">
-					<div className="border-r border-border">
+					<div className="sticky left-0 z-50 bg-surface border-r border-border">
 						{timeSlots.map((time) => (
 							<div
 								key={time}

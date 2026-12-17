@@ -189,7 +189,7 @@ export function DayLanes({
 					const isActive = member._id === activeId;
 
 					return (
-						<section key={member._id} aria-label={`${member.name}'s lane`} className="w-24 shrink-0 border-l">
+						<section key={member._id} aria-label={`${member.name}'s lane`} className="w-24 shrink-0 border-l md:min-w-36 md:grow">
 							<h3 className="sticky top-0 z-[5] h-8 truncate bg-card px-1 text-center text-xs font-semibold leading-8">
 								{member.name}
 							</h3>
