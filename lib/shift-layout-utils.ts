@@ -12,9 +12,9 @@ export interface ShiftLayout {
 	left: string;
 }
 
-const SHIFT_GUTTER = "4px";
+const SHIFT_GUTTER = "2px";
 
-const SHIFT_GUTTERS_BOTH_SIDES = "8px";
+const SHIFT_GUTTERS_BOTH_SIDES = "4px";
 
 export function shiftsOverlap(
 	shift1: LayoutShift,

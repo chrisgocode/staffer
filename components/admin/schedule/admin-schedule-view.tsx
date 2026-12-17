@@ -319,6 +319,7 @@ export function StaffScheduleCalendar() {
 							trackerProps={pointer.trackerProps}
 						>
 							<ScheduleGrid
+								onOpen={handleShiftTap}
 								shifts={shifts}
 								{...gridViewOf(interaction)}
 								blockedRanges={blockedRangesOfInteractingStaffMember}
