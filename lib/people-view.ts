@@ -161,3 +161,34 @@ export function weeklyComparisons(staff: { _id: string }[], shifts: Placement[])
 
 	return comparisons;
 }
+
+export function rosterHours<T extends { _id: string; name: string }>(
+	staff: T[],
+	shifts: Placement[],
+	order: string,
+) {
+	const byPerson = groupBy(shifts, (s) => s.userId);
+
+	const rows = staff.map((member) => ({
+		member,
+		hours: Number(hoursOf(byPerson.get(member._id) ?? [])),
+	}));
+
+	const sorted = rows.map((r) => r.hours).toSorted((a, b) => a - b);
+	const middle = Math.floor(sorted.length / 2);
+
+	const median = sorted.length
+		? (sorted[middle] + sorted[Math.floor((sorted.length - 1) / 2)]) / 2
+		: 0;
+
+	return {
+		median,
+		maximum: Math.max(1, sorted.at(-1) ?? 0),
+		rows: rows
+			.filter((r) => order !== "unscheduled" || !r.hours)
+			.toSorted(
+				(a, b) =>
+					(order === "hours" ? a.hours - b.hours : 0) || a.member.name.localeCompare(b.member.name),
+			),
+	};
+}

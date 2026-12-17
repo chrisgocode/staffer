@@ -187,7 +187,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 					<ModeToggle />
 				</div>
 			</header>
-			<main id="main-content" tabIndex={-1} className="scroll-mt-14 outline-none mx-auto w-full max-w-6xl px-4 pb-[calc(5rem+env(safe-area-inset-bottom))] md:px-8 md:pb-10">
+			<main id="main-content" tabIndex={-1} className={cn("scroll-mt-14 outline-none mx-auto w-full px-4 pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-10", pathname !== "/admin/schedule" && "max-w-6xl md:px-8")}>
 				{reserveTitle && <div aria-hidden="true" className="h-14 md:h-16" />}
 				{active !== null && (
 					<h1

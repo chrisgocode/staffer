@@ -1,4 +1,6 @@
 /* oxlint-disable jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */
+import * as Tooltip from "@radix-ui/react-tooltip";
+import { minutesOf } from "@/lib/coverage";
 import type { ResizeEdge } from "@/lib/schedule-interaction";
 import { getShiftPosition } from "@/lib/schedule-utils";
 import type { ShiftLayout } from "@/lib/shift-layout-utils";
@@ -9,16 +11,14 @@ import { formatTimeRange } from "@/lib/date-utils";
 const MAX_Z_INDEX_BELOW_DIALOGS = 40;
 
 interface ShiftCardProps {
+	onOpen: (id: string) => void;
 	shift: Shift;
 	displayShift: Shift;
 	isDragging: boolean;
 	isMoving: boolean;
 	layout?: ShiftLayout;
 	onPointerDown: (e: React.PointerEvent<HTMLElement>) => void;
-	onResizePointerDown: (
-		e: React.PointerEvent<HTMLElement>,
-		edge: ResizeEdge,
-	) => void;
+	onResizePointerDown: (e: React.PointerEvent<HTMLElement>, edge: ResizeEdge) => void;
 }
 
 const RESIZE_HANDLE_PLACEMENT = {
@@ -35,18 +35,17 @@ function ResizeHandle({
 }) {
 	return (
 		<div
-			data-testid={
-				edge === "top" ? testIds.shiftResizeStart : testIds.shiftResizeEnd
-			}
+			data-testid={edge === "top" ? testIds.shiftResizeStart : testIds.shiftResizeEnd}
 			className={`absolute left-0 right-0 flex h-6 max-h-[40%] touch-none justify-center cursor-ns-resize ${RESIZE_HANDLE_PLACEMENT[edge]}`}
 			onPointerDown={(e) => onPointerDown(e, edge)}
 		>
-			<span className="m-0.5 h-1 w-8 rounded-full bg-foreground/25" />
+			<span className="m-0.5 h-1 w-8 rounded-full bg-foreground/40 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100" />
 		</div>
 	);
 }
 
 export function ShiftCard({
+	onOpen,
 	shift,
 	displayShift,
 	isDragging,
@@ -55,10 +54,7 @@ export function ShiftCard({
 	onPointerDown,
 	onResizePointerDown,
 }: ShiftCardProps) {
-	const position = getShiftPosition(
-		displayShift.startTime,
-		displayShift.endTime,
-	);
+	const position = getShiftPosition(displayShift.startTime, displayShift.endTime);
 
 	const positioningClass = layout ? "absolute" : "absolute left-1 right-1";
 	const safeZIndex = Math.min(shift.zIndex, MAX_Z_INDEX_BELOW_DIALOGS);
@@ -77,32 +73,60 @@ export function ShiftCard({
 				zIndex: safeZIndex,
 			};
 
+	const { userName, startTime, endTime } = displayShift;
+	const names = userName.trim().split(/\s+/);
+	const last = names.length > 1 ? names.at(-1)?.[0] : "";
+	const range = formatTimeRange(startTime, endTime);
+	const details = range + " · " + (minutesOf(endTime) - minutesOf(startTime)) / 60 + " h";
+
 	return (
-		<div
-			data-testid={testIds.scheduleShift}
-			className={`${positioningClass} touch-none select-none rounded-md border-l-2 p-2 pointer-events-auto transition-all ${
-				shift.color
-			} ${
-				isDragging
-					? "ring-2 ring-primary shadow-lg"
-					: "hover:scale-[1.02] cursor-move hover:shadow-md"
-			} ${isMoving ? "opacity-30" : ""}`}
-			style={positioningStyle}
-			onPointerDown={onPointerDown}
-		>
-			<ResizeHandle edge="top" onPointerDown={onResizePointerDown} />
+		<Tooltip.Provider delayDuration={180}>
+			<Tooltip.Root>
+				<Tooltip.Trigger asChild>
+					<button
+						type="button"
+						aria-label={userName + ", " + details}
+						onClick={(e) => {
+							if (e.detail === 0) onOpen(shift._id);
+						}}
+						data-testid={testIds.scheduleShift}
+						className={`${positioningClass} touch-none select-none group @container overflow-hidden rounded-md border-l-[3px] text-left focus-visible:ring-2 focus-visible:ring-primary pointer-events-auto transition-shadow ${
+							shift.color
+						} ${
+							isDragging
+								? "ring-2 ring-primary shadow-lg"
+								: "hover:ring-2 hover:ring-primary cursor-move hover:shadow-md"
+						} ${isMoving ? "opacity-30" : ""}`}
+						style={positioningStyle}
+						onPointerDown={onPointerDown}
+					>
+						<ResizeHandle edge="top" onPointerDown={onResizePointerDown} />
 
-			<div className="text-xs font-semibold truncate">
-				{displayShift.userName}
-			</div>
-			<div className="text-xs opacity-80 truncate">Student Staff</div>
-			{!layout && (
-				<div className="text-xs opacity-70 mt-1">
-					{formatTimeRange(displayShift.startTime, displayShift.endTime)}
-				</div>
-			)}
-
-			<ResizeHandle edge="bottom" onPointerDown={onResizePointerDown} />
-		</div>
+						<span className="pointer-events-none absolute inset-x-0 top-0.5 truncate text-center text-xs font-semibold @[60px]:px-1.5 @[60px]:text-left">
+							<span className="hidden @[19px]:inline @[60px]:hidden">
+								{names[0][0]}
+								{last}
+							</span>
+							<span className="hidden @[60px]:inline @[112px]:hidden">
+								{names[0]}
+								{last && " " + last + "."}
+							</span>
+							<span className="hidden @[112px]:inline">{userName}</span>
+							<span className="hidden text-[11px] font-normal @[130px]:block">{range}</span>
+						</span>
+						<ResizeHandle edge="bottom" onPointerDown={onResizePointerDown} />
+					</button>
+				</Tooltip.Trigger>
+				<Tooltip.Portal>
+					<Tooltip.Content
+						sideOffset={6}
+						className="pointer-events-none z-50 rounded-lg border bg-surface px-3 py-2 text-sm shadow-lg"
+					>
+						<strong>{userName}</strong>
+						<div>{details}</div>
+					</Tooltip.Content>
+				</Tooltip.Portal>
+			</Tooltip.Root>
+		</Tooltip.Provider>
 	);
 }

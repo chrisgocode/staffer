@@ -7,6 +7,7 @@ import { DayColumn } from "./DayColumn";
 import { formatTime } from "@/lib/date-utils";
 
 interface ScheduleGridProps {
+	onOpen: (id: string) => void;
 	shifts: Shift[];
 	dropPreview: DropPreview | null;
 	movingShift: Shift | null;
@@ -15,14 +16,11 @@ interface ScheduleGridProps {
 	blockedRanges: Record<number, BlockedTimeRange[]> | null;
 	containerRef: React.RefObject<HTMLDivElement | null>;
 	onShiftPointerDown: (e: React.PointerEvent<HTMLElement>, shift: Shift) => void;
-	onResizePointerDown: (
-		e: React.PointerEvent<HTMLElement>,
-		shift: Shift,
-		edge: ResizeEdge,
-	) => void;
+	onResizePointerDown: (e: React.PointerEvent<HTMLElement>, shift: Shift, edge: ResizeEdge) => void;
 }
 
 export function ScheduleGrid({
+	onOpen,
 	shifts,
 	dropPreview,
 	movingShift,
@@ -42,9 +40,7 @@ export function ScheduleGrid({
 		>
 			<div className="min-w-160">
 				<div className="grid grid-cols-[80px_repeat(5,1fr)] bg-muted/50 border-b border-border">
-					<div className="p-3 text-xs font-medium text-muted-foreground">
-						Time
-					</div>
+					<div className="p-3 text-xs font-medium text-muted-foreground">Time</div>
 					{daysOfWeek.map((day) => (
 						<div key={day} className="p-3 text-center border-l border-border">
 							<div className="text-sm font-semibold text-foreground">{day}</div>
@@ -66,6 +62,7 @@ export function ScheduleGrid({
 
 					{[0, 1, 2, 3, 4].map((dayIndex) => (
 						<DayColumn
+							onOpen={onOpen}
 							key={dayIndex}
 							dayIndex={dayIndex}
 							shifts={shifts}
