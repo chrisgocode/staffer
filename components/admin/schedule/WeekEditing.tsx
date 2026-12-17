@@ -98,11 +98,9 @@ export function ResizeStatus({
 }
 
 function initial(value: string | null) {
-		const [, , day, index] = value?.split(":") ?? [];
+	const [, , day, index] = value?.split(":") ?? [];
 
-		if (!daysOfWeek[Number(day)] || !QUARTER_HOURS[Number(index) + 1]) return undefined;
+	if (!daysOfWeek[Number(day)] || !QUARTER_HOURS[Number(index) + 1]) return undefined;
 
-		return placement(Number(day), Number(index));
-	}
-
-	
+	return placement(Number(day), Number(index));
+}

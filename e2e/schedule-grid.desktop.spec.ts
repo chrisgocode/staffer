@@ -15,10 +15,7 @@ const MINIMUM_HANDLE_SIZE = 24;
 
 test.use({ hasTouch: true, viewport: { width: 1280, height: 1400 } });
 
-test.skip(
-	({ isMobile }) => isMobile,
-	"the week grid editor is a desktop layout",
-);
+test.skip(({ isMobile }) => isMobile, "the week grid editor is a desktop layout");
 
 test("an admin places a staff member by touch, resizes the shift and deletes it from its details", async ({
 	signIn,
@@ -30,19 +27,13 @@ test("an admin places a staff member by touch, resizes the shift and deletes it 
 
 	const { page } = admin;
 
-	const shift = page
-		.getByTestId(testIds.scheduleShift)
-		.filter({ hasText: staff.name });
+	const shift = page.getByTestId(testIds.scheduleShift).filter({ hasText: staff.name });
 
 	const member = page.getByTestId(testIds.staffMember).filter({ hasText: staff.name });
 	await member.scrollIntoViewIfNeeded();
 
 	await expect(async () => {
-		await touchDrag(
-			page,
-			await centerOf(member),
-			await gridPoint(page, "Wednesday", 10),
-		);
+		await touchDrag(page, await centerOf(member), await gridPoint(page, "Wednesday", 10));
 
 		await expect(shift).toHaveCount(1, { timeout: 2000 });
 	}).toPass();
@@ -56,11 +47,7 @@ test("an admin places a staff member by touch, resizes the shift and deletes it 
 
 	expect(handleBox?.height).toBeGreaterThanOrEqual(MINIMUM_HANDLE_SIZE);
 
-	await touchDrag(
-		page,
-		await centerOf(endHandle),
-		await gridPoint(page, "Wednesday", 12),
-	);
+	await touchDrag(page, await centerOf(endHandle), await gridPoint(page, "Wednesday", 12));
 
 	await expectShiftTimes(page, shift, { start: "10:00 AM", end: "12:00 PM" });
 
@@ -114,9 +101,7 @@ test("the open semester stays selected when another semester becomes the default
 	await expect(picker).toHaveText(semester);
 });
 
-test("an admin moves a shift to another day with the mouse", async ({
-	signIn,
-}) => {
+test("an admin moves a shift to another day with the mouse", async ({ signIn }) => {
 	const admin = await signIn("admin");
 	const staff = await signIn("student");
 	const semester = await seedSemester(admin.email);
@@ -136,17 +121,11 @@ test("an admin moves a shift to another day with the mouse", async ({
 
 	const { page } = admin;
 
-	const shift = page
-		.getByTestId(testIds.scheduleShift)
-		.filter({ hasText: staff.name });
+	const shift = page.getByTestId(testIds.scheduleShift).filter({ hasText: staff.name });
 
 	await expectShiftTimes(page, shift, { start: "10:00 AM", end: "12:00 PM" });
 
-	await mouseDrag(
-		page,
-		await centerOf(shift),
-		await gridPoint(page, "Thursday", 14),
-	);
+	await mouseDrag(page, await centerOf(shift), await gridPoint(page, "Thursday", 14));
 
 	await expectShiftTimes(
 		page,
@@ -200,4 +179,42 @@ test("a scheduler can highlight a student and inspect Friday without losing the 
 	);
 	await page.getByRole("button", { name: "Week", exact: true }).click();
 	await expect(highlight).toHaveAttribute("aria-pressed", "true");
+});
+
+test("a scheduler can copy a shift, undo and cancel a drag in fullscreen", async ({ signIn }) => {
+	const { page, email } = await signIn("admin");
+	const staff = await signIn("student");
+	const semester = await seedSemester(email);
+	await seedStaffSchedule(email, {
+		shifts: [{ staffEmail: staff.email, dayOfWeek: 0, startTime: "10:00", endTime: "12:00" }],
+	});
+	await openOwnSchedule(page, semester);
+	await page.getByRole("button", { name: "Enter fullscreen" }).click();
+	const shifts = page.getByTestId(testIds.scheduleShift).filter({ hasText: staff.name });
+	const start = await centerOf(shifts);
+	const destination = await gridPoint(page, "Tuesday", 11);
+	await page.keyboard.down("Alt");
+	await mouseDrag(page, start, destination);
+	await page.keyboard.up("Alt");
+	await expect(shifts).toHaveCount(2);
+	await page.keyboard.press("Control+z");
+	await expect(shifts).toHaveCount(1);
+	const from = await centerOf(shifts);
+	await page.mouse.move(from.x, from.y);
+	await page.mouse.down();
+	await page.mouse.move(destination.x, destination.y, { steps: 8 });
+	await page.keyboard.press("Escape");
+	await page.mouse.up();
+	await expect(
+		page
+			.getByRole("region", { name: "Monday" })
+			.getByTestId(testIds.scheduleShift)
+			.filter({ hasText: staff.name }),
+	).toHaveCount(1);
+	await page.getByRole("button", { name: "Exit fullscreen" }).click();
+	await page
+		.getByRole("button", { name: "New shift Tuesday 10:00 AM", exact: true })
+		.press("Enter");
+	await page.getByRole("dialog").getByRole("button", { name: staff.name }).click();
+	await expect(page.getByRole("dialog").getByLabel("Start")).toHaveValue("10:00");
 });

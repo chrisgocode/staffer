@@ -2,6 +2,7 @@
 
 import { useCoverageStrip } from "./CoverageStrip";
 
+import { Maximize, Minimize } from "lucide-react";
 import { useQuery } from "convex/react";
 import { type ComponentProps, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -148,7 +149,7 @@ export function StaffScheduleCalendar() {
 	});
 
 	const slot = useSlot(focus.member, shiftSheet.openSheet);
-	useEditingKeys(pointer.cancel, undo, isPublishing);
+	useEditingKeys(pointer.cancel, undo, isPublishing, workspace.setFullscreen);
 	const staffMember = focus.availableFor(interaction.staffMember);
 
 	const blockedRangesOfInteractingStaffMember = useMemo(
@@ -168,7 +169,12 @@ export function StaffScheduleCalendar() {
 			description: `${shift.userName} · ${formatTimeRange(shift.startTime, shift.endTime)}`,
 			action: {
 				label: undoLabel,
-				onClick: () => latest.current.setShifts([...latest.current.shifts, shift]),
+				onClick: () => {
+					const current = latest.current;
+
+					if (!current.shifts.some((s) => s._id === shift._id))
+						current.setShifts([...current.shifts, shift]);
+				},
 			},
 		});
 	};
@@ -207,7 +213,10 @@ export function StaffScheduleCalendar() {
 	}
 
 	return (
-		<div className="w-full min-w-0 bg-background">
+		<div
+			data-fullscreen={workspace.fullscreen}
+			className="group/editor w-full min-w-0 bg-background md:data-[fullscreen=true]:fixed md:data-[fullscreen=true]:inset-0 md:data-[fullscreen=true]:z-[41] md:data-[fullscreen=true]:overflow-auto md:data-[fullscreen=true]:overscroll-contain"
+		>
 			<Card className="w-full min-w-0 border-border py-0 max-md:border-0 max-md:bg-transparent max-md:shadow-none">
 				<div className="min-w-0 space-y-4 md:p-4">
 					<ScheduleHeader
@@ -382,6 +391,7 @@ function DesktopEditor({
 type View = "Week" | "People" | "Day" | "Coverage";
 
 function useWorkspace(phone: boolean) {
+	const [fullscreen, setFullscreen] = useState(false);
 	const [choice, choose] = useState<View>("Week");
 	const view = phone && choice === "Week" ? "People" : choice;
 	const [laneDay, setDay] = useState(0);
@@ -412,6 +422,8 @@ function useWorkspace(phone: boolean) {
 		: ["Week", "Day", "People", "Coverage"];
 
 	return {
+		fullscreen,
+		setFullscreen,
 		view,
 		views,
 		openDay,
@@ -448,6 +460,16 @@ function WorkspaceToolbar({
 					{collapsed ? "Show staff" : "Hide staff"}
 				</Button>
 			)}
+			<Button
+				variant="outline"
+				size="icon"
+				className="hidden md:flex shrink-0"
+				aria-label={workspace.fullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+				title={workspace.fullscreen ? "Exit fullscreen (Esc)" : "Enter fullscreen"}
+				onClick={() => workspace.setFullscreen(!workspace.fullscreen)}
+			>
+				{workspace.fullscreen ? <Minimize /> : <Maximize />}
+			</Button>
 		</>
 	);
 }
@@ -482,10 +504,20 @@ function ViewPicker({
 	);
 }
 
-function useEditingKeys(cancel: () => boolean, undo: () => void, locked: boolean) {
+function useEditingKeys(
+	cancel: () => boolean,
+	undo: () => void,
+	locked: boolean,
+	setFullscreen: (active: boolean) => void,
+) {
 	useEffect(() => {
 		function key(event: KeyboardEvent) {
-			if (event.key === "Escape" && cancel()) {
+			if (
+				event.key === "Escape" &&
+				!event.defaultPrevented &&
+				!document.querySelector('[role="dialog"],[role="alertdialog"],[role="listbox"]')
+			) {
+				if (!cancel()) setFullscreen(false);
 				event.preventDefault();
 
 				return;
@@ -512,5 +544,5 @@ function useEditingKeys(cancel: () => boolean, undo: () => void, locked: boolean
 		window.addEventListener("keydown", key);
 
 		return () => window.removeEventListener("keydown", key);
-	}, [cancel, undo, locked]);
+	}, [cancel, undo, locked, setFullscreen]);
 }
