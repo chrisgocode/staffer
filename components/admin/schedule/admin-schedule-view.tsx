@@ -1,5 +1,7 @@
 "use client";
 
+import dynamic from "next/dynamic";
+import { useSearchParams } from "next/navigation";
 import { useWorkspace, ViewPicker, WorkspaceToolbar } from "./WorkspaceToolbar";
 import { useCoverageStrip } from "./CoverageStrip";
 
@@ -39,6 +41,8 @@ import { StaffFocus, useStaffFocus } from "./StaffFocus";
 import { useSlot, SlotPicker, ResizeStatus } from "./WeekEditing";
 import { StaffSidebar } from "./StaffSidebar";
 
+const CalendarWeek = dynamic(() => import("./CalendarWeek"), { ssr: false });
+
 function useEditedSemester() {
 	const semesterData = useQuery(api.schedule.schedule.listSemesters);
 	const [chosenSemester, setChosenSemester] = useState<string | null>(null);
@@ -59,6 +63,7 @@ function useEditedSemester() {
 
 export function StaffScheduleCalendar() {
 	const phone = usePhone();
+	const prototype = useSearchParams().get("calendar") === "fullcalendar";
 	const [collapsed, setCollapsed] = useState(false);
 
 	const { semesterData, semesterNames, selectedSemester, setChosenSemester } = useEditedSemester();
@@ -299,23 +304,38 @@ export function StaffScheduleCalendar() {
 								noMatch={noMatch}
 								staffMembers={matches}
 								shifts={shifts}
+								prototype={prototype}
 								onPointerDown={pointer.startStaffDrag}
 								onAddShift={(member) => shiftSheet.openSheet(`new:${member._id}`)}
 								trackerProps={pointer.trackerProps}
 							>
-								<ScheduleGrid
-									onSlot={slot.open}
-									strip={strip}
-									pick={workspace.pickCoverage}
-									onDay={openDay}
-									onOpen={handleShiftTap}
-									shifts={shifts}
-									{...gridViewOf(interaction)}
-									blockedRanges={blockedRangesOfInteractingStaffMember}
-									containerRef={pointer.containerRef}
-									onShiftPointerDown={pointer.startShiftPress}
-									onResizePointerDown={pointer.startResize}
-								/>
+								{prototype ? (
+									<CalendarWeek
+										staff={staffMembers}
+										shifts={shifts}
+										semester={{ name: selectedSemester, dates: semesterDates }}
+										onChange={setShifts}
+										onSlot={slot.open}
+										onOpen={handleShiftTap}
+										onDay={openDay}
+										strip={strip}
+										pick={workspace.pickCoverage}
+									/>
+								) : (
+									<ScheduleGrid
+										onSlot={slot.open}
+										strip={strip}
+										pick={workspace.pickCoverage}
+										onDay={openDay}
+										onOpen={handleShiftTap}
+										shifts={shifts}
+										{...gridViewOf(interaction)}
+										blockedRanges={blockedRangesOfInteractingStaffMember}
+										containerRef={pointer.containerRef}
+										onShiftPointerDown={pointer.startShiftPress}
+										onResizePointerDown={pointer.startResize}
+									/>
+								)}
 							</DesktopEditor>
 						</StaffFocus.Provider>
 					)}
@@ -355,6 +375,8 @@ function EmptySearch() {
 }
 
 function DesktopEditor({
+	prototype,
+	onPointerDown,
 	collapsed,
 	search,
 	onSearch,
@@ -363,6 +385,7 @@ function DesktopEditor({
 	trackerProps,
 	...sidebar
 }: ComponentProps<typeof StaffSidebar> & {
+	prototype: boolean;
 	collapsed: boolean;
 	search: string;
 	onSearch: (query: string) => void;
@@ -382,7 +405,11 @@ function DesktopEditor({
 			{!collapsed && (
 				<aside className="flex min-h-0 min-w-0 flex-col gap-3">
 					<StaffSearch value={search} onChange={onSearch} />
-					{noMatch ? <EmptySearch /> : <StaffSidebar {...sidebar} />}
+					{noMatch ? (
+						<EmptySearch />
+					) : (
+						<StaffSidebar {...sidebar} onPointerDown={prototype ? undefined : onPointerDown} />
+					)}
 				</aside>
 			)}
 			{children}
