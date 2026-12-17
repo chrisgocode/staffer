@@ -53,7 +53,7 @@ jobs:
               - hooks/**
               - public/**
               - e2e/**
-              - middleware.ts
+              - proxy.ts
               - next.config.ts
               - open-next.config.ts
               - playwright.config.ts

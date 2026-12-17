@@ -24,7 +24,7 @@ const posthog = posthogToken
     })
   : null;
 
-export default convexAuthNextjsMiddleware(async (request, { event, convexAuth }) => {
+export const proxy = convexAuthNextjsMiddleware(async (request, { event, convexAuth }) => {
   const { pathname } = request.nextUrl;
 
   if (rulesFor(pathname) === null) return undefined;

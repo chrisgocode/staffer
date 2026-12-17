@@ -74,7 +74,7 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
       - run: bun install --frozen-lockfile
       # `--cmd` runs with the deployment's URL set, which is the only place the
-      # CLI reports it. The client and middleware inline it at build time, so
+      # CLI reports it. The client and proxy inline it at build time, so
       # the Worker needs no vars.
       - name: Deploy Convex and build the Worker
         id: convex
@@ -99,7 +99,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
       # Proves the Worker serves this release's build against this Convex
-      # backend, and that middleware runs. No auto-rollback: run Roll back
+      # backend, and that the proxy runs. No auto-rollback: run Roll back
       # Worker, or re-run this workflow with the previous tag.
       - name: Smoke check
         shell: bash

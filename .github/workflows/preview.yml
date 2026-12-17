@@ -90,7 +90,7 @@ jobs:
           CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_PREVIEW_DEPLOY_KEY }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
 
-  # Builds the PR's Worker with no secrets at all. The client and middleware
+  # Builds the PR's Worker with no secrets at all. The client and proxy
   # inline the Convex URL at build time, so the Worker needs no vars.
   build:
     needs: convex
