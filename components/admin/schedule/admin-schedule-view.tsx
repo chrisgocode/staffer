@@ -1,5 +1,7 @@
 "use client";
 
+import { useCoverageStrip } from "./CoverageStrip";
+
 import { useQuery } from "convex/react";
 import { type ComponentProps, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -64,6 +66,7 @@ export function StaffScheduleCalendar() {
 	const shiftSheet = useSheetUrl("shift");
 
 	const workspace = useWorkspace(phone);
+	const strip = useCoverageStrip();
 	const { view, openDay, laneDay, setLaneDay, laneFocus } = workspace;
 	const semesterDates = semesterData?.semesters.find((item) => item.semester === selectedSemester);
 
@@ -280,6 +283,8 @@ export function StaffScheduleCalendar() {
 								trackerProps={pointer.trackerProps}
 							>
 								<ScheduleGrid
+									strip={strip}
+									pick={workspace.pickCoverage}
 									onDay={openDay}
 									onOpen={handleShiftTap}
 									shifts={shifts}

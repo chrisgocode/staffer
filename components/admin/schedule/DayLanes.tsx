@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import type { Id } from "@/convex/_generated/dataModel";
 import { minutesOf } from "@/lib/coverage";
 import { formatTime, formatTimeRange } from "@/lib/date-utils";
-import { WEEKDAYS } from "@/lib/people-view";
+import { WEEKDAYS, QUARTER_HOURS, shiftSheetPreview } from "@/lib/people-view";
 import { blockedRangesByWeekday, type SemesterDates } from "@/lib/schedule-conflict-utils";
 import { tapToPlace } from "@/lib/schedule-interaction";
 import { GRID_END_HOUR, GRID_START_HOUR, getShiftPosition } from "@/lib/schedule-utils";
@@ -142,7 +142,20 @@ export function DayLanes({
 				))}
 			</fieldset>
 
-			<fieldset aria-label="Staff tray" className="-mx-4 flex min-w-0 gap-2 overflow-x-auto px-4 pb-1">
+			{focus && (
+				<AvailableStaff
+					time={focus.time}
+					day={day}
+					shifts={shifts}
+					staff={staffMembers}
+					semester={semester}
+					pick={pick}
+				/>
+			)}
+			<fieldset
+				aria-label="Staff tray"
+				className="-mx-4 flex min-w-0 gap-2 overflow-x-auto px-4 pb-1"
+			>
 				{staffMembers.map((member) => (
 					<button
 						key={member._id}
@@ -152,7 +165,8 @@ export function DayLanes({
 						className={cn(
 							"min-h-11 shrink-0 rounded-full border px-4 text-sm font-medium",
 							member.color,
-							placingId === member._id && "ring-2 ring-primary ring-offset-2 ring-offset-background",
+							placingId === member._id &&
+								"ring-2 ring-primary ring-offset-2 ring-offset-background",
 						)}
 					>
 						{member.name}
@@ -172,7 +186,11 @@ export function DayLanes({
 			<div ref={lanesBox} className="-mx-4 flex max-h-[60dvh] overflow-auto px-4">
 				<div className="sticky left-0 z-10 w-12 shrink-0 bg-card pt-8" aria-hidden>
 					{HOURS.map((hour) => (
-						<div key={hour} style={{ height: HOUR_PX }} className="-translate-y-2 text-xs text-muted-foreground">
+						<div
+							key={hour}
+							style={{ height: HOUR_PX }}
+							className="-translate-y-2 text-xs text-muted-foreground"
+						>
 							{formatTime(`${String(hour).padStart(2, "0")}:00`).replace(":00", "")}
 						</div>
 					))}
@@ -189,7 +207,11 @@ export function DayLanes({
 					const isActive = member._id === activeId;
 
 					return (
-						<section key={member._id} aria-label={`${member.name}'s lane`} className="w-24 shrink-0 border-l md:min-w-36 md:grow">
+						<section
+							key={member._id}
+							aria-label={`${member.name}'s lane`}
+							className="w-24 shrink-0 border-l md:min-w-36 md:grow"
+						>
 							<h3 className="sticky top-0 z-[5] h-8 truncate bg-card px-1 text-center text-xs font-semibold leading-8">
 								{member.name}
 							</h3>
@@ -253,6 +275,49 @@ export function DayLanes({
 					);
 				})}
 			</div>
+		</div>
+	);
+}
+
+function AvailableStaff({
+	time,
+	day,
+	shifts,
+	staff,
+	semester,
+	pick,
+}: {
+	time: string;
+	day: number;
+	shifts: Shift[];
+	staff: StaffMember[];
+	semester: { name: string; dates?: SemesterDates };
+	pick: (member: StaffMember) => void;
+}) {
+	const endTime = QUARTER_HOURS[QUARTER_HOURS.indexOf(time) + 1];
+
+	const available = staff.filter((staffMember) => {
+		const preview = shiftSheetPreview({
+			shift: { userId: staffMember._id, dayOfWeek: day, startTime: time, endTime },
+			shiftId: null,
+			staffMember,
+			semester,
+			shifts,
+		});
+
+		return !preview.problems.length && !preview.warnings.length;
+	});
+
+	return (
+		<div className="hidden md:flex flex-wrap items-center gap-2 text-sm">
+			Available {formatTime(time)} – {formatTime(endTime)}
+			{available.length
+				? available.map((member) => (
+						<Button key={member._id} variant="outline" onClick={() => pick(member)}>
+							{member.name}
+						</Button>
+					))
+				: " · No staff free"}
 		</div>
 	);
 }
