@@ -114,7 +114,7 @@ export function ShiftCard({
 						<ResizeHandle edge="top" onPointerDown={onResizePointerDown} />
 
 						<span className="pointer-events-none absolute inset-x-0 top-0.5 truncate text-center text-xs font-semibold @[60px]:px-1.5 @[60px]:text-left">
-							<span className="hidden @[19px]:inline @[60px]:hidden">
+							<span className="hidden text-[10px] @[21px]:text-xs @[16px]:inline @[60px]:hidden">
 								{names[0][0]}
 								{last}
 							</span>

@@ -52,9 +52,7 @@ describe("starting an interaction", () => {
 	});
 
 	test("moving a shift keeps its staff member", () => {
-		expect(
-			run({ type: "shiftDragStart", shift, staffMember: staff }),
-		).toEqual({
+		expect(run({ type: "shiftDragStart", shift, staffMember: staff })).toEqual({
 			kind: "movingShift",
 			staffMember: staff,
 			shift,
@@ -216,19 +214,18 @@ describe("resizing", () => {
 	});
 
 	test("the pointer is clamped to the grid", () => {
-		expect(
-			transition(resizing("top"), { type: "resizeTo", percentY: -50 }),
-		).toMatchObject({ temp: { startTime: "08:00", endTime: "12:00" } });
+		expect(transition(resizing("top"), { type: "resizeTo", percentY: -50 })).toMatchObject({
+			temp: { startTime: "08:00", endTime: "12:00" },
+		});
 
-		expect(
-			transition(resizing("bottom"), { type: "resizeTo", percentY: 500 }),
-		).toMatchObject({ temp: { startTime: "10:00", endTime: "21:00" } });
+		expect(transition(resizing("bottom"), { type: "resizeTo", percentY: 500 })).toMatchObject({
+			temp: { startTime: "10:00", endTime: "21:00" },
+		});
 	});
 
 	test("each move builds on the shift as last resized", () => {
 		const state = [percentAt(9), percentAt(11)].reduce<ScheduleInteraction>(
-			(current, percentY) =>
-				transition(current, { type: "resizeTo", percentY }),
+			(current, percentY) => transition(current, { type: "resizeTo", percentY }),
 			resizing("top"),
 		);
 
@@ -238,9 +235,7 @@ describe("resizing", () => {
 	test("resizing ignores moves when nothing is being resized", () => {
 		const dragging = run({ type: "staffDragStart", staffMember: staff });
 
-		expect(
-			transition(dragging, { type: "resizeTo", percentY: 50 }),
-		).toBe(dragging);
+		expect(transition(dragging, { type: "resizeTo", percentY: 50 })).toBe(dragging);
 	});
 });
 
@@ -412,9 +407,10 @@ const hoverDay = (day: number, hour: number) =>
 
 describe("letting go of a shift", () => {
 	test("letting go before the threshold taps the shift", () => {
-		expect(
-			outcomeOf(run(press("touch"), moveBy(3)), "pointerUp", board),
-		).toEqual({ kind: "tapped", shiftId });
+		expect(outcomeOf(run(press("touch"), moveBy(3)), "pointerUp", board)).toEqual({
+			kind: "tapped",
+			shiftId,
+		});
 	});
 
 	test("letting go of a moved shift keeps its length on the new day and time", () => {
@@ -422,10 +418,7 @@ describe("letting go of a shift", () => {
 
 		expect(outcomeOf(moved, "pointerUp", board)).toEqual({
 			kind: "changed",
-			shifts: [
-				{ ...shift, dayOfWeek: 3, startTime: "09:00", endTime: "11:00" },
-				afternoonShift,
-			],
+			shifts: [{ ...shift, dayOfWeek: 3, startTime: "09:00", endTime: "11:00" }, afternoonShift],
 		});
 	});
 
@@ -442,10 +435,7 @@ describe("letting go of a shift", () => {
 	});
 
 	test("a shift cannot be moved into its staff member's class time", () => {
-		const moved = run(
-			{ ...press("mouse"), staffMember: studentWithClass },
-			hoverDay(1, 13),
-		);
+		const moved = run({ ...press("mouse"), staffMember: studentWithClass }, hoverDay(1, 13));
 
 		expect(outcomeOf(moved, "pointerUp", board)).toEqual(classTimeRefusal);
 	});
@@ -469,9 +459,9 @@ describe("letting go of a shift", () => {
 
 		const moved = run(press("mouse"), hoverDay(1, 15));
 
-		expect(
-			outcomeOf(moved, "pointerUp", { ...board, shifts: [shift, bobsShift] }),
-		).toMatchObject({ kind: "changed" });
+		expect(outcomeOf(moved, "pointerUp", { ...board, shifts: [shift, bobsShift] })).toMatchObject({
+			kind: "changed",
+		});
 	});
 });
 
@@ -503,11 +493,13 @@ describe("letting go of a staff member over the grid", () => {
 	});
 
 	test("letting go outside the days places nothing", () => {
-		const outside = run(
-			{ type: "staffDragStart", staffMember: staff },
-			hoverDay(1, 9),
-			{ type: "pointerMove", x: 20, y: 500, day: null, percentY: 50 },
-		);
+		const outside = run({ type: "staffDragStart", staffMember: staff }, hoverDay(1, 9), {
+			type: "pointerMove",
+			x: 20,
+			y: 500,
+			day: null,
+			percentY: 50,
+		});
 
 		expect(outcomeOf(outside, "pointerUp", board)).toEqual({ kind: "nothing" });
 	});
@@ -522,10 +514,7 @@ describe("letting go of a staff member over the grid", () => {
 	});
 
 	test("a staff member cannot be placed over their own shift", () => {
-		const placed = run(
-			{ type: "staffDragStart", staffMember: staff },
-			hoverDay(1, 11.5),
-		);
+		const placed = run({ type: "staffDragStart", staffMember: staff }, hoverDay(1, 11.5));
 
 		expect(outcomeOf(placed, "pointerUp", board)).toEqual(overlapRefusal);
 	});
@@ -552,9 +541,7 @@ describe("letting go of a resize handle", () => {
 	});
 
 	test("cannot grow over the staff member's other shift", () => {
-		expect(outcomeOf(resizedTo("bottom", 15), "pointerUp", board)).toEqual(
-			overlapRefusal,
-		);
+		expect(outcomeOf(resizedTo("bottom", 15), "pointerUp", board)).toEqual(overlapRefusal);
 	});
 });
 
@@ -582,10 +569,24 @@ describe("a pointer that is cancelled", () => {
 		];
 
 		for (const state of held) {
-			expect(transition(state, { type: "pointerCancel" })).toBe(
-				idleInteraction,
-			);
+			expect(transition(state, { type: "pointerCancel" })).toBe(idleInteraction);
 			expect(transition(state, { type: "pointerUp" })).toBe(idleInteraction);
 		}
 	});
+});
+
+test("duplicating keeps the original shift and rejects overlaps with it", () => {
+	const context = { ...board, duplicate: true };
+	const moved = run(press("mouse"), hoverDay(3, 9));
+	expect(outcomeOf(moved, "pointerUp", context)).toMatchObject({
+		kind: "changed",
+		shifts: [
+			shift,
+			afternoonShift,
+			{ _id: newShiftId, dayOfWeek: 3, startTime: "09:00", endTime: "11:00" },
+		],
+	});
+	expect(outcomeOf(run(press("mouse"), hoverDay(1, 10)), "pointerUp", context)).toEqual(
+		overlapRefusal,
+	);
 });

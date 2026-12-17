@@ -7,9 +7,11 @@ import { calculateShiftLayout } from "@/lib/shift-layout-utils";
 import type { DropPreview, Shift } from "@/lib/types";
 import { BlockedTimeOverlay } from "./BlockedTimeOverlay";
 import { ShiftCard } from "./ShiftCard";
-import { formatTimeRange } from "@/lib/date-utils";
+import { QUARTER_HOURS } from "@/lib/people-view";
+import { formatTime, formatTimeRange } from "@/lib/date-utils";
 
 interface DayColumnProps {
+	onSlot?: (day: number, index: number) => void;
 	onOpen: (id: string) => void;
 	dayIndex: number;
 	shifts: Shift[];
@@ -24,6 +26,7 @@ interface DayColumnProps {
 }
 
 export function DayColumn({
+	onSlot,
 	onOpen,
 	dayIndex,
 	shifts,
@@ -53,12 +56,23 @@ export function DayColumn({
 			className="relative border-l border-border"
 		>
 			{timeSlots.map((time, index) => (
-				<div
+				<button
+					type="button"
+					disabled={!onSlot}
+					aria-label={"New shift " + daysOfWeek[dayIndex] + " " + formatTime(time)}
+					onClick={(e) => {
+						const rect = e.currentTarget.getBoundingClientRect();
+
+						const quarter =
+							e.detail === 0 ? 0 : Math.floor(((e.clientY - rect.top) / rect.height) * 4);
+
+						onSlot?.(dayIndex, Math.min(QUARTER_HOURS.length - 2, index * 4 + quarter));
+					}}
 					key={time}
-					className={`relative after:absolute after:inset-x-0 after:top-1/2 after:border-t after:border-dashed after:border-border/60 h-16 border-b border-border last:border-b-0 transition-colors ${
+					className={`block w-full relative after:absolute after:inset-x-0 after:top-1/2 after:border-t after:border-dashed after:border-border/60 h-16 border-b border-border last:border-b-0 transition-colors ${
 						index % 2 === 0 ? "bg-muted/10" : ""
 					} ${
-						dropPreview?.day === dayIndex && dropPreview?.startTime === time
+						dropPreview?.day === dayIndex && dropPreview?.startTime.slice(0, 2) === time.slice(0, 2)
 							? "bg-primary/20"
 							: "hover:bg-muted/30"
 					}`}
@@ -68,9 +82,9 @@ export function DayColumn({
 			{blockedRanges && <BlockedTimeOverlay blockedRanges={blockedRanges} dayIndex={dayIndex} />}
 
 			{dropPreview && dropPreview.day === dayIndex && (
-				<div className="absolute inset-0 pointer-events-none">
+				<div className="absolute inset-0 pointer-events-none z-[45]">
 					<div
-						className={`absolute left-1 right-1 rounded-md border-2 border-dashed border-primary ${dropPreview.color} opacity-50`}
+						className={`absolute left-1 right-1 rounded-md border-2 border-dashed border-primary ${dropPreview.color} bg-surface/90`}
 						style={getShiftPosition(dropPreview.startTime, dropPreview.endTime)}
 					>
 						<div className="p-2">

@@ -29,7 +29,7 @@ export function StaffSidebar({
 	const visible = rows.filter(({ member }) => staffMembers.includes(member));
 
 	return (
-		<div className="space-y-2">
+		<div className="flex min-h-0 flex-col gap-2">
 			<div className="flex items-center justify-between text-xs">
 				<h3 className="font-semibold">Student Staff ({visible.length})</h3>
 				<select
@@ -43,7 +43,7 @@ export function StaffSidebar({
 					<option value="unscheduled">Unscheduled</option>
 				</select>
 			</div>
-			<div className="max-h-[max(16rem,calc(100dvh-18rem))] overflow-y-auto divide-y">
+			<div className="min-h-0 overflow-y-auto overscroll-contain divide-y">
 				{!visible.length && (
 					<output className="text-sm text-muted-foreground">No unscheduled staff</output>
 				)}
