@@ -29,6 +29,7 @@ export function useScheduleDraft({
 	serverShifts: Shift[];
 	saveDraft: ReactMutation<typeof api.schedule.drafts.saveScheduleDraft>;
 }) {
+	const history = useRef<{ semester: string; before: Shift[]; after: Shift[] }[]>([]);
 	const [pending, setPending] = useState<Shift[] | null>(null);
 	const [shown, setShown] = useState({ source: serverShifts, shifts: serverShifts });
 	const unsent = useRef<Parameters<typeof draftArgs> | null>(null);
@@ -78,12 +79,22 @@ export function useScheduleDraft({
 	const shifts = pending ?? shown.shifts;
 
 	const editShifts = (next: Shift[]) => {
-		setPending((current) => {
-			const base = current ?? shown.shifts;
-
-			return summarizeDraft(next, base).total === 0 ? current : next;
-		});
+		if (!summarizeDraft(next, shifts).total) return;
+		history.current = [...history.current.slice(-49), { semester, before: shifts, after: next }];
+		setPending(next);
 	};
 
-	return { shifts, editShifts, isSaving: pending !== null };
+	function undo() {
+		const entry = history.current.at(-1);
+
+		if (!entry || entry.semester !== semester || summarizeDraft(entry.after, shifts).total) return;
+		history.current.pop();
+		setPending(entry.before);
+	}
+
+	function clearHistory() {
+		history.current = [];
+	}
+
+	return { shifts, editShifts, undo, clearHistory, isSaving: pending !== null };
 }

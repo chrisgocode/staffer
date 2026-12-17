@@ -120,9 +120,7 @@ type DraggingInteraction = Extract<
 	{ kind: "draggingNewStaff" | "movingShift" }
 >;
 
-function isDragging(
-	state: ScheduleInteraction,
-): state is DraggingInteraction {
+function isDragging(state: ScheduleInteraction): state is DraggingInteraction {
 	return state.kind === "draggingNewStaff" || state.kind === "movingShift";
 }
 
@@ -172,10 +170,7 @@ function pointerMoved(
 	action: Extract<ScheduleInteractionAction, { type: "pointerMove" }>,
 ): ScheduleInteraction {
 	if (state.kind === "pressingShift") {
-		const travelled = Math.hypot(
-			action.x - state.origin.x,
-			action.y - state.origin.y,
-		);
+		const travelled = Math.hypot(action.x - state.origin.x, action.y - state.origin.y);
 
 		if (travelled <= DRAG_THRESHOLD_PX[state.pointerType]) return state;
 
@@ -243,9 +238,7 @@ export function transition(
 		case "previewClear":
 			return isDragging(state) ? { ...state, preview: null } : state;
 		case "resizeTo":
-			return state.kind === "resizing"
-				? resizeTemp(state, action.percentY)
-				: state;
+			return state.kind === "resizing" ? resizeTemp(state, action.percentY) : state;
 		case "pointerUp":
 		case "pointerCancel":
 			return idleInteraction;
@@ -255,6 +248,7 @@ export function transition(
 }
 
 export interface ReleaseContext {
+	duplicate?: boolean;
 	shifts: Shift[];
 	semesterDates?: SemesterDates;
 	newShiftId: Id<"staffShifts">;
@@ -282,9 +276,7 @@ function refusalOf(
 		context.semesterDates,
 	);
 
-	if (
-		doesShiftConflict(placement.startTime, placement.endTime, classBlockedRanges)
-	) {
+	if (doesShiftConflict(placement.startTime, placement.endTime, classBlockedRanges)) {
 		return { kind: "refused", reason: "Cannot schedule shift during class time" };
 	}
 
@@ -421,6 +413,9 @@ function movedShift(
 		endTime: preview.endTime,
 	};
 
+	if (context.duplicate && state.staffMember)
+		return withNewShift(placement, state.staffMember, context);
+
 	return (
 		refusalOf(placement, state.staffMember, state.shift._id, context) ??
 		withChanges(state.shift._id, placement, context)
@@ -434,8 +429,7 @@ function resizedShift(
 	const { temp } = state;
 
 	return (
-		refusalOf(temp, state.staffMember, temp._id, context) ??
-		withChanges(temp._id, temp, context)
+		refusalOf(temp, state.staffMember, temp._id, context) ?? withChanges(temp._id, temp, context)
 	);
 }
 
@@ -467,8 +461,7 @@ export function gridViewOf(interaction: ScheduleInteraction) {
 	return {
 		dropPreview: isDragging(interaction) ? interaction.preview : null,
 		movingShift: interaction.kind === "movingShift" ? interaction.shift : null,
-		draggingShift:
-			interaction.kind === "resizing" ? interaction.temp._id : null,
+		draggingShift: interaction.kind === "resizing" ? interaction.temp._id : null,
 		tempShift: interaction.kind === "resizing" ? interaction.temp : null,
 	};
 }

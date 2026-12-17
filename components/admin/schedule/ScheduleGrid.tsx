@@ -13,6 +13,7 @@ import { DayColumn } from "./DayColumn";
 import { formatTime } from "@/lib/date-utils";
 
 interface ScheduleGridProps {
+	onSlot?: (day: number, index: number) => void;
 	strip?: ReturnType<typeof useCoverageStrip>;
 	pick?: PickCoverage;
 	onDay?: (day: number) => void;
@@ -29,6 +30,7 @@ interface ScheduleGridProps {
 }
 
 export function ScheduleGrid({
+	onSlot,
 	strip,
 	pick,
 	onDay,
@@ -94,6 +96,7 @@ export function ScheduleGrid({
 
 							{[0, 1, 2, 3, 4].map((dayIndex) => (
 								<DayColumn
+									onSlot={onSlot}
 									onOpen={onOpen}
 									key={dayIndex}
 									dayIndex={dayIndex}
