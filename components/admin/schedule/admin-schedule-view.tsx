@@ -215,10 +215,10 @@ export function StaffScheduleCalendar() {
 	return (
 		<div
 			data-fullscreen={workspace.fullscreen}
-			className="group/editor w-full min-w-0 bg-background md:data-[fullscreen=true]:fixed md:data-[fullscreen=true]:inset-0 md:data-[fullscreen=true]:z-[41] md:data-[fullscreen=true]:overflow-auto md:data-[fullscreen=true]:overscroll-contain"
+			className="group/editor min-h-0 flex-1 w-full min-w-0 bg-background md:data-[fullscreen=true]:fixed md:data-[fullscreen=true]:inset-0 md:data-[fullscreen=true]:z-[41] md:data-[fullscreen=true]:overflow-auto md:data-[fullscreen=true]:overscroll-contain"
 		>
-			<Card className="w-full min-w-0 border-border py-0 max-md:border-0 max-md:bg-transparent max-md:shadow-none">
-				<div className="min-w-0 space-y-4 md:p-4">
+			<Card className="md:has-[[data-week-editor]]:h-full w-full min-w-0 border-border py-0 max-md:border-0 max-md:bg-transparent max-md:shadow-none">
+				<div className="min-w-0 space-y-4 md:p-4 md:has-[[data-week-editor]]:flex md:flex-col md:min-h-0 md:flex-1">
 					<ScheduleHeader
 						selectedSemester={selectedSemester}
 						semesters={semesterNames}
@@ -372,13 +372,14 @@ function DesktopEditor({
 	return (
 		<div
 			className={cn(
-				"hidden min-w-0 gap-4 md:grid",
+				"hidden min-w-0 min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-4 md:grid",
 				!collapsed && "md:grid-cols-[15rem_minmax(0,1fr)]",
 			)}
+			data-week-editor=""
 			{...trackerProps}
 		>
 			{!collapsed && (
-				<aside className="min-w-0 space-y-3">
+				<aside className="flex min-h-0 min-w-0 flex-col gap-3">
 					<StaffSearch value={search} onChange={onSearch} />
 					{noMatch ? <EmptySearch /> : <StaffSidebar {...sidebar} />}
 				</aside>
