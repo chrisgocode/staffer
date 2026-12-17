@@ -189,6 +189,7 @@ test("a scheduler can copy a shift, undo and cancel a drag in fullscreen", async
 		shifts: [{ staffEmail: staff.email, dayOfWeek: 0, startTime: "10:00", endTime: "12:00" }],
 	});
 	await openOwnSchedule(page, semester);
+	await page.getByRole("button", { name: "Schedule options" }).click();
 	await page.getByRole("button", { name: "Enter fullscreen" }).click();
 	const shifts = page.getByTestId(testIds.scheduleShift).filter({ hasText: staff.name });
 	const start = await centerOf(shifts);
@@ -227,20 +228,28 @@ test("the whole week editor fits a laptop screen and later hours scroll inside t
 	await page.setViewportSize({ width: 1470, height: 798 });
 	await openOwnSchedule(page, semester);
 	const week = page.getByRole("region", { name: "Weekly schedule" });
-	await expect(page.getByLabel("Hourly coverage")).toBeVisible();
+	await expect(page.getByLabel("Hourly coverage")).toBeHidden();
+	const options = page.getByRole("button", { name: "Schedule options" });
+	await expect(options).toBeVisible();
 
 	const overflow = () =>
 		page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
 
 	expect(await overflow()).toBe(0);
 	await page.setViewportSize({ width: 1280, height: 680 });
+	await options.click();
+	await page.getByLabel("Show staff").uncheck();
+	await expect(page.getByRole("searchbox")).toBeHidden();
 	await page.getByLabel("Hourly coverage").check();
+	await page.keyboard.press("Escape");
+	await expect(page.getByLabel("Hourly coverage")).toBeHidden();
 	expect(await overflow()).toBe(0);
 	await week.evaluate((element) => {
 		element.scrollTop = element.scrollHeight;
 	});
 	await expect(week.getByText("8:00 PM", { exact: true })).toBeInViewport();
 	await expect(week.getByRole("button", { name: "Friday", exact: true })).toBeInViewport();
+	await page.getByRole("button", { name: "Schedule options" }).click();
 	await page.getByRole("button", { name: "Enter fullscreen" }).click();
 	await expect(week).toBeInViewport({ ratio: 1 });
 });

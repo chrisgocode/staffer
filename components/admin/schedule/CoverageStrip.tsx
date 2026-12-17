@@ -28,25 +28,25 @@ export function CoverageOptions({ strip }: { strip: ReturnType<typeof useCoverag
 	const { enabled, toggle, settings, update } = strip;
 
 	return (
-		<div className="flex flex-wrap items-center gap-3 text-xs">
-			<label className="flex items-center gap-2 py-1">
-				<input type="checkbox" checked={enabled} onChange={(e) => toggle(e.target.checked)} />
+		<div className="grid gap-2 text-sm">
+			<label className="flex items-center gap-3 py-2 cursor-pointer">
+				<input
+					className="size-4 accent-primary"
+					type="checkbox"
+					checked={enabled}
+					onChange={(e) => toggle(e.target.checked)}
+				/>
 				Hourly coverage
 			</label>
-			{!enabled && (
-				<span className="ml-auto hidden xl:inline text-muted-foreground">
-					Alt + drag to copy · Ctrl/⌘ + Z to undo · Esc to cancel
-				</span>
-			)}
 			{enabled && (
 				<>
-					<label>
+					<label className="flex items-center justify-between">
 						Target{" "}
 						<input
 							type="number"
 							min={1}
 							placeholder="Off"
-							className="w-16 rounded-md border bg-surface p-1"
+							className="w-28 rounded-md border bg-surface p-1"
 							value={settings.target || ""}
 							onChange={(e) =>
 								update({ ...settings, target: Math.max(0, Math.floor(Number(e.target.value))) })
@@ -54,10 +54,10 @@ export function CoverageOptions({ strip }: { strip: ReturnType<typeof useCoverag
 						/>
 					</label>
 					{(["start", "end"] as const).map((field) => (
-						<label key={field}>
+						<label key={field} className="flex items-center justify-between">
 							{field === "start" ? "Open" : "Close"}{" "}
 							<select
-								className="rounded-md border bg-surface p-1"
+								className="w-28 rounded-md border bg-surface p-1"
 								value={settings[field]}
 								onChange={(e) => update({ ...settings, [field]: e.target.value })}
 							>
@@ -73,7 +73,7 @@ export function CoverageOptions({ strip }: { strip: ReturnType<typeof useCoverag
 							</select>
 						</label>
 					))}
-					<span className="text-muted-foreground">
+					<span className="text-xs text-muted-foreground">
 						Lowest staff count per hour · Select a count to check availability
 					</span>
 				</>
