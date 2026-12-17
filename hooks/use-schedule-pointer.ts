@@ -15,6 +15,7 @@ interface UseSchedulePointerProps {
 	store: ScheduleInteractionStore;
 	shifts: Shift[];
 	onShiftsChange: (shifts: Shift[]) => void;
+	onStaffTap: (id: string) => void;
 	onShiftTap: (shiftId: Id<"staffShifts">) => void;
 	staffMembers: StaffMember[];
 	semesterDates?: SemesterDates;
@@ -36,6 +37,7 @@ export function useSchedulePointer({
 	store,
 	shifts,
 	onShiftsChange,
+	onStaffTap,
 	onShiftTap,
 	staffMembers,
 	semesterDates,
@@ -43,6 +45,7 @@ export function useSchedulePointer({
 	const { dispatch, getInteraction } = store;
 	const containerRef = useRef<HTMLDivElement>(null);
 	const activePointer = useRef<number | null>(null);
+	const origin = useRef({ x: 0, y: 0 });
 	const tempIdCounter = useRef(0);
 
 	const hold = (e: React.PointerEvent<HTMLElement>) => {
@@ -53,15 +56,13 @@ export function useSchedulePointer({
 
 		e.stopPropagation();
 		e.currentTarget.setPointerCapture(e.pointerId);
+		origin.current = { x: e.clientX, y: e.clientY };
 		activePointer.current = e.pointerId;
 
 		return true;
 	};
 
-	const startStaffDrag = (
-		e: React.PointerEvent<HTMLElement>,
-		staffMember: StaffMember,
-	) => {
+	const startStaffDrag = (e: React.PointerEvent<HTMLElement>, staffMember: StaffMember) => {
 		if (hold(e)) dispatch({ type: "staffDragStart", staffMember });
 	};
 
@@ -81,11 +82,7 @@ export function useSchedulePointer({
 		});
 	};
 
-	const startResize = (
-		e: React.PointerEvent<HTMLElement>,
-		shift: Shift,
-		edge: ResizeEdge,
-	) => {
+	const startResize = (e: React.PointerEvent<HTMLElement>, shift: Shift, edge: ResizeEdge) => {
 		if (!hold(e)) return;
 
 		dispatch({
@@ -125,7 +122,16 @@ export function useSchedulePointer({
 
 		tempIdCounter.current += 1;
 
-		const outcome = outcomeOf(getInteraction(), event, {
+		const state = getInteraction();
+
+		if (
+			event === "pointerUp" &&
+			state.kind === "draggingNewStaff" &&
+			Math.hypot(origin.current.x - e.clientX, origin.current.y - e.clientY) < 5
+		)
+			onStaffTap(state.staffMember._id);
+
+		const outcome = outcomeOf(state, event, {
 			shifts,
 			semesterDates,
 			// oxlint-disable-next-line typescript/no-unsafe-type-assertion
