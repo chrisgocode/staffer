@@ -35,6 +35,7 @@ import { DayLanes } from "./DayLanes";
 import { PeopleView } from "./PeopleView";
 import { ShiftSheet, shiftSheetTarget } from "./ShiftSheet";
 import { StaffFocus, useStaffFocus } from "./StaffFocus";
+import { useSlot, SlotPicker, ResizeStatus } from "./WeekEditing";
 import { StaffSidebar } from "./StaffSidebar";
 
 function useEditedSemester() {
@@ -94,6 +95,8 @@ export function StaffScheduleCalendar() {
 	const {
 		shifts: editedShifts,
 		editShifts: setShifts,
+		undo,
+		clearHistory,
 		isSaving,
 	} = useScheduleDraft({
 		semester: selectedSemester,
@@ -144,6 +147,8 @@ export function StaffScheduleCalendar() {
 		semesterDates,
 	});
 
+	const slot = useSlot(focus.member, shiftSheet.openSheet);
+	useEditingKeys(pointer.cancel, undo, isPublishing);
 	const staffMember = focus.availableFor(interaction.staffMember);
 
 	const blockedRangesOfInteractingStaffMember = useMemo(
@@ -225,8 +230,14 @@ export function StaffScheduleCalendar() {
 						draft={draft}
 						isSaving={isSaving}
 						isPublishing={isPublishing}
-						onPublish={() => void publish()}
-						onDiscard={() => void discard()}
+						onPublish={() => {
+							clearHistory();
+							void publish();
+						}}
+						onDiscard={() => {
+							clearHistory();
+							void discard();
+						}}
 					/>
 
 					{view !== "Week" ? (
@@ -283,6 +294,7 @@ export function StaffScheduleCalendar() {
 								trackerProps={pointer.trackerProps}
 							>
 								<ScheduleGrid
+									onSlot={slot.open}
 									strip={strip}
 									pick={workspace.pickCoverage}
 									onDay={openDay}
@@ -300,8 +312,11 @@ export function StaffScheduleCalendar() {
 				</div>
 			</Card>
 
+			<SlotPicker slot={slot} staff={staffMembers} />
+			<ResizeStatus interaction={interaction} shifts={shifts} />
 			{sheetTarget && sheetStaffMember && (
 				<ShiftSheet
+					initial={slot.initial(shiftSheet.value)}
 					key={shiftSheet.value}
 					shift={sheetTarget.shift}
 					staffMember={sheetStaffMember}
@@ -465,4 +480,37 @@ function ViewPicker({
 			))}
 		</fieldset>
 	);
+}
+
+function useEditingKeys(cancel: () => boolean, undo: () => void, locked: boolean) {
+	useEffect(() => {
+		function key(event: KeyboardEvent) {
+			if (event.key === "Escape" && cancel()) {
+				event.preventDefault();
+
+				return;
+			}
+
+			if (
+				locked ||
+				event.defaultPrevented ||
+				event.shiftKey ||
+				event.key.toLowerCase() !== "z" ||
+				!(event.ctrlKey || event.metaKey)
+			)
+				return;
+
+			if (
+				document.querySelector('[role="dialog"],[role="alertdialog"]') ||
+				document.activeElement?.closest("input,textarea,select,[contenteditable]")
+			)
+				return;
+			event.preventDefault();
+			undo();
+		}
+
+		window.addEventListener("keydown", key);
+
+		return () => window.removeEventListener("keydown", key);
+	}, [cancel, undo, locked]);
 }
