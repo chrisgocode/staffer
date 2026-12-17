@@ -1,14 +1,14 @@
 "use client";
 
+import { useWorkspace, ViewPicker, WorkspaceToolbar } from "./WorkspaceToolbar";
 import { useCoverageStrip } from "./CoverageStrip";
 
-import { Maximize, Minimize } from "lucide-react";
 import { useQuery } from "convex/react";
 import { type ComponentProps, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { undoLabel } from "@/components/ui/sonner";
 import { StaffSearch } from "./StaffSearch";
-import { Button } from "@/components/ui/button";
+
 import { Card } from "@/components/ui/card";
 import { api } from "@/convex/_generated/api";
 import { useDraftActions } from "@/hooks/use-draft-actions";
@@ -17,8 +17,8 @@ import { useSheetUrl } from "@/hooks/use-sheet-url";
 import { useScheduleDraft } from "@/hooks/use-schedule-draft";
 import { useScheduleInteraction } from "@/hooks/use-schedule-interaction";
 import { useSchedulePointer } from "@/hooks/use-schedule-pointer";
-import { formatTime, formatTimeRange } from "@/lib/date-utils";
-import { WEEKDAYS, weeklyComparisons } from "@/lib/people-view";
+import { formatTimeRange } from "@/lib/date-utils";
+import { weeklyComparisons } from "@/lib/people-view";
 import { blockedRangesByWeekday } from "@/lib/schedule-conflict-utils";
 import { summarizeDraft } from "@/lib/schedule-draft";
 import { usePhone } from "@/hooks/use-phone";
@@ -228,6 +228,7 @@ export function StaffScheduleCalendar() {
 						isLocked={isPublishing || isSaving}
 						actions={
 							<WorkspaceToolbar
+								strip={strip}
 								workspace={workspace}
 								collapsed={collapsed}
 								toggle={() => setCollapsed(!collapsed)}
@@ -389,122 +390,6 @@ function DesktopEditor({
 	);
 }
 
-type View = "Week" | "People" | "Day" | "Coverage";
-
-function useWorkspace(phone: boolean) {
-	const [fullscreen, setFullscreen] = useState(false);
-	const [choice, choose] = useState<View>("Week");
-	const view = phone && choice === "Week" ? "People" : choice;
-	const [laneDay, setDay] = useState(0);
-	const [laneFocus, setFocus] = useState<{ day: number; time: string; note: string } | null>(null);
-
-	function setLaneDay(day: number) {
-		setFocus(null);
-		setDay(day);
-	}
-
-	function openDay(day: number) {
-		setLaneDay(day);
-		choose("Day");
-	}
-
-	function pickCoverage(day: number, time: string, count: number) {
-		const when = WEEKDAYS[day] + " at " + formatTime(time);
-		openDay(day);
-		setFocus({
-			day,
-			time,
-			note: count === 0 ? "No one is scheduled " + when : count + " scheduled " + when,
-		});
-	}
-
-	const views: View[] = phone
-		? ["People", "Day", "Coverage"]
-		: ["Week", "Day", "People", "Coverage"];
-
-	return {
-		fullscreen,
-		setFullscreen,
-		view,
-		views,
-		openDay,
-		laneDay,
-		setLaneDay,
-		laneFocus,
-		pickCoverage,
-		change: (next: View) => {
-			setFocus(null);
-			choose(next);
-		},
-	};
-}
-
-function WorkspaceToolbar({
-	workspace,
-	collapsed,
-	toggle,
-}: {
-	workspace: ReturnType<typeof useWorkspace>;
-	collapsed: boolean;
-	toggle: () => void;
-}) {
-	return (
-		<>
-			<ViewPicker workspace={workspace} desktop />
-			{workspace.view === "Week" && (
-				<Button
-					className="hidden md:flex"
-					variant="outline"
-					aria-expanded={!collapsed}
-					onClick={toggle}
-				>
-					{collapsed ? "Show staff" : "Hide staff"}
-				</Button>
-			)}
-			<Button
-				variant="outline"
-				size="icon"
-				className="hidden md:flex shrink-0"
-				aria-label={workspace.fullscreen ? "Exit fullscreen" : "Enter fullscreen"}
-				title={workspace.fullscreen ? "Exit fullscreen (Esc)" : "Enter fullscreen"}
-				onClick={() => workspace.setFullscreen(!workspace.fullscreen)}
-			>
-				{workspace.fullscreen ? <Minimize /> : <Maximize />}
-			</Button>
-		</>
-	);
-}
-
-function ViewPicker({
-	workspace,
-	desktop = false,
-}: {
-	workspace: ReturnType<typeof useWorkspace>;
-	desktop?: boolean;
-}) {
-	return (
-		<fieldset
-			aria-label="Editor view"
-			className={cn(
-				"w-full grid-flow-col auto-cols-fr gap-1 rounded-lg bg-muted p-1 md:w-auto",
-				desktop ? "hidden md:grid" : "grid sticky top-14 z-10 md:hidden",
-			)}
-		>
-			{workspace.views.map((view) => (
-				<button
-					key={view}
-					type="button"
-					aria-pressed={workspace.view === view}
-					onClick={() => workspace.change(view)}
-					className="min-h-11 md:min-h-9 rounded-md px-2 text-sm font-medium text-muted-foreground aria-pressed:text-foreground aria-pressed:bg-surface aria-pressed:shadow-sm"
-				>
-					{view}
-				</button>
-			))}
-		</fieldset>
-	);
-}
-
 function useEditingKeys(
 	cancel: () => boolean,
 	undo: () => void,
@@ -513,12 +398,18 @@ function useEditingKeys(
 ) {
 	useEffect(() => {
 		function key(event: KeyboardEvent) {
+			if (event.key === "Escape" && cancel()) {
+				event.preventDefault();
+
+				return;
+			}
+
 			if (
 				event.key === "Escape" &&
 				!event.defaultPrevented &&
 				!document.querySelector('[role="dialog"],[role="alertdialog"],[role="listbox"]')
 			) {
-				if (!cancel()) setFullscreen(false);
+				setFullscreen(false);
 				event.preventDefault();
 
 				return;

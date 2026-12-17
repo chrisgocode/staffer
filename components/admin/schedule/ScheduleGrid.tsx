@@ -1,9 +1,4 @@
-import {
-	CoverageStrip,
-	CoverageOptions,
-	type useCoverageStrip,
-	type PickCoverage,
-} from "./CoverageStrip";
+import { CoverageStrip, type useCoverageStrip, type PickCoverage } from "./CoverageStrip";
 import type { Id } from "@/convex/_generated/dataModel";
 import type { BlockedTimeRange } from "@/lib/schedule-conflict-utils";
 import type { ResizeEdge } from "@/lib/schedule-interaction";
@@ -46,8 +41,7 @@ export function ScheduleGrid({
 	onResizePointerDown,
 }: ScheduleGridProps) {
 	return (
-		<div className="flex min-h-0 min-w-0 flex-col gap-1">
-			{strip && <CoverageOptions strip={strip} />}
+		<div className="flex min-h-0 min-w-0 flex-col">
 			{
 				// oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
 				<section
