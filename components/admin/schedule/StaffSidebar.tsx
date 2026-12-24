@@ -1,9 +1,8 @@
 import { StaffFocus } from "./StaffFocus";
-import { useContext,useState } from "react";
+import { useContext, useState } from "react";
 import { rosterHours } from "@/lib/people-view";
 import { GripVertical, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { testIds } from "@/lib/test-ids";
 import type { Shift, StaffMember } from "@/lib/types";
 
 interface StaffSidebarProps {
@@ -11,7 +10,6 @@ interface StaffSidebarProps {
 	roster: StaffMember[];
 	staffMembers: StaffMember[];
 	shifts: Shift[];
-	onPointerDown: (e: React.PointerEvent<HTMLElement>, staff: StaffMember) => void;
 	onAddShift: (staff: StaffMember) => void;
 }
 
@@ -20,7 +18,6 @@ export function StaffSidebar({
 	comparisons,
 	staffMembers,
 	shifts,
-	onPointerDown,
 	onAddShift,
 }: StaffSidebarProps) {
 	const focus = useContext(StaffFocus);
@@ -51,8 +48,6 @@ export function StaffSidebar({
 					return (
 						<div
 							key={staff._id}
-							data-testid={testIds.staffMember}
-
 							title={comparisons.get(staff._id) ?? staff.name}
 							className="flex touch-none select-none items-center gap-1 rounded-md py-1 cursor-grab active:cursor-grabbing hover:bg-muted"
 						>
@@ -60,10 +55,8 @@ export function StaffSidebar({
 								type="button"
 								aria-pressed={focus?.member?._id === staff._id}
 								aria-label={"Highlight " + staff.name}
-								onPointerDown={(e) => onPointerDown(e, staff)}
-								onClick={(e) => {
-									if (e.detail === 0) focus?.select(staff._id);
-								}}
+								data-roster-id={staff._id}
+								onClick={() => focus?.select(staff._id)}
 								className="flex items-center gap-1 min-w-0 flex-1 h-11 cursor-grab rounded-md px-1 aria-pressed:bg-primary/10 aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-primary"
 							>
 								<GripVertical className="size-4 text-muted-foreground" />
@@ -90,7 +83,6 @@ export function StaffSidebar({
 								size="icon"
 								className="size-11 shrink-0"
 								aria-label={`Add a shift for ${staff.name}`}
-								onPointerDown={(e) => e.stopPropagation()}
 								onClick={() => onAddShift(staff)}
 							>
 								<Plus className="size-4" />

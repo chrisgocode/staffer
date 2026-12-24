@@ -5,11 +5,11 @@ import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StaffSearch } from "./StaffSearch";
 import { Card } from "@/components/ui/card";
-import { useRef } from "react";
 import { ScheduleHeader } from "./ScheduleHeader";
-import { ScheduleGrid } from "./ScheduleGrid";
 import { cn } from "@/lib/utils";
 import { WEEKDAYS } from "@/lib/people-view";
+import { formatTime } from "@/lib/date-utils";
+import { daysOfWeek, timeSlots } from "@/lib/schedule-utils";
 import type { ScheduleEditorView } from "@/lib/schedule-editor-view";
 
 type PlaceholderView = Exclude<ScheduleEditorView, { status: "ready" }>;
@@ -28,12 +28,10 @@ export function ScheduleEditorPlaceholder({ view }: { view: PlaceholderView }) {
 }
 
 export function EditorSkeleton() {
-	const containerRef = useRef<HTMLDivElement>(null);
-
 	return (
-		<LoadingRegion className="w-full min-w-0 bg-background">
-			<Card className="w-full min-w-0 border-border py-0 max-md:border-0 max-md:bg-transparent max-md:shadow-none">
-				<div className="min-w-0 space-y-4 md:p-4">
+		<LoadingRegion className="min-h-0 w-full min-w-0 flex-1 bg-background">
+			<Card className="md:has-[[data-week-editor]]:h-full w-full min-w-0 border-border py-0 max-md:border-0 max-md:bg-transparent max-md:shadow-none">
+				<div className="min-w-0 space-y-4 md:flex md:min-h-0 md:flex-1 md:flex-col md:p-4">
 					<ScheduleHeader
 						selectedSemester=""
 						semesters={[]}
@@ -70,7 +68,10 @@ export function EditorSkeleton() {
 									</header>
 									<div className="mx-4 mt-2 grid grid-cols-5 gap-1">
 										{WEEKDAYS.map((day) => (
-											<div key={day} className="grid h-11 justify-items-center rounded-md bg-muted py-1 text-xs text-muted-foreground">
+											<div
+												key={day}
+												className="grid h-11 justify-items-center rounded-md bg-muted py-1 text-xs text-muted-foreground"
+											>
 												{day}
 												<Skeleton className="h-3 w-6" />
 											</div>
@@ -86,38 +87,44 @@ export function EditorSkeleton() {
 							</li>
 						</ul>
 					</div>
-					<div className="hidden items-center gap-3 md:flex">
-						<div className="w-64"><StaffSearch value="" /></div>
-						<Button variant="outline">Hide staff</Button>
-					</div>
-					<div className="hidden min-w-0 grid-cols-1 gap-4 md:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
-						<div className="space-y-2">
-							<h3 className="mb-3 text-sm font-semibold">Student Staff</h3>
-							<div className="pr-2">
-								<div className="flex items-center gap-2 rounded-lg border p-3">
-									<Skeleton className="size-4" />
-									<div className="grow">
-										<Skeleton className="h-5 w-4/5" />
-										<Skeleton className="h-4 w-1/2" />
-									</div>
-									<Skeleton className="size-9" />
-								</div>
-							</div>
+					<div
+						data-week-editor=""
+						className="hidden min-h-0 min-w-0 flex-1 grid-cols-[15rem_minmax(0,1fr)] grid-rows-[minmax(0,1fr)] gap-4 md:grid"
+					>
+						<div className="space-y-3">
+							<StaffSearch value="" />
+							<h3 className="text-xs font-semibold">Student Staff</h3>
+							{WEEKDAYS.map((row) => (
+								<Skeleton key={row} className="h-11 w-full" />
+							))}
 						</div>
-						<ScheduleGrid onOpen={() => undefined}
-							containerRef={containerRef}
-							shifts={[]}
-							dropPreview={null}
-							movingShift={null}
-							draggingShift={null}
-							tempShift={null}
-							blockedRanges={null}
-							onShiftPointerDown={() => undefined}
-							onResizePointerDown={() => undefined}
-						/>
+						<CalendarSkeleton />
 					</div>
 				</div>
 			</Card>
 		</LoadingRegion>
+	);
+}
+
+export function CalendarSkeleton() {
+	return (
+		<div aria-hidden className="min-h-0 flex-1 overflow-hidden rounded-lg border bg-surface">
+			<div className="grid grid-cols-[4.75rem_repeat(5,1fr)] border-b bg-muted text-center text-sm font-semibold">
+				<span />
+				{daysOfWeek.map((day) => (
+					<span key={day} className="border-l py-3">
+						{day}
+					</span>
+				))}
+			</div>
+			{timeSlots.map((time) => (
+				<div
+					key={time}
+					className="h-16 border-b px-2 text-right text-xs leading-5 text-muted-foreground"
+				>
+					<span className="block w-15">{formatTime(time)}</span>
+				</div>
+			))}
+		</div>
 	);
 }

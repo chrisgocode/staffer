@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useWorkspace, ViewPicker, WorkspaceToolbar } from "./WorkspaceToolbar";
 import { useCoverageStrip } from "./CoverageStrip";
 
@@ -15,29 +16,38 @@ import { useDraftActions } from "@/hooks/use-draft-actions";
 import { useScheduleData } from "@/hooks/use-schedule-data";
 import { useSheetUrl } from "@/hooks/use-sheet-url";
 import { useScheduleDraft } from "@/hooks/use-schedule-draft";
-import { useScheduleInteraction } from "@/hooks/use-schedule-interaction";
-import { useSchedulePointer } from "@/hooks/use-schedule-pointer";
 import { formatTimeRange } from "@/lib/date-utils";
 import { weeklyComparisons } from "@/lib/people-view";
-import { blockedRangesByWeekday } from "@/lib/schedule-conflict-utils";
 import { summarizeDraft } from "@/lib/schedule-draft";
 import { usePhone } from "@/hooks/use-phone";
 import { createStaffSearch } from "@/lib/staff-search";
 import { scheduleEditorView } from "@/lib/schedule-editor-view";
-import { gridViewOf } from "@/lib/schedule-interaction";
 import type { Shift, StaffMember } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { CoverageHeat } from "./CoverageHeat";
 import { DraftBar } from "./DraftBar";
-import { ScheduleEditorPlaceholder } from "./ScheduleEditorPlaceholder";
-import { ScheduleGrid } from "./ScheduleGrid";
+import { CalendarSkeleton, ScheduleEditorPlaceholder } from "./ScheduleEditorPlaceholder";
 import { ScheduleHeader } from "./ScheduleHeader";
 import { DayLanes } from "./DayLanes";
 import { PeopleView } from "./PeopleView";
 import { ShiftSheet, shiftSheetTarget } from "./ShiftSheet";
 import { StaffFocus, useStaffFocus } from "./StaffFocus";
-import { useSlot, SlotPicker, ResizeStatus } from "./WeekEditing";
+import { useSlot, SlotPicker } from "./WeekEditing";
 import { StaffSidebar } from "./StaffSidebar";
+
+const CalendarWeek = dynamic(() => import("./CalendarWeek"), {
+	ssr: false,
+	loading: () => <CalendarSkeleton />,
+});
+
+const CalendarDay = dynamic(() => import("./CalendarDay"), {
+	ssr: false,
+	loading: () => (
+		<div data-week-editor="" className="flex min-h-0 flex-1 flex-col">
+			<CalendarSkeleton />
+		</div>
+	),
+});
 
 function useEditedSemester() {
 	const semesterData = useQuery(api.schedule.schedule.listSemesters);
@@ -63,14 +73,19 @@ export function StaffScheduleCalendar() {
 
 	const { semesterData, semesterNames, selectedSemester, setChosenSemester } = useEditedSemester();
 
-	const [raisedShiftId, setRaisedShiftId] = useState<string | null>(null);
-
 	const shiftSheet = useSheetUrl("shift");
 
 	const workspace = useWorkspace(phone);
 	const strip = useCoverageStrip();
 	const { view, openDay, laneDay, setLaneDay, laneFocus } = workspace;
-	const semesterDates = semesterData?.semesters.find((item) => item.semester === selectedSemester);
+
+	const semester = useMemo(
+		() => ({
+			name: selectedSemester,
+			dates: semesterData?.semesters.find((item) => item.semester === selectedSemester),
+		}),
+		[semesterData, selectedSemester],
+	);
 
 	const {
 		scheduleData,
@@ -94,7 +109,7 @@ export function StaffScheduleCalendar() {
 	});
 
 	const {
-		shifts: editedShifts,
+		shifts,
 		editShifts: setShifts,
 		undo,
 		clearHistory,
@@ -105,15 +120,9 @@ export function StaffScheduleCalendar() {
 		saveDraft,
 	});
 
-	const shifts = useMemo(() => {
-		const maxZ = Math.max(0, ...editedShifts.map((s) => s.zIndex));
-
-		return editedShifts.map((s) => (s._id === raisedShiftId ? { ...s, zIndex: maxZ + 1 } : s));
-	}, [editedShifts, raisedShiftId]);
-
 	const comparisons = useMemo(
-		() => weeklyComparisons(staffMembers, editedShifts),
-		[staffMembers, editedShifts],
+		() => weeklyComparisons(staffMembers, shifts),
+		[staffMembers, shifts],
 	);
 
 	const { isPublishing, publish, discard } = useDraftActions({
@@ -122,45 +131,15 @@ export function StaffScheduleCalendar() {
 		discardDraft,
 	});
 
-	const store = useScheduleInteraction();
-	const { interaction } = store;
-
 	const latest = useRef({ shifts, setShifts });
 
 	useEffect(() => {
 		latest.current = { shifts, setShifts };
 	}, [shifts, setShifts]);
 
-	const handleShiftTap = (shiftId: string) => {
-		setRaisedShiftId(shiftId);
-		shiftSheet.openSheet(shiftId);
-	};
-
 	const focus = useStaffFocus(staffMembers);
-
-	const pointer = useSchedulePointer({
-		store,
-		shifts,
-		onShiftsChange: setShifts,
-		onShiftTap: handleShiftTap,
-		onStaffTap: focus.select,
-		staffMembers,
-		semesterDates,
-	});
-
 	const slot = useSlot(focus.member, shiftSheet.openSheet);
-	useEditingKeys(pointer.cancel, undo, isPublishing, workspace.setFullscreen);
-	const staffMember = focus.availableFor(interaction.staffMember);
-
-	const blockedRangesOfInteractingStaffMember = useMemo(
-		() =>
-			staffMember &&
-			blockedRangesByWeekday(staffMember, {
-				name: selectedSemester,
-				dates: semesterDates,
-			}),
-		[staffMember, selectedSemester, semesterDates],
-	);
+	useEditingKeys(undo, isPublishing, workspace.setFullscreen);
 
 	const handleDeleteShift = (shift: Shift) => {
 		setShifts(shifts.filter((s) => s._id !== shift._id));
@@ -251,7 +230,7 @@ export function StaffScheduleCalendar() {
 					/>
 
 					{view !== "Week" ? (
-						<div className="space-y-4">
+						<div className="space-y-4 md:has-[[data-week-editor]]:flex md:has-[[data-week-editor]]:min-h-0 md:has-[[data-week-editor]]:flex-1 md:has-[[data-week-editor]]:flex-col">
 							<ViewPicker workspace={workspace} />
 							{view === "People" && (
 								<>
@@ -273,17 +252,18 @@ export function StaffScheduleCalendar() {
 								<CoverageHeat shifts={shifts} onPick={workspace.pickCoverage} />
 							)}
 							{view === "Day" && (
-								<DayLanes
+								<DayView
 									day={laneDay}
 									onDayChange={setLaneDay}
 									staffMembers={staffMembers}
 									shifts={shifts}
-									semester={{ name: selectedSemester, dates: semesterDates }}
-									// oxlint-disable-next-line typescript/no-unsafe-type-assertion
-									newShiftId={() => `temp-lane-${Date.now()}` as Shift["_id"]}
+									semester={semester}
 									onChange={setShifts}
 									onOpenShift={(shift) => shiftSheet.openSheet(shift._id)}
 									onAddShift={(member) => shiftSheet.openSheet(`new:${member._id}`)}
+									onSlot={(member, index, end = index + 4) =>
+										slot.pick(member, { day: laneDay, index, end })
+									}
 									focus={laneFocus}
 								/>
 							)}
@@ -299,22 +279,18 @@ export function StaffScheduleCalendar() {
 								noMatch={noMatch}
 								staffMembers={matches}
 								shifts={shifts}
-								onPointerDown={pointer.startStaffDrag}
 								onAddShift={(member) => shiftSheet.openSheet(`new:${member._id}`)}
-								trackerProps={pointer.trackerProps}
 							>
-								<ScheduleGrid
+								<CalendarWeek
+									staff={staffMembers}
+									shifts={shifts}
+									semester={semester}
+									onChange={setShifts}
 									onSlot={slot.open}
+									onOpen={shiftSheet.openSheet}
+									onDay={openDay}
 									strip={strip}
 									pick={workspace.pickCoverage}
-									onDay={openDay}
-									onOpen={handleShiftTap}
-									shifts={shifts}
-									{...gridViewOf(interaction)}
-									blockedRanges={blockedRangesOfInteractingStaffMember}
-									containerRef={pointer.containerRef}
-									onShiftPointerDown={pointer.startShiftPress}
-									onResizePointerDown={pointer.startResize}
 								/>
 							</DesktopEditor>
 						</StaffFocus.Provider>
@@ -323,14 +299,13 @@ export function StaffScheduleCalendar() {
 			</Card>
 
 			<SlotPicker slot={slot} staff={staffMembers} />
-			<ResizeStatus interaction={interaction} shifts={shifts} />
 			{sheetTarget && sheetStaffMember && (
 				<ShiftSheet
 					initial={slot.initial(shiftSheet.value)}
 					key={shiftSheet.value}
 					shift={sheetTarget.shift}
 					staffMember={sheetStaffMember}
-					semester={{ name: selectedSemester, dates: semesterDates }}
+					semester={semester}
 					shifts={shifts}
 					onSave={handleSaveShift}
 					onDelete={handleDeleteShift}
@@ -350,6 +325,38 @@ function useStaffSearch(staffMembers: StaffMember[]) {
 	return { search, setSearch, matches, noMatch };
 }
 
+function DayView({
+	onSlot,
+	...lanes
+}: Omit<ComponentProps<typeof DayLanes>, "newShiftId"> & {
+	onSlot: (member: StaffMember, index: number, end?: number) => void;
+}) {
+	const phone = usePhone();
+
+	if (!phone)
+		return (
+			<CalendarDay
+				{...lanes}
+				staff={lanes.staffMembers}
+				focus={lanes.focus ?? null}
+				onOpen={(id) => {
+					const shift = lanes.shifts.find((s) => s._id === id);
+
+					if (shift) lanes.onOpenShift(shift);
+				}}
+				onSlot={onSlot}
+			/>
+		);
+
+	return (
+		<DayLanes
+			{...lanes}
+			// oxlint-disable-next-line typescript/no-unsafe-type-assertion
+			newShiftId={() => `temp-lane-${Date.now()}` as Shift["_id"]}
+		/>
+	);
+}
+
 function EmptySearch() {
 	return <output className="p-3 text-sm text-muted-foreground">No matching staff</output>;
 }
@@ -360,7 +367,6 @@ function DesktopEditor({
 	onSearch,
 	noMatch,
 	children,
-	trackerProps,
 	...sidebar
 }: ComponentProps<typeof StaffSidebar> & {
 	collapsed: boolean;
@@ -368,7 +374,6 @@ function DesktopEditor({
 	onSearch: (query: string) => void;
 	noMatch: boolean;
 	children: ReactNode;
-	trackerProps: ReturnType<typeof useSchedulePointer>["trackerProps"];
 }) {
 	return (
 		<div
@@ -377,7 +382,6 @@ function DesktopEditor({
 				!collapsed && "md:grid-cols-[15rem_minmax(0,1fr)]",
 			)}
 			data-week-editor=""
-			{...trackerProps}
 		>
 			{!collapsed && (
 				<aside className="flex min-h-0 min-w-0 flex-col gap-3">
@@ -391,19 +395,12 @@ function DesktopEditor({
 }
 
 function useEditingKeys(
-	cancel: () => boolean,
 	undo: () => void,
 	locked: boolean,
 	setFullscreen: (active: boolean) => void,
 ) {
 	useEffect(() => {
 		function key(event: KeyboardEvent) {
-			if (event.key === "Escape" && cancel()) {
-				event.preventDefault();
-
-				return;
-			}
-
 			if (
 				event.key === "Escape" &&
 				!event.defaultPrevented &&
@@ -436,5 +433,5 @@ function useEditingKeys(
 		window.addEventListener("keydown", key);
 
 		return () => window.removeEventListener("keydown", key);
-	}, [cancel, undo, locked, setFullscreen]);
+	}, [undo, locked, setFullscreen]);
 }

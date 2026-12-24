@@ -1,4 +1,4 @@
-import { testIds } from "../lib/test-ids";
+import type { Page } from "@playwright/test";
 import { seedSemester, seedStaffSchedule } from "./convex";
 import { expect, test } from "./fixtures";
 import {
@@ -11,64 +11,85 @@ import {
 	touchTap,
 } from "./flows";
 
-const MINIMUM_HANDLE_SIZE = 24;
+const LONG_PRESS_MS = 400;
 
 test.use({ hasTouch: true, viewport: { width: 1280, height: 1400 } });
 
 test.skip(({ isMobile }) => isMobile, "the week grid editor is a desktop layout");
 
+function shiftOf(page: Page, name: string, times = "") {
+	return page
+		.getByRole("region", { name: /^(Weekly|Day) schedule$/ })
+		.getByRole("button", { name: `${name}, ${times}` });
+}
+
+async function bottomEdgeOf(shift: ReturnType<typeof shiftOf>) {
+	const box = await shift.boundingBox();
+
+	if (!box) throw new Error("the shift has no box on screen");
+
+	return { x: box.x + box.width / 2, y: box.y + box.height - 3, height: box.height };
+}
+
+test("a scheduler draws a shift for the selected student and publishes it", async ({ signIn }) => {
+	const { page, email } = await signIn("admin");
+	const staff = await signIn("student");
+	const semester = await seedSemester(email);
+	await openOwnSchedule(page, semester);
+	await page.getByRole("button", { name: "Highlight " + staff.name }).click();
+	await mouseDrag(page, await gridPoint(page, "Monday", 9), await gridPoint(page, "Monday", 11));
+	const drawn = shiftOf(page, staff.name, "9:00 AM – 11:15 AM");
+	await expect(drawn).toBeVisible();
+	await page.getByRole("button", { name: "Publish", exact: true }).click();
+	await expect(page.getByText("Schedule published", { exact: true })).toBeVisible();
+	await openOwnSchedule(page, semester);
+	await expect(drawn).toBeVisible();
+});
+
+test("drawing with nobody selected asks which student works those times", async ({ signIn }) => {
+	const { page, email } = await signIn("admin");
+	const staff = await signIn("student");
+	await openOwnSchedule(page, await seedSemester(email));
+	await mouseDrag(page, await gridPoint(page, "Monday", 9), await gridPoint(page, "Monday", 11));
+	const dialog = page.getByRole("dialog");
+	await expect(dialog).toContainText("Monday · 9:00 AM – 11:15 AM");
+	await dialog.getByRole("button", { name: staff.name }).click();
+	await expect(dialog.getByLabel("Start")).toHaveValue("09:00");
+	await expect(dialog.getByLabel("End")).toHaveValue("11:15");
+});
+
 test("an admin places a staff member by touch, resizes the shift and deletes it from its details", async ({
 	signIn,
 }) => {
-	const admin = await signIn("admin");
+	const { page, email } = await signIn("admin");
 	const staff = await signIn("student");
-	const semester = await seedSemester(admin.email);
-	await openOwnSchedule(admin.page, semester);
-
-	const { page } = admin;
-
-	const shift = page.getByTestId(testIds.scheduleShift).filter({ hasText: staff.name });
-
-	const member = page.getByTestId(testIds.staffMember).filter({ hasText: staff.name });
+	await openOwnSchedule(page, await seedSemester(email));
+	const member = page.getByRole("button", { name: "Highlight " + staff.name });
 	await member.scrollIntoViewIfNeeded();
-
-	await expect(async () => {
-		await touchDrag(page, await centerOf(member), await gridPoint(page, "Wednesday", 10));
-
-		await expect(shift).toHaveCount(1, { timeout: 2000 });
-	}).toPass();
-
+	await touchDrag(page, await centerOf(member), await gridPoint(page, "Wednesday", 10));
+	await expect(shiftOf(page, staff.name, "10:00 AM – 11:00 AM")).toBeVisible();
 	await expect(page.getByText(/^Edited by/)).toBeVisible();
 
-	await expectShiftTimes(page, shift, { start: "10:00 AM", end: "11:00 AM" });
+	const shift = shiftOf(page, staff.name);
+	const placed = await centerOf(shift);
 
-	const endHandle = shift.getByTestId(testIds.shiftResizeEnd);
-	const handleBox = await endHandle.boundingBox();
+	const hour =
+		(await gridPoint(page, "Wednesday", 11)).y - (await gridPoint(page, "Wednesday", 10)).y;
 
-	expect(handleBox?.height).toBeGreaterThanOrEqual(MINIMUM_HANDLE_SIZE);
+	await touchDrag(page, placed, { x: placed.x, y: placed.y + hour }, LONG_PRESS_MS);
+	await expect(shiftOf(page, staff.name, "11:00 AM – 12:00 PM")).toBeVisible();
 
-	await touchDrag(page, await centerOf(endHandle), await gridPoint(page, "Wednesday", 12));
-
-	await expectShiftTimes(page, shift, { start: "10:00 AM", end: "12:00 PM" });
-
-	await touchDrag(
-		page,
-		await centerOf(shift.getByTestId(testIds.shiftResizeStart)),
-		await gridPoint(page, "Wednesday", 9),
-	);
-
-	await expectShiftTimes(page, shift, { start: "9:00 AM", end: "12:00 PM" });
+	const held = await centerOf(shift);
+	await touchDrag(page, held, held, LONG_PRESS_MS);
+	const edge = await bottomEdgeOf(shift);
+	await touchDrag(page, edge, { x: edge.x, y: edge.y + hour });
+	await expect(shiftOf(page, staff.name, "11:00 AM – 1:00 PM")).toBeVisible();
 
 	await touchTap(page, await centerOf(shift));
-
 	const details = page.getByRole("dialog", { name: `${staff.name}'s shift` });
-
 	await details.getByRole("button", { name: "Delete shift" }).click();
-
 	await expect(shift).toHaveCount(0);
-
 	await page.getByRole("button", { name: "Undo" }).click();
-
 	await expect(shift).toHaveCount(1);
 });
 
@@ -101,40 +122,43 @@ test("the open semester stays selected when another semester becomes the default
 	await expect(picker).toHaveText(semester);
 });
 
-test("an admin moves a shift to another day with the mouse", async ({ signIn }) => {
-	const admin = await signIn("admin");
+test("an admin moves and resizes a shift with the mouse and sees the student's week total", async ({
+	signIn,
+}) => {
+	const { page, email } = await signIn("admin");
 	const staff = await signIn("student");
-	const semester = await seedSemester(admin.email);
-
-	await seedStaffSchedule(admin.email, {
+	const semester = await seedSemester(email);
+	await seedStaffSchedule(email, {
 		shifts: [
-			{
-				staffEmail: staff.email,
-				dayOfWeek: 0,
-				startTime: "10:00",
-				endTime: "12:00",
-			},
+			{ staffEmail: staff.email, dayOfWeek: 0, startTime: "10:00", endTime: "12:00" },
+			{ staffEmail: staff.email, dayOfWeek: 1, startTime: "14:00", endTime: "16:00" },
 		],
 	});
-
-	await openOwnSchedule(admin.page, semester);
-
-	const { page } = admin;
-
-	const shift = page.getByTestId(testIds.scheduleShift).filter({ hasText: staff.name });
-
-	await expectShiftTimes(page, shift, { start: "10:00 AM", end: "12:00 PM" });
-
-	await mouseDrag(page, await centerOf(shift), await gridPoint(page, "Thursday", 14));
-
-	await expectShiftTimes(
+	await openOwnSchedule(page, semester);
+	await mouseDrag(
 		page,
-		page
-			.getByRole("region", { name: "Thursday" })
-			.getByTestId(testIds.scheduleShift)
-			.filter({ hasText: staff.name }),
-		{ start: "2:00 PM", end: "4:00 PM" },
+		await centerOf(shiftOf(page, staff.name, "10:00 AM – 12:00 PM")),
+		await gridPoint(page, "Tuesday", 14),
 	);
+	await expect(page.getByText(`Overlaps ${staff.name}'s shift 2:00 PM – 4:00 PM`)).toBeVisible();
+	await expect(shiftOf(page, staff.name)).toHaveCount(2);
+
+	await mouseDrag(
+		page,
+		await centerOf(shiftOf(page, staff.name, "10:00 AM – 12:00 PM")),
+		await gridPoint(page, "Thursday", 17),
+	);
+	const moved = shiftOf(page, staff.name, "4:00 PM – 6:00 PM");
+	await expect(moved).toBeVisible();
+	const { x, y, height } = await bottomEdgeOf(moved);
+	expect(x).toBeCloseTo((await gridPoint(page, "Thursday", 17)).x, -1);
+
+	await page.mouse.move(x, y);
+	await page.mouse.down();
+	await page.mouse.move(x, y + height / 2, { steps: 8 });
+	await expect(page.getByText("4:00 PM – 7:00 PM · 3 h · 5 h this week")).toBeVisible();
+	await page.mouse.up();
+	await expect(shiftOf(page, staff.name, "4:00 PM – 7:00 PM")).toBeVisible();
 });
 
 test("an admin adds a shift from the staff list with the keyboard", async ({ signIn }) => {
@@ -154,11 +178,57 @@ test("an admin adds a shift from the staff list with the keyboard", async ({ sig
 	await sheet.getByRole("button", { name: "Add shift" }).press("Enter");
 
 	await expect(sheet).toBeHidden();
-	await expectShiftTimes(
-		page,
-		page.getByTestId(testIds.scheduleShift).filter({ hasText: staff.name }),
-		{ start: "10:00 AM", end: "12:00 PM" },
-	);
+	await expectShiftTimes(page, shiftOf(page, staff.name), { start: "10:00 AM", end: "12:00 PM" });
+});
+
+test("a shift being dragged survives another shift arriving in the draft", async ({ signIn }) => {
+	const { page, email } = await signIn("admin");
+	const first = await signIn("student");
+	const second = await signIn("student");
+	const semester = await seedSemester(email);
+
+	const firstShift = {
+		staffEmail: first.email,
+		dayOfWeek: 0,
+		startTime: "10:00",
+		endTime: "12:00",
+	};
+
+	await seedStaffSchedule(email, { shifts: [firstShift] });
+	await openOwnSchedule(page, semester);
+	const from = await centerOf(shiftOf(page, first.name));
+	const to = await gridPoint(page, "Thursday", 15);
+	await page.mouse.move(from.x, from.y);
+	await page.mouse.down();
+	await page.mouse.move(to.x, to.y, { steps: 8 });
+	await seedStaffSchedule(email, {
+		shifts: [
+			firstShift,
+			{ staffEmail: second.email, dayOfWeek: 4, startTime: "13:00", endTime: "15:00" },
+		],
+	});
+	await expect(page.getByRole("button", { name: `Highlight ${second.name}` })).toContainText("2h");
+	await page.mouse.up();
+	await expect(shiftOf(page, first.name, "2:00 PM – 4:00 PM")).toBeVisible();
+	await expect(shiftOf(page, first.name)).toHaveCount(1);
+	await expect(shiftOf(page, second.name)).toHaveCount(1);
+});
+
+test("keyboard users read a shift's details and open it", async ({ signIn }) => {
+	const { page, email } = await signIn("admin");
+	const staff = await signIn("student");
+	const semester = await seedSemester(email);
+	await seedStaffSchedule(email, {
+		shifts: [{ staffEmail: staff.email, dayOfWeek: 0, startTime: "10:00", endTime: "12:00" }],
+	});
+	await openOwnSchedule(page, semester);
+	await expect(page.getByRole("columnheader", { name: "Friday", exact: true })).toBeVisible();
+	await page.getByRole("button", { name: "Friday", exact: true }).focus();
+	await page.keyboard.press("Tab");
+	await expect(shiftOf(page, staff.name)).toBeFocused();
+	await expect(page.getByRole("tooltip")).toContainText("10:00 AM – 12:00 PM · 2 h");
+	await page.keyboard.press("Enter");
+	await expect(page.getByRole("dialog", { name: `${staff.name}'s shift` })).toBeVisible();
 });
 
 test("a scheduler can highlight a student and inspect Friday without losing the selection", async ({
@@ -191,9 +261,10 @@ test("a scheduler can copy a shift, undo and cancel a drag in fullscreen", async
 	await openOwnSchedule(page, semester);
 	await page.getByRole("button", { name: "Schedule options" }).click();
 	await page.getByRole("button", { name: "Enter fullscreen" }).click();
-	const shifts = page.getByTestId(testIds.scheduleShift).filter({ hasText: staff.name });
+	const shifts = shiftOf(page, staff.name);
+	const status = page.getByText(/h this week$/);
 	const start = await centerOf(shifts);
-	const destination = await gridPoint(page, "Tuesday", 11);
+	const destination = await gridPoint(page, "Tuesday", 12);
 	await page.keyboard.down("Alt");
 	await mouseDrag(page, start, destination);
 	await page.keyboard.up("Alt");
@@ -204,20 +275,76 @@ test("a scheduler can copy a shift, undo and cancel a drag in fullscreen", async
 	await page.mouse.move(from.x, from.y);
 	await page.mouse.down();
 	await page.mouse.move(destination.x, destination.y, { steps: 8 });
+	await expect(status).toBeVisible();
 	await page.keyboard.press("Escape");
+	await expect(status).toBeHidden();
 	await page.mouse.up();
-	await expect(
-		page
-			.getByRole("region", { name: "Monday" })
-			.getByTestId(testIds.scheduleShift)
-			.filter({ hasText: staff.name }),
-	).toHaveCount(1);
+	await expect(shiftOf(page, staff.name, "10:00 AM – 12:00 PM")).toHaveCount(1);
+	expect((await centerOf(shifts)).x).toBeCloseTo(from.x, 0);
 	await page.getByRole("button", { name: "Exit fullscreen" }).click();
+});
+
+test("a scheduler draws in a student's Day lane, hands the shift over and adds one by keyboard", async ({
+	signIn,
+}) => {
+	const { page, email } = await signIn("admin");
+	const first = await signIn("student");
+	const second = await signIn("student");
+	await openOwnSchedule(page, await seedSemester(email));
+	await page.getByRole("button", { name: "Tuesday", exact: true }).click();
+	await expect(page.getByRole("button", { name: "Tue", exact: true })).toHaveAttribute(
+		"aria-pressed",
+		"true",
+	);
+	const start = await gridPoint(page, first.name, 9);
+	await page.mouse.move(start.x, start.y);
+	await page.mouse.down();
+	const end = await gridPoint(page, first.name, 11);
+	await page.mouse.move(end.x, end.y, { steps: 8 });
+	await page.mouse.up();
+	const drawn = shiftOf(page, first.name, "9:00 AM – 11:15 AM");
+	await expect(drawn).toBeVisible();
+	await drawn.hover();
+	await page.mouse.down();
+	const { y } = await centerOf(drawn);
+	await page.mouse.move((await gridPoint(page, second.name, 9)).x, y, { steps: 8 });
+	await page.mouse.up();
+	await expect(shiftOf(page, second.name, "9:00 AM – 11:15 AM")).toBeVisible();
+	await expect(drawn).toBeHidden();
 	await page
-		.getByRole("button", { name: "New shift Tuesday 10:00 AM", exact: true })
+		.getByRole("button", { name: `Add a shift for ${first.name}, 0 h on Tuesday` })
 		.press("Enter");
-	await page.getByRole("dialog").getByRole("button", { name: staff.name }).click();
-	await expect(page.getByRole("dialog").getByLabel("Start")).toHaveValue("10:00");
+	const sheet = page.getByRole("dialog", { name: `New shift for ${first.name}` });
+	await expect(sheet.getByLabel("Start")).toHaveValue("10:00");
+	await expect(sheet.getByLabel("Day").locator("option:checked")).toHaveText("Tuesday");
+});
+
+test("a shift handed over in Day lands on the right student when another joins mid-drag", async ({
+	signIn,
+}) => {
+	const { page, email } = await signIn("admin");
+	const first = await signIn("student");
+	const second = await signIn("student");
+	const semester = await seedSemester(email);
+	await seedStaffSchedule(email, {
+		shifts: [{ staffEmail: first.email, dayOfWeek: 1, startTime: "09:00", endTime: "11:00" }],
+	});
+	await openOwnSchedule(page, semester);
+	await page.getByRole("button", { name: "Tuesday", exact: true }).click();
+	const held = shiftOf(page, first.name, "9:00 AM – 11:00 AM");
+	await held.hover();
+	await page.mouse.down();
+	const { y } = await centerOf(held);
+	const { x } = await gridPoint(page, second.name, 9);
+	await page.mouse.move(x, y, { steps: 8 });
+	const third = await signIn("student");
+	await page.mouse.move(x, y + 1);
+	await page.mouse.up();
+	await expect(shiftOf(page, second.name, "9:00 AM – 11:00 AM")).toBeVisible();
+	await expect(held).toHaveCount(0);
+	await expect(
+		page.getByRole("button", { name: `Add a shift for ${third.name}, 0 h on Tuesday` }),
+	).toBeVisible();
 });
 
 test("the whole week editor fits a laptop screen and later hours scroll inside the grid", async ({
@@ -244,9 +371,9 @@ test("the whole week editor fits a laptop screen and later hours scroll inside t
 	await page.keyboard.press("Escape");
 	await expect(page.getByLabel("Hourly coverage")).toBeHidden();
 	expect(await overflow()).toBe(0);
-	await week.evaluate((element) => {
-		element.scrollTop = element.scrollHeight;
-	});
+	const grid = await centerOf(week);
+	await page.mouse.move(grid.x, grid.y + 60);
+	await page.mouse.wheel(0, 2000);
 	await expect(week.getByText("8:00 PM", { exact: true })).toBeInViewport();
 	await expect(week.getByRole("button", { name: "Friday", exact: true })).toBeInViewport();
 	await page.getByRole("button", { name: "Schedule options" }).click();

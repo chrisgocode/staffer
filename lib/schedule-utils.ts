@@ -4,8 +4,6 @@ export const GRID_END_HOUR = 21;
 
 const GRID_HOURS = GRID_END_HOUR - GRID_START_HOUR;
 
-const LATEST_SHIFT_START_HOUR = GRID_END_HOUR - 1;
-
 function parseTime(time: string) {
 	const [hours, minutes] = time.split(":").map(Number);
 
@@ -30,71 +28,6 @@ export function getShiftPosition(startTime: string, endTime: string) {
 	const height = (duration / GRID_HOURS) * 100;
 
 	return { top: `${top}%`, height: `${height}%` };
-}
-
-export function snapToQuarterHour(time: string): string {
-	const [hours, minutes] = time.split(":").map(Number);
-	const roundedMinutes = Math.round(minutes / 15) * 15;
-
-	if (roundedMinutes === 60) {
-		const nextHour = (hours + 1) % 24;
-
-		return `${nextHour.toString().padStart(2, "0")}:00`;
-	}
-
-	return `${hours.toString().padStart(2, "0")}:${roundedMinutes.toString().padStart(2, "0")}`;
-}
-
-function formatHour(hour: number) {
-	const h = Math.floor(hour);
-	const m = Math.round((hour - h) * 60);
-
-	return `${h.toString().padStart(2, "0")}:${m.toString().padStart(2, "0")}`;
-}
-
-export function positionToTime(topPercent: number, heightPercent: number) {
-	const startHour = GRID_START_HOUR + (topPercent / 100) * GRID_HOURS;
-	const endHour = startHour + (heightPercent / 100) * GRID_HOURS;
-
-	return {
-		startTime: snapToQuarterHour(
-			formatHour(
-				Math.max(GRID_START_HOUR, Math.min(LATEST_SHIFT_START_HOUR, startHour)),
-			),
-		),
-		endTime: snapToQuarterHour(
-			formatHour(Math.max(GRID_START_HOUR, Math.min(GRID_END_HOUR, endHour))),
-		),
-	};
-}
-
-export function calculateSnappedTime(percentY: number, duration?: number) {
-	const hourOffset = (percentY / 100) * GRID_HOURS;
-	const totalMinutes = (GRID_START_HOUR + hourOffset) * 60;
-	const snappedMinutes = Math.round(totalMinutes / 15) * 15;
-
-	const minMinutes = GRID_START_HOUR * 60;
-	const maxMinutes = GRID_END_HOUR * 60;
-
-	const clampedSnappedMinutes = Math.max(
-		minMinutes,
-		Math.min(snappedMinutes, maxMinutes),
-	);
-
-	const startHour = Math.floor(clampedSnappedMinutes / 60);
-	const startMin = clampedSnappedMinutes % 60;
-	const startTime = `${startHour.toString().padStart(2, "0")}:${startMin.toString().padStart(2, "0")}`;
-
-	if (duration !== undefined && duration !== 0) {
-		const endMinutes = Math.min(clampedSnappedMinutes + duration, maxMinutes);
-		const endHour = Math.floor(endMinutes / 60);
-		const endMin = endMinutes % 60;
-		const endTime = `${endHour.toString().padStart(2, "0")}:${endMin.toString().padStart(2, "0")}`;
-
-		return { startTime, endTime };
-	}
-
-	return { startTime, endTime: startTime };
 }
 
 export function getWeekDates(weekOffset = 0): [Date, Date, Date, Date, Date] {

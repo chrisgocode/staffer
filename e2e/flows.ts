@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import { GRID_END_HOUR, GRID_START_HOUR } from "../lib/schedule-utils";
+import { formatTime } from "../lib/date-utils";
 import { testIds } from "../lib/test-ids";
 
 export function upcomingEvent(page: Page, title: string) {
@@ -37,21 +37,12 @@ export async function centerOf(locator: Locator): Promise<Point> {
 	return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
-export async function gridPoint(
-	page: Page,
-	day: string,
-	hour: number,
-): Promise<Point> {
-	const box = await page.getByRole("region", { name: day }).boundingBox();
+export async function gridPoint(page: Page, column: string, hour: number): Promise<Point> {
+	const calendar = page.getByRole("region", { name: /^(Weekly|Day) schedule$/ });
+	const header = calendar.getByRole("button", { name: new RegExp(`^(Add a shift for )?${column}\\b`) });
+	const label = calendar.getByText(formatTime(`${String(hour).padStart(2, "0")}:00`), { exact: true });
 
-	if (!box) throw new Error(`${day} has no box on screen`);
-
-	const hoursShown = GRID_END_HOUR - GRID_START_HOUR;
-
-	return {
-		x: box.x + box.width / 2,
-		y: box.y + ((hour - GRID_START_HOUR) / hoursShown) * box.height,
-	};
+	return { x: (await centerOf(header)).x, y: (await centerOf(label)).y + 4 };
 }
 
 function between(from: Point, to: Point, step: number): Point {
@@ -63,7 +54,7 @@ function between(from: Point, to: Point, step: number): Point {
 	};
 }
 
-export async function touchDrag(page: Page, from: Point, to: Point) {
+export async function touchDrag(page: Page, from: Point, to: Point, holdMs = 0) {
 	const touch = await page.context().newCDPSession(page);
 
 	const moves = Array.from({ length: DRAG_STEPS }, (_, index) => ({
@@ -71,8 +62,10 @@ export async function touchDrag(page: Page, from: Point, to: Point) {
 		touchPoints: [between(from, to, index + 1)],
 	}));
 
+	await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [from] });
+	await page.waitForTimeout(holdMs);
+
 	const gesture: TouchEvent[] = [
-		{ type: "touchStart", touchPoints: [from] },
 		...moves,
 		{ type: "touchEnd", touchPoints: [] },
 	];

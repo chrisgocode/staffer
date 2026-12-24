@@ -94,10 +94,3 @@ export interface StaffMember {
 		schedule?: Record<string, SchedulePreferences>;
 	};
 }
-
-export interface DropPreview {
-	day: number;
-	startTime: string;
-	endTime: string;
-	color: string;
-}

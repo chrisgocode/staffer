@@ -8,12 +8,7 @@ import {
 	parseDaysToIndices,
 } from "../lib/schedule-conflict-utils";
 import { getStaffColor, staffColors } from "../lib/schedule-colors";
-import {
-	calculateSnappedTime,
-	getShiftPosition,
-	positionToTime,
-	snapToQuarterHour,
-} from "../lib/schedule-utils";
+import { getShiftPosition } from "../lib/schedule-utils";
 import { calculateShiftLayout, shiftsOverlap } from "../lib/shift-layout-utils";
 
 const shift = (_id: string, startTime: string, endTime: string, dayOfWeek = 0) => ({
@@ -97,24 +92,6 @@ describe("schedule grid positioning", () => {
 		expect(() => getShiftPosition("07:00", "09:00")).toThrow("Invalid time range");
 		expect(() => getShiftPosition("20:00", "22:00")).toThrow("Invalid time range");
 		expect(() => getShiftPosition("10:00", "10:00")).toThrow("Invalid time range");
-	});
-
-	test("snaps times to the nearest quarter hour, rolling into the next hour", () => {
-		expect(snapToQuarterHour("09:07")).toBe("09:00");
-		expect(snapToQuarterHour("09:08")).toBe("09:15");
-		expect(snapToQuarterHour("09:53")).toBe("10:00");
-	});
-
-	test("converts a dragged position back into snapped, clamped times", () => {
-		expect(positionToTime(50, 10)).toEqual({ startTime: "14:30", endTime: "15:45" });
-		expect(positionToTime(-10, 5)).toEqual({ startTime: "08:00", endTime: "08:00" });
-		expect(positionToTime(100, 50)).toEqual({ startTime: "20:00", endTime: "21:00" });
-	});
-
-	test("snaps a drop point and keeps the shift's duration inside the grid", () => {
-		expect(calculateSnappedTime(50, 90)).toEqual({ startTime: "14:30", endTime: "16:00" });
-		expect(calculateSnappedTime(95, 120)).toEqual({ startTime: "20:15", endTime: "21:00" });
-		expect(calculateSnappedTime(-5)).toEqual({ startTime: "08:00", endTime: "08:00" });
 	});
 });
 
