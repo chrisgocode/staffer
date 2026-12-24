@@ -28,8 +28,8 @@ describe("shift column layout", () => {
 		expect(calculateShiftLayout([shift("a", "09:00", "10:00")], 0).get("a")).toEqual({
 			column: 0,
 			totalColumns: 1,
-			width: "calc(100% - 8px)",
-			left: "4px",
+			width: "calc(100% - 4px)",
+			left: "2px",
 		});
 	});
 
@@ -47,8 +47,8 @@ describe("shift column layout", () => {
 		expect(layout.get("a")).toEqual({
 			column: 0,
 			totalColumns: 2,
-			width: "calc(50% - 8px)",
-			left: "calc(0% + 4px)",
+			width: "calc(50% - 4px)",
+			left: "calc(0% + 2px)",
 		});
 		expect(layout.get("b")).toMatchObject({ column: 1, totalColumns: 2 });
 		expect(layout.get("c")).toMatchObject({ column: 0, totalColumns: 1 });

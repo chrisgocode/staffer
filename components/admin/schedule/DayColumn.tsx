@@ -10,6 +10,7 @@ import { ShiftCard } from "./ShiftCard";
 import { formatTimeRange } from "@/lib/date-utils";
 
 interface DayColumnProps {
+	onOpen: (id: string) => void;
 	dayIndex: number;
 	shifts: Shift[];
 	dropPreview: DropPreview | null;
@@ -19,14 +20,11 @@ interface DayColumnProps {
 	blockedRanges: BlockedTimeRange[] | null;
 	containerRef?: React.RefObject<HTMLDivElement | null>;
 	onShiftPointerDown: (e: React.PointerEvent<HTMLElement>, shift: Shift) => void;
-	onResizePointerDown: (
-		e: React.PointerEvent<HTMLElement>,
-		shift: Shift,
-		edge: ResizeEdge,
-	) => void;
+	onResizePointerDown: (e: React.PointerEvent<HTMLElement>, shift: Shift, edge: ResizeEdge) => void;
 }
 
 export function DayColumn({
+	onOpen,
 	dayIndex,
 	shifts,
 	dropPreview,
@@ -38,9 +36,15 @@ export function DayColumn({
 	onShiftPointerDown,
 	onResizePointerDown,
 }: DayColumnProps) {
-	const dayShifts = useMemo(() => shifts.filter((shift) => shift.dayOfWeek === dayIndex), [shifts, dayIndex]);
+	const dayShifts = useMemo(
+		() => shifts.filter((shift) => shift.dayOfWeek === dayIndex),
+		[shifts, dayIndex],
+	);
 
-	const shiftLayouts = useMemo(() => calculateShiftLayout(dayShifts, dayIndex), [dayShifts, dayIndex]);
+	const shiftLayouts = useMemo(
+		() => calculateShiftLayout(dayShifts, dayIndex),
+		[dayShifts, dayIndex],
+	);
 
 	return (
 		<section
@@ -61,9 +65,7 @@ export function DayColumn({
 				/>
 			))}
 
-			{blockedRanges && (
-				<BlockedTimeOverlay blockedRanges={blockedRanges} dayIndex={dayIndex} />
-			)}
+			{blockedRanges && <BlockedTimeOverlay blockedRanges={blockedRanges} dayIndex={dayIndex} />}
 
 			{dropPreview && dropPreview.day === dayIndex && (
 				<div className="absolute inset-0 pointer-events-none">
@@ -87,14 +89,14 @@ export function DayColumn({
 				{dayShifts
 					.toSorted((a, b) => a.zIndex - b.zIndex)
 					.map((shift) => {
-						const displayShift =
-							draggingShift === shift._id && tempShift ? tempShift : shift;
+						const displayShift = draggingShift === shift._id && tempShift ? tempShift : shift;
 
 						const isDragging = draggingShift === shift._id;
 						const isMoving = movingShift?._id === shift._id;
 
 						return (
 							<ShiftCard
+								onOpen={onOpen}
 								key={shift._id}
 								shift={shift}
 								displayShift={displayShift}
@@ -102,9 +104,7 @@ export function DayColumn({
 								isMoving={isMoving}
 								layout={shiftLayouts.get(shift._id)}
 								onPointerDown={(e) => onShiftPointerDown(e, shift)}
-								onResizePointerDown={(e, edge) =>
-									onResizePointerDown(e, shift, edge)
-								}
+								onResizePointerDown={(e, edge) => onResizePointerDown(e, shift, edge)}
 							/>
 						);
 					})}
