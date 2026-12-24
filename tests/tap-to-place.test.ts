@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { Id } from "../convex/_generated/dataModel";
-import { tapToPlace } from "../lib/schedule-interaction";
+import { tapToPlace } from "../lib/tap-to-place";
 import { GRID_END_HOUR, GRID_START_HOUR } from "../lib/schedule-utils";
 import type { Shift, StaffMember } from "../lib/types";
 

@@ -8,7 +8,6 @@ export function useStaffFocus(staff: StaffMember[]) {
 
 	return {
 		member,
-		availableFor: (active: StaffMember | null) => active ?? member,
 		hover,
 		highlight: hovered ?? selected,
 		select: (id: string) => select(id === selected ? null : id),

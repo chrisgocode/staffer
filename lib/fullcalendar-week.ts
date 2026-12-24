@@ -23,15 +23,3 @@ export function columnPlacement(start: Date | null, end: Date | null, columns: n
 
 	return { column, startTime, endTime };
 }
-
-export function weekPlacement(start: Date | null, end: Date | null) {
-	const placement = columnPlacement(start, end, 5);
-
-	return (
-		placement && {
-			dayOfWeek: placement.column,
-			startTime: placement.startTime,
-			endTime: placement.endTime,
-		}
-	);
-}

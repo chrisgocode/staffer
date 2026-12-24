@@ -5,9 +5,9 @@ import { Button } from "@/components/ui/button";
 import type { Id } from "@/convex/_generated/dataModel";
 import { minutesOf } from "@/lib/coverage";
 import { formatTime, formatTimeRange } from "@/lib/date-utils";
-import { WEEKDAYS, QUARTER_HOURS, shiftSheetPreview } from "@/lib/people-view";
+import { WEEKDAYS } from "@/lib/people-view";
 import { blockedRangesByWeekday, type SemesterDates } from "@/lib/schedule-conflict-utils";
-import { tapToPlace } from "@/lib/schedule-interaction";
+import { tapToPlace } from "@/lib/tap-to-place";
 import { GRID_END_HOUR, GRID_START_HOUR, getShiftPosition } from "@/lib/schedule-utils";
 import type { Shift, StaffMember } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -150,16 +150,6 @@ export function DayLanes({
 		<div ref={scrollToFocus} className="scroll-mt-36 space-y-4">
 			<DayPicker day={day} onDayChange={onDayChange} />
 
-			{focus && (
-				<AvailableStaff
-					time={focus.time}
-					day={day}
-					shifts={shifts}
-					staff={staffMembers}
-					semester={semester}
-					pick={pick}
-				/>
-			)}
 			<fieldset
 				aria-label="Staff tray"
 				className="-mx-4 flex min-w-0 gap-2 overflow-x-auto px-4 pb-1"
@@ -218,7 +208,7 @@ export function DayLanes({
 						<section
 							key={member._id}
 							aria-label={`${member.name}'s lane`}
-							className="w-24 shrink-0 border-l md:min-w-36 md:grow"
+							className="w-24 shrink-0 border-l"
 						>
 							<h3 className="sticky top-0 z-[5] h-8 truncate bg-card px-1 text-center text-xs font-semibold leading-8">
 								{member.name}
@@ -311,53 +301,5 @@ export function DayPicker({
 				</button>
 			))}
 		</fieldset>
-	);
-}
-
-export function AvailableStaff({
-	time,
-	day,
-	shifts,
-	staff,
-	semester,
-	pick,
-}: {
-	time: string;
-	day: number;
-	shifts: Shift[];
-	staff: StaffMember[];
-	semester: { name: string; dates?: SemesterDates };
-	pick: (member: StaffMember) => void;
-}) {
-	const endTime = QUARTER_HOURS[QUARTER_HOURS.indexOf(time) + 1];
-
-	const available = staff.filter((staffMember) => {
-		const preview = shiftSheetPreview({
-			shift: {
-				userId: staffMember._id,
-				dayOfWeek: day,
-				startTime: time,
-				endTime,
-			},
-			shiftId: null,
-			staffMember,
-			semester,
-			shifts,
-		});
-
-		return !preview.problems.length && !preview.warnings.length;
-	});
-
-	return (
-		<div className="hidden md:flex flex-wrap items-center gap-2 text-sm">
-			Available {formatTime(time)} – {formatTime(endTime)}
-			{available.length
-				? available.map((member) => (
-						<Button key={member._id} variant="outline" onClick={() => pick(member)}>
-							{member.name}
-						</Button>
-					))
-				: " · No staff free"}
-		</div>
 	);
 }

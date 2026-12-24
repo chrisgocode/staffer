@@ -11,12 +11,17 @@
 }
 .calendar-week .fc .fc-col-header-cell-cushion {
 	display: block;
+	max-width: 100%;
 	padding: 0;
 }
 .calendar-week .fc .fc-timegrid-slot {
-	height: 2rem;
+	height: 1rem;
 	font-size: 0.75rem;
+	line-height: 1;
 	color: var(--muted);
+}
+.calendar-week .fc .fc-timegrid-slots tr:nth-child(even) .fc-timegrid-slot {
+	border-top: 0;
 }
 .calendar-week .fc .fc-timegrid-slot-label {
 	vertical-align: top;
@@ -35,7 +40,7 @@
 	box-shadow: none;
 	cursor: grab;
 }
-.calendar-week .fc .fc-timegrid-event:is(:hover, :focus-visible, .is-highlighted) {
+.calendar-week .fc .fc-timegrid-event:is(:hover, :focus-visible, :has([data-highlighted])) {
 	outline: 2px solid var(--accent);
 }
 .calendar-week .fc .fc-timegrid-event.fc-event-mirror {
@@ -62,7 +67,4 @@
 .calendar-week .fc .coverage-focus {
 	background: color-mix(in srgb, var(--accent) 14%, transparent);
 	box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent);
-}
-.calendar-week .fc .fc-col-header-cell-cushion {
-	max-width: 100%;
 }

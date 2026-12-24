@@ -1,96 +1,57 @@
-import FullCalendar from "@fullcalendar/react";
-import type { EventApi } from "@fullcalendar/core";
-import { useRef } from "react";
-import { columnOf, columnPlacement, weekTime } from "@/lib/fullcalendar-week";
-import { QUARTER_HOURS } from "@/lib/people-view";
+import { useMemo } from "react";
+import { weekTime } from "@/lib/fullcalendar-week";
+import { QUARTER_HOURS, shiftSheetPreview } from "@/lib/people-view";
 import { minutesOf } from "@/lib/coverage";
-import { blockedRangesByWeekday } from "@/lib/schedule-conflict-utils";
-import type { StaffMember } from "@/lib/types";
-import { AvailableStaff, DayPicker } from "./DayLanes";
-import {
-	gridOptions,
-	place,
-	ShiftLabel,
-	useCalendarGestures,
-	type Draft,
-} from "./calendar-editing";
+import { formatTime } from "@/lib/date-utils";
+import { daysOfWeek } from "@/lib/schedule-utils";
+import { blockedRangesByWeekday, type SemesterDates } from "@/lib/schedule-conflict-utils";
+import type { Shift, StaffMember } from "@/lib/types";
+import { Button } from "@/components/ui/button";
+import { DayPicker } from "./DayLanes";
+import { blockedEvent, type Draft, place, ScheduleCalendar, shiftEvent } from "./ScheduleCalendar";
 
 interface Props extends Draft {
 	day: number;
 	onDayChange: (day: number) => void;
-	staff: StaffMember[];
 	onOpen: (id: string) => void;
 	onSlot: (member: StaffMember, index: number, end?: number) => void;
 	focus: { day: number; time: string; note: string } | null;
 }
 
-function laneEvents({ day, staff, shifts, semester, focus }: Props) {
-	const lane = new Map(staff.map((member, index) => [member._id, index]));
-	const focused = focus?.day === day ? focus : null;
+const KEYBOARD_SHIFT_START = QUARTER_HOURS.indexOf("10:00");
 
-	return [
-		...shifts.flatMap((s) => {
-			const column = lane.get(s.userId);
+export default function CalendarDay({ day, onDayChange, onOpen, onSlot, focus, ...draft }: Props) {
+	const { staff, shifts, semester } = draft;
 
-			if (s.dayOfWeek !== day || column === undefined) return [];
+	const shiftEvents = useMemo(
+		() =>
+			shifts.flatMap((shift) => {
+				const column = staff.findIndex((member) => member._id === shift.userId);
 
-			return [
-				{
-					id: s._id,
-					title: s.userName,
-					start: weekTime(column, s.startTime),
-					end: weekTime(column, s.endTime),
-				},
-			];
-		}),
-		...staff.flatMap((member, column) =>
-			blockedRangesByWeekday(member, semester)[day].map((b) => ({
-				start: weekTime(column, b.startTime),
-				end: weekTime(column, b.endTime),
-				display: "background",
-				title: b.source === "class" ? "Class" : "Preference",
-				classNames: [b.source === "class" ? "blocked-class" : "blocked-preference"],
-			})),
-		),
-		...(focused
-			? staff.map((_, column) => ({
-					start: weekTime(column, focused.time),
-					end: weekTime(column, QUARTER_HOURS[QUARTER_HOURS.indexOf(focused.time) + 1]),
-					display: "background",
-					classNames: ["coverage-focus"],
-				}))
-			: []),
-	];
-}
+				return shift.dayOfWeek === day && column >= 0 ? [shiftEvent(shift, column)] : [];
+			}),
+		[shifts, staff, day],
+	);
 
-export default function CalendarDay(props: Props) {
-	const { day, onDayChange, staff, shifts, semester, onOpen, onSlot, focus } = props;
-	const calendar = useRef<FullCalendar>(null);
-	const root = useRef<HTMLElement>(null);
-	const { cancelled } = useCalendarGestures(root, calendar);
-	const original = (id: string) => shifts.find((s) => s._id === id);
-
-	const placement = (start: Date | null, end: Date | null) =>
-		columnPlacement(start, end, staff.length);
-
-	function edit(
-		{ event, revert, jsEvent }: { event: EventApi; revert: () => void; jsEvent: MouseEvent },
-		copy = false,
-	) {
-		const range = placement(event.start, event.end);
-		const shift = original(event.id);
-		revert();
-
-		if (!range || !shift || cancelled.current) return;
-		const { column, startTime, endTime } = range;
-
-		place(
-			props,
-			staff[column],
-			{ dayOfWeek: day, startTime, endTime },
-			copy && jsEvent.altKey ? undefined : shift,
-		);
-	}
+	const backgroundEvents = useMemo(
+		() =>
+			staff.flatMap((member, column) => [
+				...blockedRangesByWeekday(member, semester)[day].map((range) =>
+					blockedEvent(range, column),
+				),
+				...(focus?.day === day
+					? [
+							{
+								start: weekTime(column, focus.time),
+								end: weekTime(column, QUARTER_HOURS[QUARTER_HOURS.indexOf(focus.time) + 1]),
+								display: "background",
+								classNames: ["coverage-focus"],
+							},
+						]
+					: []),
+			]),
+		[staff, semester, day, focus],
+	);
 
 	function hoursOn(member: StaffMember) {
 		const minutes = shifts
@@ -99,6 +60,8 @@ export default function CalendarDay(props: Props) {
 
 		return minutes / 60;
 	}
+
+	if (!staff.length) return <output className="p-3 text-sm">No staff available</output>;
 
 	return (
 		<div data-week-editor="" className="flex min-h-0 flex-1 flex-col gap-3">
@@ -116,74 +79,95 @@ export default function CalendarDay(props: Props) {
 					/>
 				</>
 			)}
-			<section
-				ref={root}
-				aria-label="Day schedule"
-				className="calendar-week min-h-0 min-w-0 flex-1 overflow-hidden rounded-lg border"
-			>
-				<FullCalendar
-					{...gridOptions}
-					key={staff.length + ":" + day}
-					ref={calendar}
-					views={{
-						lanes: { type: "timeGrid", duration: { days: staff.length } },
-					}}
-					initialView="lanes"
-					initialDate={weekTime(0, "08:00")}
-					scrollTime={focus?.day === day ? focus.time : "08:00"}
-					dayHeaderContent={({ date }) => {
-						const member = staff.at(columnOf(date));
+			<ScheduleCalendar
+				{...draft}
+				key={staff.length}
+				label="Day schedule"
+				columns={staff.length}
+				lanes
+				scrollTime={focus?.time}
+				shiftEvents={shiftEvents}
+				backgroundEvents={backgroundEvents}
+				dayOf={() => day}
+				ownerAt={(column) => staff.at(column)}
+				header={(column) => {
+					const member = staff.at(column);
 
-						if (!member) return null;
+					return (
+						member && (
+							<button
+								type="button"
+								aria-label={`Add a shift for ${member.name}, ${hoursOn(member)} h on ${daysOfWeek[day]}`}
+								title={member.name}
+								className="w-full px-1 py-2 text-xs hover:text-primary"
+								onClick={() => onSlot(member, KEYBOARD_SHIFT_START)}
+							>
+								<span className="line-clamp-2 font-semibold break-words">{member.name}</span>
+								<span className="block text-muted-foreground">{hoursOn(member)} h</span>
+							</button>
+						)
+					);
+				}}
+				onSlot={(column, index) => {
+					const member = staff.at(column);
 
-						return (
-							<div className="truncate px-1 py-2 text-xs" title={member.name}>
-								<div className="truncate font-semibold">{member.name}</div>
-								<div className="text-muted-foreground">{hoursOn(member)} h</div>
-							</div>
-						);
-					}}
-					events={laneEvents(props)}
-					selectAllow={({ start, end }) => Boolean(placement(start, end))}
-					dateClick={({ date }) => {
-						const member = staff.at(columnOf(date));
+					if (member) onSlot(member, index);
+				}}
+				onDraw={(column, placement) => {
+					const member = staff.at(column);
 
-						if (member) onSlot(member, QUARTER_HOURS.indexOf(date.toISOString().slice(11, 16)));
-					}}
-					select={({ start, end }) => {
-						calendar.current?.getApi().unselect();
-						const range = placement(start, end);
+					if (member) place(draft, member, placement);
+				}}
+				onOpen={onOpen}
+			/>
+		</div>
+	);
+}
 
-						if (cancelled.current || !range) return;
+function AvailableStaff({
+	time,
+	day,
+	shifts,
+	staff,
+	semester,
+	pick,
+}: {
+	time: string;
+	day: number;
+	shifts: Shift[];
+	staff: StaffMember[];
+	semester: { name: string; dates?: SemesterDates };
+	pick: (member: StaffMember) => void;
+}) {
+	const endTime = QUARTER_HOURS[QUARTER_HOURS.indexOf(time) + 1];
 
-						place(props, staff[range.column], {
-							dayOfWeek: day,
-							startTime: range.startTime,
-							endTime: range.endTime,
-						});
-					}}
-					eventContent={(arg) => {
-						const range = placement(arg.event.start, arg.event.end);
+	const available = staff.filter((staffMember) => {
+		const preview = shiftSheetPreview({
+			shift: {
+				userId: staffMember._id,
+				dayOfWeek: day,
+				startTime: time,
+				endTime,
+			},
+			shiftId: null,
+			staffMember,
+			semester,
+			shifts,
+		});
 
-						if (!range) return arg.event.title;
+		return !preview.problems.length && !preview.warnings.length;
+	});
 
-						return (
-							<ShiftLabel
-								arg={arg}
-								lane
-								color={original(arg.event.id)?.color}
-								startTime={range.startTime}
-								endTime={range.endTime}
-							/>
-						);
-					}}
-					eventClick={({ event }) => {
-						if (event.id) onOpen(event.id);
-					}}
-					eventDrop={(arg) => edit(arg, true)}
-					eventResize={(arg) => edit(arg)}
-				/>
-			</section>
+	return (
+		<div className="flex flex-wrap items-center gap-2 text-sm">
+			Available {formatTime(time)} – {formatTime(endTime)}
+			{available.length
+				? available.map((member) => (
+						<Button key={member._id} variant="outline" onClick={() => pick(member)}>
+							{member.name}
+						</Button>
+					))
+				: " · No staff free"}
 		</div>
 	);
 }

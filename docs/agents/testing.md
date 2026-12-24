@@ -95,7 +95,7 @@ Each screen's logic lives in one module in `lib/`, named after the screen or dom
 - **Exports.** The state type, an initial state (a value or a function that builds one), a reducer or one transition function per event, and selectors for what the screen shows and which actions are enabled.
 - **Components stay thin.** A component holds state with `useReducer` (or Convex data), renders the selectors, and dispatches the module's events. It decides nothing itself.
 
-Tests for a module set up a state, apply events through the transitions, and assert on the selectors. `lib/event-dialog-mode.ts` is the smallest example, `lib/schedule-interaction.ts` (state, `idleInteraction`, `transition`) a fuller one.
+Tests for a module set up a state, apply events through the transitions, and assert on the selectors. `lib/event-dialog-mode.ts` is the smallest example.
 
 ## Seam C: browser tests
 

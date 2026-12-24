@@ -2,11 +2,9 @@ import { useState } from "react";
 import { ResponsiveSheet } from "@/components/ui/responsive-sheet";
 import { Button } from "@/components/ui/button";
 import { QUARTER_HOURS } from "@/lib/people-view";
-import { minutesOf } from "@/lib/coverage";
 import { daysOfWeek } from "@/lib/schedule-utils";
 import { formatTimeRange } from "@/lib/date-utils";
-import type { ScheduleInteraction } from "@/lib/schedule-interaction";
-import type { Shift, StaffMember } from "@/lib/types";
+import type { StaffMember } from "@/lib/types";
 
 function placement(dayOfWeek: number, index: number, end = index + 4) {
 	return {
@@ -67,33 +65,6 @@ export function SlotPicker({
 				))}
 			</div>
 		</ResponsiveSheet>
-	);
-}
-
-function duration(shift: Shift) {
-	return (minutesOf(shift.endTime) - minutesOf(shift.startTime)) / 60;
-}
-
-export function ResizeStatus({
-	interaction,
-	shifts,
-}: {
-	interaction: ScheduleInteraction;
-	shifts: Shift[];
-}) {
-	if (interaction.kind !== "resizing") return null;
-	const { temp } = interaction;
-
-	const total = shifts.reduce(
-		(sum, s) => (s.userId === temp.userId && s._id !== temp._id ? sum + duration(s) : sum),
-		duration(temp),
-	);
-
-	return (
-		<output className="pointer-events-none fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-lg border bg-surface px-4 py-3 text-sm shadow-lg">
-			{temp.userName} · {formatTimeRange(temp.startTime, temp.endTime)} · {duration(temp)} h ·{" "}
-			{total} h this week
-		</output>
 	);
 }
 
