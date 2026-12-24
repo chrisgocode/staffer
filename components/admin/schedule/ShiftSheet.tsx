@@ -50,6 +50,7 @@ function TimeField({
 }
 
 export function ShiftSheet({
+	initial,
 	shift,
 	staffMember,
 	semester,
@@ -58,6 +59,7 @@ export function ShiftSheet({
 	onDelete,
 	onClose,
 }: {
+	initial?: Placement;
 	shift: Shift | null;
 	staffMember: StaffMember;
 	semester: { name: string; dates?: SemesterDates };
@@ -67,7 +69,7 @@ export function ShiftSheet({
 	onClose: () => void;
 }) {
 	const dayId = useId();
-	const [placement, setPlacement] = useState<Placement>(shift ?? NEW_SHIFT);
+	const [placement, setPlacement] = useState<Placement>(shift ?? initial ?? NEW_SHIFT);
 
 	const { problems, warnings } = shiftSheetPreview({
 		shift: { userId: staffMember._id, ...placement },
@@ -168,7 +170,7 @@ export function shiftSheetTarget(value: string | null, shifts: Shift[]) {
 	if (!value) return null;
 
 	if (value.startsWith("new:")) {
-		return { shift: null, userId: value.slice(4) };
+		return { shift: null, userId: value.split(":")[1] };
 	}
 
 	const shift = shifts.find((item) => item._id === value);

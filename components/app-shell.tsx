@@ -150,7 +150,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 	return (
 		<div
 			data-sidebar={sidebar.collapsed ? "collapsed" : "expanded"}
-			className="group/shell min-h-dvh bg-background motion-safe:transition-[padding] md:pl-60 md:data-[sidebar=collapsed]:pl-16"
+			className="group/shell min-h-dvh md:has-[[data-week-editor]]:h-dvh md:has-[[data-week-editor]]:flex md:has-[[data-week-editor]]:flex-col bg-background motion-safe:transition-[padding] md:pl-60 md:data-[sidebar=collapsed]:pl-16"
 		>
 			<a href="#main-content" className="fixed top-2 left-2 z-50 h-0 w-0 overflow-hidden rounded-md bg-primary font-medium text-primary-foreground focus:h-11 focus:w-auto focus:px-4 focus:leading-[44px]">
 				Skip to content
@@ -172,10 +172,10 @@ export function AppShell({ children }: { children: ReactNode }) {
 				))}
 				<SidebarToggle collapsed={sidebar.collapsed} onToggle={sidebar.toggle} />
 			</nav>
-			<header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-border bg-background px-4 md:px-8">
+			<header className="sticky top-0 z-30 flex shrink-0 h-14 items-center gap-2 border-b border-border bg-background px-4 md:px-8">
 				<span
 					className={cn(
-						"text-base font-semibold motion-safe:transition-opacity",
+						"text-base font-semibold motion-safe:transition-opacity md:group-has-[[data-week-editor]]/shell:visible md:group-has-[[data-week-editor]]/shell:opacity-100",
 						titleCollapsed ? "opacity-100" : "invisible opacity-0",
 					)}
 				>
@@ -187,12 +187,12 @@ export function AppShell({ children }: { children: ReactNode }) {
 					<ModeToggle />
 				</div>
 			</header>
-			<main id="main-content" tabIndex={-1} className={cn("scroll-mt-14 outline-none mx-auto w-full px-4 pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-10", pathname !== "/admin/schedule" && "max-w-6xl md:px-8")}>
+			<main id="main-content" tabIndex={-1} className={cn("scroll-mt-14 outline-none mx-auto w-full px-4 pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-10 md:has-[[data-week-editor]]:flex md:has-[[data-week-editor]]:min-h-0 md:has-[[data-week-editor]]:flex-1 md:has-[[data-week-editor]]:flex-col md:has-[[data-week-editor]]:py-4", pathname !== "/admin/schedule" && "max-w-6xl md:px-8")}>
 				{reserveTitle && <div aria-hidden="true" className="h-14 md:h-16" />}
 				{active !== null && (
 					<h1
 						ref={setTitleElement}
-						className="pt-2 pb-2 text-4xl md:pb-4 font-bold tracking-tight"
+						className="pt-2 pb-2 text-4xl md:pb-4 font-bold tracking-tight md:group-has-[[data-week-editor]]/shell:sr-only"
 					>
 						{active.label}
 					</h1>

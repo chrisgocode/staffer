@@ -1,11 +1,14 @@
 "use client";
 
+import { useWorkspace, ViewPicker, WorkspaceToolbar } from "./WorkspaceToolbar";
+import { useCoverageStrip } from "./CoverageStrip";
+
 import { useQuery } from "convex/react";
 import { type ComponentProps, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { undoLabel } from "@/components/ui/sonner";
 import { StaffSearch } from "./StaffSearch";
-import { Button } from "@/components/ui/button";
+
 import { Card } from "@/components/ui/card";
 import { api } from "@/convex/_generated/api";
 import { useDraftActions } from "@/hooks/use-draft-actions";
@@ -14,8 +17,8 @@ import { useSheetUrl } from "@/hooks/use-sheet-url";
 import { useScheduleDraft } from "@/hooks/use-schedule-draft";
 import { useScheduleInteraction } from "@/hooks/use-schedule-interaction";
 import { useSchedulePointer } from "@/hooks/use-schedule-pointer";
-import { formatTime, formatTimeRange } from "@/lib/date-utils";
-import { WEEKDAYS, weeklyComparisons } from "@/lib/people-view";
+import { formatTimeRange } from "@/lib/date-utils";
+import { weeklyComparisons } from "@/lib/people-view";
 import { blockedRangesByWeekday } from "@/lib/schedule-conflict-utils";
 import { summarizeDraft } from "@/lib/schedule-draft";
 import { usePhone } from "@/hooks/use-phone";
@@ -33,6 +36,7 @@ import { DayLanes } from "./DayLanes";
 import { PeopleView } from "./PeopleView";
 import { ShiftSheet, shiftSheetTarget } from "./ShiftSheet";
 import { StaffFocus, useStaffFocus } from "./StaffFocus";
+import { useSlot, SlotPicker, ResizeStatus } from "./WeekEditing";
 import { StaffSidebar } from "./StaffSidebar";
 
 function useEditedSemester() {
@@ -64,6 +68,7 @@ export function StaffScheduleCalendar() {
 	const shiftSheet = useSheetUrl("shift");
 
 	const workspace = useWorkspace(phone);
+	const strip = useCoverageStrip();
 	const { view, openDay, laneDay, setLaneDay, laneFocus } = workspace;
 	const semesterDates = semesterData?.semesters.find((item) => item.semester === selectedSemester);
 
@@ -91,6 +96,8 @@ export function StaffScheduleCalendar() {
 	const {
 		shifts: editedShifts,
 		editShifts: setShifts,
+		undo,
+		clearHistory,
 		isSaving,
 	} = useScheduleDraft({
 		semester: selectedSemester,
@@ -141,6 +148,8 @@ export function StaffScheduleCalendar() {
 		semesterDates,
 	});
 
+	const slot = useSlot(focus.member, shiftSheet.openSheet);
+	useEditingKeys(pointer.cancel, undo, isPublishing, workspace.setFullscreen);
 	const staffMember = focus.availableFor(interaction.staffMember);
 
 	const blockedRangesOfInteractingStaffMember = useMemo(
@@ -160,7 +169,12 @@ export function StaffScheduleCalendar() {
 			description: `${shift.userName} · ${formatTimeRange(shift.startTime, shift.endTime)}`,
 			action: {
 				label: undoLabel,
-				onClick: () => latest.current.setShifts([...latest.current.shifts, shift]),
+				onClick: () => {
+					const current = latest.current;
+
+					if (!current.shifts.some((s) => s._id === shift._id))
+						current.setShifts([...current.shifts, shift]);
+				},
 			},
 		});
 	};
@@ -199,9 +213,12 @@ export function StaffScheduleCalendar() {
 	}
 
 	return (
-		<div className="w-full min-w-0 bg-background">
-			<Card className="w-full min-w-0 border-border py-0 max-md:border-0 max-md:bg-transparent max-md:shadow-none">
-				<div className="min-w-0 space-y-4 md:p-4">
+		<div
+			data-fullscreen={workspace.fullscreen}
+			className="group/editor min-h-0 flex-1 w-full min-w-0 bg-background md:data-[fullscreen=true]:fixed md:data-[fullscreen=true]:inset-0 md:data-[fullscreen=true]:z-[41] md:data-[fullscreen=true]:overflow-auto md:data-[fullscreen=true]:overscroll-contain"
+		>
+			<Card className="md:has-[[data-week-editor]]:h-full w-full min-w-0 border-border py-0 max-md:border-0 max-md:bg-transparent max-md:shadow-none">
+				<div className="min-w-0 space-y-4 md:p-4 md:has-[[data-week-editor]]:flex md:flex-col md:min-h-0 md:flex-1">
 					<ScheduleHeader
 						selectedSemester={selectedSemester}
 						semesters={semesterNames}
@@ -211,6 +228,7 @@ export function StaffScheduleCalendar() {
 						isLocked={isPublishing || isSaving}
 						actions={
 							<WorkspaceToolbar
+								strip={strip}
 								workspace={workspace}
 								collapsed={collapsed}
 								toggle={() => setCollapsed(!collapsed)}
@@ -222,8 +240,14 @@ export function StaffScheduleCalendar() {
 						draft={draft}
 						isSaving={isSaving}
 						isPublishing={isPublishing}
-						onPublish={() => void publish()}
-						onDiscard={() => void discard()}
+						onPublish={() => {
+							clearHistory();
+							void publish();
+						}}
+						onDiscard={() => {
+							clearHistory();
+							void discard();
+						}}
 					/>
 
 					{view !== "Week" ? (
@@ -280,6 +304,9 @@ export function StaffScheduleCalendar() {
 								trackerProps={pointer.trackerProps}
 							>
 								<ScheduleGrid
+									onSlot={slot.open}
+									strip={strip}
+									pick={workspace.pickCoverage}
 									onDay={openDay}
 									onOpen={handleShiftTap}
 									shifts={shifts}
@@ -295,8 +322,11 @@ export function StaffScheduleCalendar() {
 				</div>
 			</Card>
 
+			<SlotPicker slot={slot} staff={staffMembers} />
+			<ResizeStatus interaction={interaction} shifts={shifts} />
 			{sheetTarget && sheetStaffMember && (
 				<ShiftSheet
+					initial={slot.initial(shiftSheet.value)}
 					key={shiftSheet.value}
 					shift={sheetTarget.shift}
 					staffMember={sheetStaffMember}
@@ -343,13 +373,14 @@ function DesktopEditor({
 	return (
 		<div
 			className={cn(
-				"hidden min-w-0 gap-4 md:grid",
+				"hidden min-w-0 min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-4 md:grid",
 				!collapsed && "md:grid-cols-[15rem_minmax(0,1fr)]",
 			)}
+			data-week-editor=""
 			{...trackerProps}
 		>
 			{!collapsed && (
-				<aside className="min-w-0 space-y-3">
+				<aside className="flex min-h-0 min-w-0 flex-col gap-3">
 					<StaffSearch value={search} onChange={onSearch} />
 					{noMatch ? <EmptySearch /> : <StaffSidebar {...sidebar} />}
 				</aside>
@@ -359,105 +390,51 @@ function DesktopEditor({
 	);
 }
 
-type View = "Week" | "People" | "Day" | "Coverage";
+function useEditingKeys(
+	cancel: () => boolean,
+	undo: () => void,
+	locked: boolean,
+	setFullscreen: (active: boolean) => void,
+) {
+	useEffect(() => {
+		function key(event: KeyboardEvent) {
+			if (event.key === "Escape" && cancel()) {
+				event.preventDefault();
 
-function useWorkspace(phone: boolean) {
-	const [choice, choose] = useState<View>("Week");
-	const view = phone && choice === "Week" ? "People" : choice;
-	const [laneDay, setDay] = useState(0);
-	const [laneFocus, setFocus] = useState<{ day: number; time: string; note: string } | null>(null);
+				return;
+			}
 
-	function setLaneDay(day: number) {
-		setFocus(null);
-		setDay(day);
-	}
+			if (
+				event.key === "Escape" &&
+				!event.defaultPrevented &&
+				!document.querySelector('[role="dialog"],[role="alertdialog"],[role="listbox"]')
+			) {
+				setFullscreen(false);
+				event.preventDefault();
 
-	function openDay(day: number) {
-		setLaneDay(day);
-		choose("Day");
-	}
+				return;
+			}
 
-	function pickCoverage(day: number, time: string, count: number) {
-		const when = WEEKDAYS[day] + " at " + formatTime(time);
-		openDay(day);
-		setFocus({
-			day,
-			time,
-			note: count === 0 ? "No one is scheduled " + when : count + " scheduled " + when,
-		});
-	}
+			if (
+				locked ||
+				event.defaultPrevented ||
+				event.shiftKey ||
+				event.key.toLowerCase() !== "z" ||
+				!(event.ctrlKey || event.metaKey)
+			)
+				return;
 
-	const views: View[] = phone
-		? ["People", "Day", "Coverage"]
-		: ["Week", "Day", "People", "Coverage"];
+			if (
+				document.querySelector('[role="dialog"],[role="alertdialog"]') ||
+				document.activeElement?.closest("input,textarea,select,[contenteditable]")
+			)
+				return;
+			event.preventDefault();
+			undo();
+		}
 
-	return {
-		view,
-		views,
-		openDay,
-		laneDay,
-		setLaneDay,
-		laneFocus,
-		pickCoverage,
-		change: (next: View) => {
-			setFocus(null);
-			choose(next);
-		},
-	};
-}
+		window.addEventListener("keydown", key);
 
-function WorkspaceToolbar({
-	workspace,
-	collapsed,
-	toggle,
-}: {
-	workspace: ReturnType<typeof useWorkspace>;
-	collapsed: boolean;
-	toggle: () => void;
-}) {
-	return (
-		<>
-			<ViewPicker workspace={workspace} desktop />
-			{workspace.view === "Week" && (
-				<Button
-					className="hidden md:flex"
-					variant="outline"
-					aria-expanded={!collapsed}
-					onClick={toggle}
-				>
-					{collapsed ? "Show staff" : "Hide staff"}
-				</Button>
-			)}
-		</>
-	);
-}
-
-function ViewPicker({
-	workspace,
-	desktop = false,
-}: {
-	workspace: ReturnType<typeof useWorkspace>;
-	desktop?: boolean;
-}) {
-	return (
-		<fieldset
-			aria-label="Editor view"
-			className={cn(
-				"w-full grid-flow-col auto-cols-fr gap-1 rounded-lg bg-muted p-1 md:w-auto",
-				desktop ? "hidden md:grid" : "grid sticky top-14 z-10 md:hidden",
-			)}
-		>
-			{workspace.views.map((view) => (
-				<button
-					key={view}
-					type="button"
-					aria-pressed={workspace.view === view}
-					onClick={() => workspace.change(view)}
-					className="min-h-11 md:min-h-9 rounded-md px-2 text-sm font-medium text-muted-foreground aria-pressed:text-foreground aria-pressed:bg-surface aria-pressed:shadow-sm"
-				>
-					{view}
-				</button>
-			))}
-		</fieldset>
-	);
+		return () => window.removeEventListener("keydown", key);
+	}, [cancel, undo, locked, setFullscreen]);
 }
