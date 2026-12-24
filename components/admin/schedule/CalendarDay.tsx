@@ -1,4 +1,5 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import { usePointerPressed } from "@/hooks/use-pointer-pressed";
 import { weekTime } from "@/lib/fullcalendar-week";
 import { QUARTER_HOURS, shiftSheetPreview } from "@/lib/people-view";
 import { minutesOf } from "@/lib/coverage";
@@ -22,20 +23,26 @@ const KEYBOARD_SHIFT_START = QUARTER_HOURS.indexOf("10:00");
 
 export default function CalendarDay({ day, onDayChange, onOpen, onSlot, focus, ...draft }: Props) {
 	const { staff, shifts, semester } = draft;
+	const pressed = usePointerPressed();
+	const [lanes, setLanes] = useState(staff);
+
+	if (!pressed && lanes !== staff) setLanes(staff);
+
+	const memberAt = (column: number) => staff.find((member) => member._id === lanes.at(column)?._id);
 
 	const shiftEvents = useMemo(
 		() =>
 			shifts.flatMap((shift) => {
-				const column = staff.findIndex((member) => member._id === shift.userId);
+				const column = lanes.findIndex((member) => member._id === shift.userId);
 
 				return shift.dayOfWeek === day && column >= 0 ? [shiftEvent(shift, column)] : [];
 			}),
-		[shifts, staff, day],
+		[shifts, lanes, day],
 	);
 
 	const backgroundEvents = useMemo(
 		() =>
-			staff.flatMap((member, column) => [
+			lanes.flatMap((member, column) => [
 				...blockedRangesByWeekday(member, semester)[day].map((range) =>
 					blockedEvent(range, column),
 				),
@@ -50,7 +57,7 @@ export default function CalendarDay({ day, onDayChange, onOpen, onSlot, focus, .
 						]
 					: []),
 			]),
-		[staff, semester, day, focus],
+		[lanes, semester, day, focus],
 	);
 
 	function hoursOn(member: StaffMember) {
@@ -61,7 +68,7 @@ export default function CalendarDay({ day, onDayChange, onOpen, onSlot, focus, .
 		return minutes / 60;
 	}
 
-	if (!staff.length) return <output className="p-3 text-sm">No staff available</output>;
+	if (!lanes.length) return <output className="p-3 text-sm">No staff available</output>;
 
 	return (
 		<div data-week-editor="" className="flex min-h-0 flex-1 flex-col gap-3">
@@ -81,17 +88,17 @@ export default function CalendarDay({ day, onDayChange, onOpen, onSlot, focus, .
 			)}
 			<ScheduleCalendar
 				{...draft}
-				key={staff.length}
+				key={lanes.length}
 				label="Day schedule"
-				columns={staff.length}
+				columns={lanes.length}
 				lanes
 				scrollTime={focus?.time}
 				shiftEvents={shiftEvents}
 				backgroundEvents={backgroundEvents}
 				dayOf={() => day}
-				ownerAt={(column) => staff.at(column)}
+				ownerAt={memberAt}
 				header={(column) => {
-					const member = staff.at(column);
+					const member = memberAt(column);
 
 					return (
 						member && (
@@ -109,12 +116,12 @@ export default function CalendarDay({ day, onDayChange, onOpen, onSlot, focus, .
 					);
 				}}
 				onSlot={(column, index) => {
-					const member = staff.at(column);
+					const member = memberAt(column);
 
 					if (member) onSlot(member, index);
 				}}
 				onDraw={(column, placement) => {
-					const member = staff.at(column);
+					const member = memberAt(column);
 
 					if (member) place(draft, member, placement);
 				}}

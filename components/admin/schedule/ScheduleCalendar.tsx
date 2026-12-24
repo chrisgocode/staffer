@@ -21,6 +21,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
+import { usePointerPressed } from "@/hooks/use-pointer-pressed";
 import { minutesOf } from "@/lib/coverage";
 import { formatTime, formatTimeRange } from "@/lib/date-utils";
 import { columnOf, columnPlacement, weekTime } from "@/lib/fullcalendar-week";
@@ -155,7 +156,8 @@ export function ScheduleCalendar(props: Props) {
 	const root = useRef<HTMLElement>(null);
 	const [settledEvents, setSettledEvents] = useState(shiftEvents);
 
-	const { cancelled, copying, pressed } = useCalendarGestures(root, calendar, onHold);
+	const { cancelled, copying } = useCalendarGestures(root, calendar, onHold);
+	const pressed = usePointerPressed();
 
 	if (!pressed && JSON.stringify(settledEvents) !== JSON.stringify(shiftEvents))
 		setSettledEvents(shiftEvents);
@@ -287,7 +289,6 @@ function useCalendarGestures(
 ) {
 	const cancelled = useRef(false);
 	const [copying, setCopying] = useState(false);
-	const [pressed, setPressed] = useState(false);
 	const report = useRef(onHold);
 
 	useEffect(() => {
@@ -313,7 +314,6 @@ function useCalendarGestures(
 		function begin(e: PointerEvent) {
 			cancelled.current = false;
 			holding = true;
-			setPressed(true);
 			setCopying(e.altKey);
 
 			if (e.target instanceof Element)
@@ -325,10 +325,6 @@ function useCalendarGestures(
 		function stop() {
 			holding = false;
 			report.current?.(null);
-		}
-
-		function release() {
-			setTimeout(() => setPressed(false));
 		}
 
 		function modifier(e: KeyboardEvent) {
@@ -347,9 +343,6 @@ function useCalendarGestures(
 		editor.addEventListener("pointerdown", begin);
 		document.addEventListener("pointerup", stop);
 		document.addEventListener("pointercancel", stop);
-		window.addEventListener("mouseup", release);
-		window.addEventListener("touchend", release);
-		window.addEventListener("touchcancel", release);
 		document.addEventListener("keydown", modifier);
 		document.addEventListener("keyup", modifier);
 		document.addEventListener("keydown", escape);
@@ -360,16 +353,13 @@ function useCalendarGestures(
 			editor.removeEventListener("pointerdown", begin);
 			document.removeEventListener("pointerup", stop);
 			document.removeEventListener("pointercancel", stop);
-			window.removeEventListener("mouseup", release);
-			window.removeEventListener("touchend", release);
-			window.removeEventListener("touchcancel", release);
 			document.removeEventListener("keydown", modifier);
 			document.removeEventListener("keyup", modifier);
 			document.removeEventListener("keydown", escape);
 		};
 	}, [root, calendar]);
 
-	return { cancelled, copying, pressed };
+	return { cancelled, copying };
 }
 
 function ColumnHeader({ column }: { column: number }) {
