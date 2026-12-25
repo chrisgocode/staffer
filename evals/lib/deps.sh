@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-stamp=$(git -C "$EVAL_REPO" ls-tree "$EVAL_REF" package.json bun.lock holiday-scraper | sha256sum | cut -c1-16)
+stamp=$(git -C "$EVAL_REPO" ls-tree "$EVAL_REF" bun.lock holiday-scraper/bun.lock | sha256sum | cut -c1-16)
 [ "$(cat "$EVAL_DEPS/stamp" 2>/dev/null)" = "$stamp" ] && exit 0
 
 rm -rf "$EVAL_DEPS"
