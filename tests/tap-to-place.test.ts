@@ -58,6 +58,21 @@ function placed(outcome: ReturnType<typeof tap>, id: Id<"staffShifts">) {
 }
 
 describe("placing a shift by tapping a lane", () => {
+	test("a student who lost access while their shift was being moved keeps it where it was", () => {
+		expect(
+			tapToPlace({
+				staffMember: { ...maya, lostAccess: true },
+				dayOfWeek: 1,
+				percentY: percentAt(16),
+				moving: existing,
+				context: { shifts: [existing], semesterDates, newShiftId },
+			}),
+		).toEqual({
+			kind: "refused",
+			reason: "Maya Chen no longer has student access. Their shifts can only be deleted.",
+		});
+	});
+
 	test("snaps the tap down to the quarter hour and places the default hour", () => {
 		expect(placed(tap(4, 9.4), newShiftId)).toEqual([4, "09:15", "10:15"]);
 	});

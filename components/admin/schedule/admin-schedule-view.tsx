@@ -17,7 +17,7 @@ import { useScheduleData } from "@/hooks/use-schedule-data";
 import { useSheetUrl } from "@/hooks/use-sheet-url";
 import { useScheduleDraft } from "@/hooks/use-schedule-draft";
 import { formatTimeRange } from "@/lib/date-utils";
-import { weeklyComparisons } from "@/lib/people-view";
+import { scheduledPeople, weeklyComparisons } from "@/lib/people-view";
 import { summarizeDraft } from "@/lib/schedule-draft";
 import { usePhone } from "@/hooks/use-phone";
 import { createStaffSearch } from "@/lib/staff-search";
@@ -99,8 +99,6 @@ export function StaffScheduleCalendar() {
 		discardDraft,
 	} = useScheduleData(selectedSemester);
 
-	const { search, setSearch, matches, noMatch } = useStaffSearch(staffMembers);
-
 	const editorView = scheduleEditorView({
 		semesters: semesterData?.semesters,
 		schedule: scheduleData,
@@ -119,6 +117,9 @@ export function StaffScheduleCalendar() {
 		serverShifts: draft?.shifts ?? publishedShifts,
 		saveDraft,
 	});
+
+	const people = useMemo(() => scheduledPeople(staffMembers, shifts), [staffMembers, shifts]);
+	const { search, setSearch, matches, noMatch } = useStaffSearch(people);
 
 	const comparisons = useMemo(
 		() => weeklyComparisons(staffMembers, shifts),
@@ -160,7 +161,7 @@ export function StaffScheduleCalendar() {
 
 	const sheetTarget = shiftSheetTarget(shiftSheet.value, shifts);
 
-	const sheetStaffMember = staffMembers.find((member) => member._id === sheetTarget?.userId);
+	const sheetStaffMember = people.find((member) => member._id === sheetTarget?.userId);
 
 	const handleSaveShift = (placement: Pick<Shift, "dayOfWeek" | "startTime" | "endTime">) => {
 		if (sheetTarget?.shift) {
@@ -255,7 +256,7 @@ export function StaffScheduleCalendar() {
 								<DayView
 									day={laneDay}
 									onDayChange={setLaneDay}
-									staffMembers={staffMembers}
+									staffMembers={people}
 									shifts={shifts}
 									semester={semester}
 									onChange={setShifts}
@@ -276,13 +277,12 @@ export function StaffScheduleCalendar() {
 								comparisons={comparisons}
 								search={search}
 								onSearch={setSearch}
-								noMatch={noMatch}
 								staffMembers={matches}
 								shifts={shifts}
 								onAddShift={(member) => shiftSheet.openSheet(`new:${member._id}`)}
 							>
 								<CalendarWeek
-									staff={staffMembers}
+									staff={people}
 									shifts={shifts}
 									semester={semester}
 									onChange={setShifts}
@@ -365,16 +365,17 @@ function DesktopEditor({
 	collapsed,
 	search,
 	onSearch,
-	noMatch,
 	children,
 	...sidebar
 }: ComponentProps<typeof StaffSidebar> & {
 	collapsed: boolean;
 	search: string;
 	onSearch: (query: string) => void;
-	noMatch: boolean;
 	children: ReactNode;
 }) {
+	const noMatch =
+		search.trim().length > 0 && sidebar.staffMembers.every((member) => member.lostAccess);
+
 	return (
 		<div
 			className={cn(

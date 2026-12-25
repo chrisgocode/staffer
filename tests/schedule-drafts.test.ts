@@ -147,7 +147,9 @@ describe("saving a draft checks shifts like publishing does", () => {
 					shifts: [{ userId: admin.userId, ...mondayMorning }],
 				}),
 			),
-		).toBe("Shifts can only be assigned to active students");
+		).toBe(
+			"Shifts can only be assigned to active students. Check Ada Admin's shift on Monday 09:00-11:00",
+		);
 	});
 });
 

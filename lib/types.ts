@@ -87,8 +87,9 @@ interface SchedulePreferences {
 export interface StaffMember {
 	_id: Id<"users">;
 	name: string;
-	email: string;
+	email?: string;
 	color: string;
+	lostAccess?: boolean;
 	classSchedule?: ClassSchedule[];
 	preferences?: {
 		schedule?: Record<string, SchedulePreferences>;
