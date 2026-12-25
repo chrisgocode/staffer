@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { seedSemester, seedStaffSchedule } from "./convex";
+import { purgeAccount, seedSemester, seedStaffSchedule } from "./convex";
 import { expect, test } from "./fixtures";
 import {
 	centerOf,
@@ -322,9 +322,10 @@ test("a scheduler draws in a student's Day lane, hands the shift over and adds o
 test("a shift handed over in Day lands on the right student when another joins mid-drag", async ({
 	signIn,
 }) => {
-	const { page, email } = await signIn("admin");
-	const first = await signIn("student");
-	const second = await signIn("student");
+	const [{ page, email }, leaving] = await Promise.all([signIn("admin"), signIn("student")]);
+	const [first, second] = await Promise.all([signIn("student"), signIn("student")]);
+	await Promise.all([leaving, first, second].map((student) => student.page.close()));
+	const holdLiveUpdates = await holdableLiveUpdates(page);
 	const semester = await seedSemester(email);
 	await seedStaffSchedule(email, {
 		shifts: [{ staffEmail: first.email, dayOfWeek: 1, startTime: "09:00", endTime: "11:00" }],
@@ -332,19 +333,24 @@ test("a shift handed over in Day lands on the right student when another joins m
 	await openOwnSchedule(page, semester);
 	await page.getByRole("button", { name: "Tuesday", exact: true }).click();
 	const held = shiftOf(page, first.name, "9:00 AM – 11:00 AM");
-	await held.hover();
-	await page.mouse.down();
-	const { y } = await centerOf(held);
-	const { x } = await gridPoint(page, second.name, 9);
-	await page.mouse.move(x, y, { steps: 8 });
-	const third = await signIn("student");
-	await page.mouse.move(x, y + 1);
+	const laneOf = (name: string) => page.getByRole("button", { name: `Add a shift for ${name}` });
+	await expect(held).toBeVisible();
+	await expect(laneOf(leaving.name)).toBeVisible();
+	await expect(laneOf(second.name)).toBeVisible();
+	let joining = "";
+	await holdLiveUpdates(async () => {
+		joining = (await signIn("student")).name;
+		await purgeAccount(leaving.email);
+		await held.hover();
+		await page.mouse.down();
+		const { y } = await centerOf(held);
+		await page.mouse.move((await gridPoint(page, second.name, 9)).x, y, { steps: 8 });
+	});
+	await expect(laneOf(leaving.name)).toHaveCount(0);
 	await page.mouse.up();
 	await expect(shiftOf(page, second.name, "9:00 AM – 11:00 AM")).toBeVisible();
 	await expect(held).toHaveCount(0);
-	await expect(
-		page.getByRole("button", { name: `Add a shift for ${third.name}, 0 h on Tuesday` }),
-	).toBeVisible();
+	await expect(laneOf(joining)).toBeVisible();
 });
 
 test("the whole week editor fits a laptop screen and later hours scroll inside the grid", async ({
