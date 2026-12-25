@@ -95,7 +95,7 @@ function useStudentEvents() {
 function useOpenedEvent(eventId: string | null, events: Event[]) {
 	const listedEvent = events.find((event) => event._id === eventId);
 	const linkedEvent = useQuery(api.events.getEvent, eventId !== null && !listedEvent ? { eventId } : "skip");
-	
+
 	return openedEvent(eventId, listedEvent, linkedEvent);
 }
 
