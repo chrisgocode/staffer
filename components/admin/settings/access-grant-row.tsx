@@ -2,6 +2,7 @@
 
 import { type FunctionReturnType } from "convex/server";
 import { Ban, RotateCcw } from "lucide-react";
+import { memo } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -27,28 +28,27 @@ export type AccessGrant = FunctionReturnType<
 	typeof api.access.listAccessGrants
 >[number];
 
-export function AccessGrantRow({
-	grant,
-	requestInFlight,
+export type AccessGrantRowHandlers = {
+	onPendingChange: (change: PendingAccessChange) => void;
+	onEventManagerChange: (userId: Id<"users">, canManageEvents: boolean) => Promise<void>;
+	onRestore: (email: string, role: "ADMIN" | "STUDENT") => Promise<void>;
+};
+
+export const AccessGrantRow = memo(function AccessGrantRow({
+	isSavingEventAccess,
+	isRestoring,
 	onPendingChange,
 	onEventManagerChange,
 	onRestore,
-}: {
-	grant: AccessGrant;
-	requestInFlight: (key: string) => "eventManager" | "restore" | undefined;
-	onPendingChange: (change: PendingAccessChange) => void;
-	onEventManagerChange: (userId: Id<"users">, canManageEvents: boolean) => void;
-	onRestore: (email: string, role: "ADMIN" | "STUDENT") => void;
-}) {
+	...grant
+}: AccessGrant &
+	AccessGrantRowHandlers & {
+		isSavingEventAccess: boolean;
+		isRestoring: boolean;
+	}) {
 	const statusLabel = STATE_LABELS[grant.state];
 
 	const unavailableReason = manageEventsUnavailableReason(grant);
-
-	const cannotManageEvents =
-		unavailableReason !== null ||
-		(grant.userId !== undefined && requestInFlight(grant.userId) === "eventManager");
-
-	const isRestoring = requestInFlight(grant.email) === "restore";
 
 	return (
 		<li className="grid gap-3 p-4 lg:grid-cols-[minmax(0,1fr)_11rem_14rem_auto] lg:items-center">
@@ -96,10 +96,10 @@ export function AccessGrantRow({
 					aria-label={`Manage events for ${grant.name || grant.email}`}
 					aria-describedby={unavailableReason ? `manage-events-reason-${grant._id}` : undefined}
 					checked={grant.canManageEvents}
-					disabled={cannotManageEvents}
+					disabled={unavailableReason !== null || isSavingEventAccess}
 					onCheckedChange={(checked) =>
 						grant.userId &&
-						onEventManagerChange(grant.userId, checked === true)
+						void onEventManagerChange(grant.userId, checked === true)
 					}
 				/>
 				<label htmlFor={`manage-events-${grant._id}`}>
@@ -116,7 +116,7 @@ export function AccessGrantRow({
 					variant="outline"
 					size="sm"
 					disabled={isRestoring}
-					onClick={() => onRestore(grant.email, grant.role)}
+					onClick={() => void onRestore(grant.email, grant.role)}
 				>
 					<RotateCcw className="mr-2 h-4 w-4" />
 					{isRestoring ? "Restoring…" : "Restore"}
@@ -136,4 +136,4 @@ export function AccessGrantRow({
 			)}
 		</li>
 	);
-}
+});

@@ -3,7 +3,7 @@
 import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
 import { useMutation, useQuery } from "convex/react";
 import { Ban, Search, UserPlus } from "lucide-react";
-import { useId, useMemo, useState } from "react";
+import { memo, useCallback, useId, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { undoLabel } from "@/components/ui/sonner";
 import { Button } from "@/components/ui/button";
@@ -15,7 +15,7 @@ import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { useInFlight } from "@/hooks/use-in-flight";
 import { getConvexErrorMessage } from "@/lib/convex-error";
-import { type AccessGrant, AccessGrantRow } from "./access-grant-row";
+import { type AccessGrant, AccessGrantRow, type AccessGrantRowHandlers } from "./access-grant-row";
 import { AddPeopleSheet } from "./add-people-sheet";
 import { createAccessGrantSearch } from "./access-grant-search";
 import {
@@ -29,21 +29,25 @@ export function PeopleAndAccessCard() {
 	const grantAccess = useMutation(api.access.grantAccess);
 	const revokeAccess = useMutation(api.access.revokeAccess);
 
-	const setCanManageEvents = useMutation(api.access.setCanManageEvents).withOptimisticUpdate(
-		(localStore, args) => {
-			const current = localStore.getQuery(api.access.listAccessGrants, {});
+	const saveCanManageEvents = useMutation(api.access.setCanManageEvents);
 
-			if (!current) return;
-			localStore.setQuery(
-				api.access.listAccessGrants,
-				{},
-				current.map((grant) =>
-					grant.userId === args.userId
-						? { ...grant, canManageEvents: args.canManageEvents }
-						: grant,
-				),
-			);
-		},
+	const setCanManageEvents = useMemo(
+		() =>
+			saveCanManageEvents.withOptimisticUpdate((localStore, args) => {
+				const current = localStore.getQuery(api.access.listAccessGrants, {});
+
+				if (!current) return;
+				localStore.setQuery(
+					api.access.listAccessGrants,
+					{},
+					current.map((grant) =>
+						grant.userId === args.userId
+							? { ...grant, canManageEvents: args.canManageEvents }
+							: grant,
+					),
+				);
+			}),
+		[saveCanManageEvents],
 	);
 
 	const [accessQuery, setAccessQuery] = useState("");
@@ -52,7 +56,7 @@ export function PeopleAndAccessCard() {
 
 	const [pendingChange, setPendingChange] = useState<PendingAccessChange | null>(null);
 
-	const inFlight = useInFlight<"eventManager" | "restore">();
+	const { rows: inFlightRows, begin, end } = useInFlight<"eventManager" | "restore">();
 
 	const revokedCount = grants?.filter((grant) => grant.status === "REVOKED").length ?? 0;
 
@@ -69,28 +73,34 @@ export function PeopleAndAccessCard() {
 		return query ? accessGrantSearch.search(query).map(({ item }) => item) : visibleGrants;
 	}, [accessGrantSearch, accessQuery, visibleGrants]);
 
-	const handleRoleChange = async (
-		emailAddress: string,
-		nextRole: "ADMIN" | "STUDENT",
-		fallbackError = "Could not update role",
-	) => {
-		try {
-			await grantAccess({ email: emailAddress, role: nextRole });
-		} catch (error) {
-			console.error(error);
-			toast.error(getConvexErrorMessage(error, fallbackError));
-		}
-	};
+	const handleRoleChange = useCallback(
+		async (
+			emailAddress: string,
+			nextRole: "ADMIN" | "STUDENT",
+			fallbackError = "Could not update role",
+		) => {
+			try {
+				await grantAccess({ email: emailAddress, role: nextRole });
+			} catch (error) {
+				console.error(error);
+				toast.error(getConvexErrorMessage(error, fallbackError));
+			}
+		},
+		[grantAccess],
+	);
 
-	const handleRestore = async (emailAddress: string, role: "ADMIN" | "STUDENT") => {
-		if (!inFlight.begin(emailAddress, "restore")) return;
+	const handleRestore = useCallback(
+		async (emailAddress: string, role: "ADMIN" | "STUDENT") => {
+			if (!begin(emailAddress, "restore")) return;
 
-		try {
-			await handleRoleChange(emailAddress, role, "Could not restore access");
-		} finally {
-			inFlight.end(emailAddress);
-		}
-	};
+			try {
+				await handleRoleChange(emailAddress, role, "Could not restore access");
+			} finally {
+				end(emailAddress);
+			}
+		},
+		[begin, end, handleRoleChange],
+	);
 
 	const handleRevoke = async (emailAddress: string) => {
 		const role = grants?.find((grant) => grant.email === emailAddress)?.role;
@@ -123,26 +133,21 @@ export function PeopleAndAccessCard() {
 		}
 	};
 
-	const handleEventManagerChange = async (userId: Id<"users">, canManageEvents: boolean) => {
-		if (!inFlight.begin(userId, "eventManager")) return;
+	const handleEventManagerChange = useCallback(
+		async (userId: Id<"users">, canManageEvents: boolean) => {
+			if (!begin(userId, "eventManager")) return;
 
-		try {
-			await setCanManageEvents({ userId, canManageEvents });
-		} catch (error) {
-			console.error(error);
-			toast.error("Could not update event access");
-		} finally {
-			inFlight.end(userId);
-		}
-	};
-
-	const rowHandlers = {
-		requestInFlight: (key: string) => inFlight.rows.get(key),
-		onPendingChange: setPendingChange,
-		onEventManagerChange: (userId: Id<"users">, canManageEvents: boolean) =>
-			void handleEventManagerChange(userId, canManageEvents),
-		onRestore: (email: string, role: "ADMIN" | "STUDENT") => void handleRestore(email, role),
-	};
+			try {
+				await setCanManageEvents({ userId, canManageEvents });
+			} catch (error) {
+				console.error(error);
+				toast.error("Could not update event access");
+			} finally {
+				end(userId);
+			}
+		},
+		[begin, end, setCanManageEvents],
+	);
 
 	return (
 		<div className="space-y-6">
@@ -190,18 +195,13 @@ export function PeopleAndAccessCard() {
 								: "No one has access yet. Add people to get started."}
 						</div>
 					) : (
-						<>
-							<GrantGroup
-								title="Administrators"
-								grants={matchingGrants.filter((grant) => grant.role === "ADMIN")}
-								{...rowHandlers}
-							/>
-							<GrantGroup
-								title="Students"
-								grants={matchingGrants.filter((grant) => grant.role === "STUDENT")}
-								{...rowHandlers}
-							/>
-						</>
+						<GrantGroups
+							grants={matchingGrants}
+							inFlightRows={inFlightRows}
+							onPendingChange={setPendingChange}
+							onEventManagerChange={handleEventManagerChange}
+							onRestore={handleRestore}
+						/>
 					)}
 				</>
 			)}
@@ -216,14 +216,34 @@ export function PeopleAndAccessCard() {
 	);
 }
 
+type GrantListProps = {
+	grants: AccessGrant[];
+	inFlightRows: ReadonlyMap<string, "eventManager" | "restore">;
+} & AccessGrantRowHandlers;
+
+const GrantGroups = memo(function GrantGroups({ grants, ...listProps }: GrantListProps) {
+	return (
+		<>
+			<GrantGroup
+				title="Administrators"
+				grants={grants.filter((grant) => grant.role === "ADMIN")}
+				{...listProps}
+			/>
+			<GrantGroup
+				title="Students"
+				grants={grants.filter((grant) => grant.role === "STUDENT")}
+				{...listProps}
+			/>
+		</>
+	);
+});
+
 function GrantGroup({
 	title,
 	grants,
+	inFlightRows,
 	...rowHandlers
-}: { title: string; grants: AccessGrant[] } & Omit<
-	React.ComponentProps<typeof AccessGrantRow>,
-	"grant"
->) {
+}: { title: string } & GrantListProps) {
 	const headingId = useId();
 
 	if (grants.length === 0) return null;
@@ -238,7 +258,15 @@ function GrantGroup({
 			</h2>
 			<ul aria-label={title} className="divide-y rounded-xl border bg-surface">
 				{grants.map((grant) => (
-					<AccessGrantRow key={grant._id} grant={grant} {...rowHandlers} />
+					<AccessGrantRow
+						key={grant._id}
+						{...grant}
+						isSavingEventAccess={
+							grant.userId !== undefined && inFlightRows.get(grant.userId) === "eventManager"
+						}
+						isRestoring={inFlightRows.get(grant.email) === "restore"}
+						{...rowHandlers}
+					/>
 				))}
 			</ul>
 		</section>
