@@ -8,6 +8,7 @@ import { confirmedCount, syncOpenSpots } from "./eventCapacity";
 import { eventDay, eventWhen, notify, retract, signedUpStudents, tellStudentAboutSignup } from "./inbox";
 import { getActiveIdentity, isEventManager, requireEventManager } from "./permissions";
 import { recordFeatureUse } from "./analytics";
+import { managedSignup, signupsForEventManager } from "./signups";
 
 function assertValidSpotsTotal(spotsTotal: number) {
 	if (!Number.isInteger(spotsTotal) || spotsTotal < 1) {
@@ -84,6 +85,26 @@ export const listManagedEvents = query({
 		return rows.toSorted(
 			(a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime),
 		);
+	},
+});
+
+export const getManagedEvent = query({
+	args: { eventId: v.string() },
+	returns: v.union(
+		v.null(),
+		v.object({ event: eventSchema, signups: v.array(managedSignup) }),
+	),
+	handler: async (ctx, args) => {
+		const identity = await getActiveIdentity(ctx);
+		const eventId = ctx.db.normalizeId("events", args.eventId);
+
+		if (!identity || !eventId) return null;
+
+		const event = await ctx.db.get("events", eventId);
+
+		if (!event) return null;
+
+		return { event, signups: await signupsForEventManager(ctx, identity, event) };
 	},
 });
 
