@@ -97,18 +97,20 @@ export async function listScheduleShifts(ctx: QueryCtx, scheduleId: Id<"staffSch
 		.withIndex("by_schedule_and_day", (q) => q.eq("scheduleId", scheduleId))
 		.collect();
 
-	return await Promise.all(
-		shifts.map(async (shift) => {
-			const user = includeNames ? await ctx.db.get("users", shift.userId) : null;
+	const userIds = includeNames ? [...new Set(shifts.map((shift) => shift.userId))] : [];
 
-			return {
-				_id: shift._id,
-				userId: shift.userId,
-				userName: user?.name ?? "Unknown",
-				dayOfWeek: shift.dayOfWeek,
-				startTime: shift.startTime,
-				endTime: shift.endTime,
-			};
-		}),
+	const names = new Map(
+		await Promise.all(
+			userIds.map(async (userId) => [userId, (await ctx.db.get("users", userId))?.name] as const),
+		),
 	);
+
+	return shifts.map((shift) => ({
+		_id: shift._id,
+		userId: shift.userId,
+		userName: names.get(shift.userId) ?? "Unknown",
+		dayOfWeek: shift.dayOfWeek,
+		startTime: shift.startTime,
+		endTime: shift.endTime,
+	}));
 }

@@ -27,6 +27,35 @@ afterEach(() => {
 
 const mondayMorning = { dayOfWeek: 0, startTime: "09:00", endTime: "11:00" };
 
+test("a large roster's schedule loads for the admin and for students", async () => {
+	setNewYorkTime("2026-03-01 12:00 New York");
+	const t = newBackend({ transactionLimits: true });
+	const admin = await signIn(t, { name: "Ada Admin", role: "ADMIN" });
+	await createSemester(t);
+
+	const students = await Promise.all(Array.from({ length: 120 }, (_, index) =>
+		studentWithClasses(t, `Student ${index}`, Array.from({ length: 100 }, () => ({}))),
+	));
+
+	await publishStaffSchedule(t, admin.userId, {
+		shifts: students.flatMap(({ userId }) =>
+			[0, 1, 2, 3, 4].flatMap((dayOfWeek) => [
+				{ userId, dayOfWeek, startTime: "09:00", endTime: "10:00" },
+				{ userId, dayOfWeek, startTime: "10:00", endTime: "11:00" },
+				{ userId, dayOfWeek, startTime: "15:00", endTime: "16:00" },
+				{ userId, dayOfWeek, startTime: "16:00", endTime: "17:00" },
+			]),
+		),
+	});
+
+	const forAdmin = await admin.as.query(api.schedule.schedule.getScheduleForSemester, { semester: "Spring 2026" });
+	const forStudent = await students[0].as.query(api.schedule.schedule.getStudentSchedule, {});
+
+	expect(forAdmin?.shifts).toHaveLength(2400);
+	expect(new Set(forAdmin?.shifts.map((shift) => shift.userName)).size).toBe(120);
+	expect(forStudent.schedule?.shifts.filter((shift) => shift.isCurrentUser)).toHaveLength(20);
+});
+
 describe("saving a schedule draft", () => {
 	test("the first save creates a draft and leaves the published schedule as students see it", async () => {
 		const { t, admin, student } = await setup();
