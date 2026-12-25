@@ -195,8 +195,9 @@ export function DayLanes({
 				</div>
 				{staffMembers.map((member) => {
 					const classBands = blockedRangesByWeekday(member, semester)[day].flatMap((range) => {
-						const position =
-							range.source === "class" && getClassBandPosition(range.startTime, range.endTime);
+						if (range.source !== "class") return [];
+
+						const position = getClassBandPosition(range.startTime, range.endTime);
 
 						return position ? [{ startTime: range.startTime, position }] : [];
 					});
