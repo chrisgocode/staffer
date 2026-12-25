@@ -36,15 +36,24 @@ test("a large roster's schedule loads for the admin and for students", async () 
 		studentWithClasses(t, `Student ${index}`, Array.from({ length: 100 }, () => ({}))),
 	));
 
-	await publishStaffSchedule(t, admin.userId, {
-		shifts: students.flatMap(({ userId }) =>
-			[0, 1, 2, 3, 4].flatMap((dayOfWeek) => [
-				{ userId, dayOfWeek, startTime: "09:00", endTime: "10:00" },
-				{ userId, dayOfWeek, startTime: "10:00", endTime: "11:00" },
-				{ userId, dayOfWeek, startTime: "15:00", endTime: "16:00" },
-				{ userId, dayOfWeek, startTime: "16:00", endTime: "17:00" },
-			]),
-		),
+	const shifts = students.flatMap(({ userId }) =>
+		[0, 1, 2, 3, 4].flatMap((dayOfWeek) => [
+			{ userId, dayOfWeek, startTime: "09:00", endTime: "10:00" },
+			{ userId, dayOfWeek, startTime: "10:00", endTime: "11:00" },
+			{ userId, dayOfWeek, startTime: "15:00", endTime: "16:00" },
+			{ userId, dayOfWeek, startTime: "16:00", endTime: "17:00" },
+		]),
+	);
+
+	await t.run(async (ctx) => {
+		const scheduleId = await ctx.db.insert("staffSchedules", {
+			semester: "Spring 2026",
+			createdAt: 0,
+			createdBy: admin.userId,
+			status: "PUBLISHED",
+		});
+
+		await Promise.all(shifts.map((shift) => ctx.db.insert("staffShifts", { scheduleId, ...shift })));
 	});
 
 	const forAdmin = await admin.as.query(api.schedule.schedule.getScheduleForSemester, { semester: "Spring 2026" });
