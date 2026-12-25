@@ -344,7 +344,7 @@ describe("staff schedule rejections explain themselves", () => {
 			await ruleViolationOf(
 				publish({ userId: admin.userId, dayOfWeek: 0, startTime: "09:00", endTime: "10:00" }),
 			),
-		).toBe("Shifts can only be assigned to active students");
+		).toBe("Shifts can only be assigned to active students. Check Ada Admin's shift on Monday 09:00-10:00");
 	});
 
 	test("a shift cannot be given to someone who does not exist", async () => {

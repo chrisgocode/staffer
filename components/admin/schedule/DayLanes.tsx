@@ -132,8 +132,11 @@ export function DayLanes({
 		}
 	};
 
-	const startPress = (shift: Shift) => {
+	const startPress = (member: StaffMember, shift: Shift) => {
 		longPressed.current = false;
+
+		if (member.lostAccess) return;
+
 		pressTimer.current = setTimeout(() => {
 			longPressed.current = true;
 			setPlacingId(null);
@@ -154,7 +157,7 @@ export function DayLanes({
 				aria-label="Staff tray"
 				className="-mx-4 flex min-w-0 gap-2 overflow-x-auto px-4 pb-1"
 			>
-				{staffMembers.map((member) => (
+				{staffMembers.filter((member) => !member.lostAccess).map((member) => (
 					<button
 						key={member._id}
 						type="button"
@@ -251,7 +254,7 @@ export function DayLanes({
 									<button
 										key={shift._id}
 										type="button"
-										onPointerDown={() => startPress(shift)}
+										onPointerDown={() => startPress(member, shift)}
 										onPointerUp={endPress}
 										onPointerLeave={endPress}
 										onContextMenu={(event) => event.preventDefault()}
