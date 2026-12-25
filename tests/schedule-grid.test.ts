@@ -8,7 +8,7 @@ import {
 	parseDaysToIndices,
 } from "../lib/schedule-conflict-utils";
 import { getStaffColor, staffColors } from "../lib/schedule-colors";
-import { getShiftPosition } from "../lib/schedule-utils";
+import { getClassBandPosition, getShiftPosition } from "../lib/schedule-utils";
 import { calculateShiftLayout, shiftsOverlap } from "../lib/shift-layout-utils";
 
 const shift = (_id: string, startTime: string, endTime: string, dayOfWeek = 0) => ({
@@ -92,6 +92,29 @@ describe("schedule grid positioning", () => {
 		expect(() => getShiftPosition("07:00", "09:00")).toThrow("Invalid time range");
 		expect(() => getShiftPosition("20:00", "22:00")).toThrow("Invalid time range");
 		expect(() => getShiftPosition("10:00", "10:00")).toThrow("Invalid time range");
+	});
+
+	test("a class running past 9 PM is drawn down to the bottom of the grid", () => {
+		const band = getClassBandPosition("18:30", "21:15");
+
+		expect(Number.parseFloat(band?.top ?? "")).toBeCloseTo(80.769, 2);
+		expect(Number.parseFloat(band?.height ?? "")).toBeCloseTo(19.231, 2);
+	});
+
+	test("a class starting before 8 AM is drawn from the top of the grid", () => {
+		const band = getClassBandPosition("07:00", "09:00");
+
+		expect(band?.top).toBe("0%");
+		expect(Number.parseFloat(band?.height ?? "")).toBeCloseTo(7.692, 2);
+	});
+
+	test("a class outside the grid's hours is not drawn", () => {
+		expect(getClassBandPosition("06:30", "08:00")).toBeNull();
+		expect(getClassBandPosition("21:00", "22:15")).toBeNull();
+	});
+
+	test("a class inside the grid's hours is drawn where a shift at that time would be", () => {
+		expect(getClassBandPosition("14:30", "16:00")).toEqual(getShiftPosition("14:30", "16:00"));
 	});
 });
 
