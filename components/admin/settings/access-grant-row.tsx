@@ -2,7 +2,7 @@
 
 import { type FunctionReturnType } from "convex/server";
 import { Ban, RotateCcw } from "lucide-react";
-import { memo } from "react";
+import { memo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -23,6 +23,8 @@ const STATE_LABELS = {
 	AWAITING_SIGN_IN: "Awaiting sign-in",
 	REVOKED: "Revoked",
 } as const;
+
+const ROLE_LABELS = { ADMIN: "Administrator", STUDENT: "Student" } as const;
 
 export type AccessGrant = FunctionReturnType<
 	typeof api.access.listAccessGrants
@@ -46,6 +48,8 @@ export const AccessGrantRow = memo(function AccessGrantRow({
 		isSavingEventAccess: boolean;
 		isRestoring: boolean;
 	}) {
+	const [roleOptionsNeeded, setRoleOptionsNeeded] = useState(false);
+
 	const statusLabel = STATE_LABELS[grant.state];
 
 	const unavailableReason = manageEventsUnavailableReason(grant);
@@ -68,6 +72,7 @@ export const AccessGrantRow = memo(function AccessGrantRow({
 			<Select
 				value={grant.role}
 				disabled={grant.status === "REVOKED"}
+				onOpenChange={() => setRoleOptionsNeeded(true)}
 				onValueChange={(value) => {
 					if (!isUserRole(value)) return;
 					onPendingChange({
@@ -80,15 +85,16 @@ export const AccessGrantRow = memo(function AccessGrantRow({
 				<SelectTrigger
 					className="w-full"
 					aria-label={`Role for ${grant.email}`}
+					onFocus={() => setRoleOptionsNeeded(true)}
 				>
-					<SelectValue />
+					<SelectValue>{ROLE_LABELS[grant.role]}</SelectValue>
 				</SelectTrigger>
-				<SelectContent>
-					<SelectItem value="STUDENT">Student</SelectItem>
-					<SelectItem value="ADMIN">
-						Administrator
-					</SelectItem>
-				</SelectContent>
+				{roleOptionsNeeded && (
+					<SelectContent>
+						<SelectItem value="STUDENT">{ROLE_LABELS.STUDENT}</SelectItem>
+						<SelectItem value="ADMIN">{ROLE_LABELS.ADMIN}</SelectItem>
+					</SelectContent>
+				)}
 			</Select>
 			<div className="grid grid-cols-[auto_1fr] items-center gap-x-2 text-sm">
 				<Checkbox
