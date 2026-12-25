@@ -43,6 +43,13 @@ type KnownViolationWithGeneratedId = {
 	reason: string;
 };
 
+const INSTANT_ANIMATIONS = `*, ::before, ::after {
+	animation-duration: 0s !important;
+	animation-delay: 0s !important;
+	transition-duration: 0s !important;
+	transition-delay: 0s !important;
+}`;
+
 const KNOWN_VIOLATIONS: KnownViolation[] = [];
 
 const KNOWN_VIOLATIONS_WITH_GENERATED_ID: KnownViolationWithGeneratedId[] = [
@@ -231,6 +238,12 @@ export const test = base.extend<Fixtures>({
 			});
 
 			contexts.push(context);
+			await context.addInitScript((css) => {
+				const sheet = new CSSStyleSheet();
+
+				sheet.replaceSync(css);
+				document.adoptedStyleSheets = [sheet];
+			}, INSTANT_ANIMATIONS);
 
 			const page = await context.newPage();
 
