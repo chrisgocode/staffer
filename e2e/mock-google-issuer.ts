@@ -73,6 +73,8 @@ function accountPicker(authorizeRequest: URL) {
 }
 
 createServer((request, response) => {
+	response.setHeader("connection", "close");
+
 	const url = new URL(request.url ?? "/", issuerUrl);
 
 	const needsAccountChoice =

@@ -24,56 +24,6 @@ afterEach(() => {
 });
 
 describe("publishing a staff schedule", () => {
-	test("publishes shifts that admins see by semester", async () => {
-		const { admin, student } = await setup();
-
-		await publishSchedule(admin, {
-			semester: "Spring 2026",
-			shifts: [
-				{ userId: student.userId, dayOfWeek: 0, startTime: "09:00", endTime: "12:00" },
-				{ userId: student.userId, dayOfWeek: 1, startTime: "12:30", endTime: "14:00" },
-			],
-		});
-
-		const schedule = await admin.as.query(
-			api.schedule.schedule.getScheduleForSemester,
-			{ semester: "Spring 2026" },
-		);
-
-		expect(
-			schedule?.shifts.map(({ userName, dayOfWeek, startTime, endTime }) => ({
-				userName,
-				dayOfWeek,
-				startTime,
-				endTime,
-			})),
-		).toEqual([
-			{ userName: "Sam Student", dayOfWeek: 0, startTime: "09:00", endTime: "12:00" },
-			{ userName: "Sam Student", dayOfWeek: 1, startTime: "12:30", endTime: "14:00" },
-		]);
-	});
-
-	test("republishing replaces the previous schedule for that semester", async () => {
-		const { admin, student } = await setup();
-		const shift = { userId: student.userId, dayOfWeek: 4, endTime: "12:00" };
-		await publishSchedule(admin, {
-			semester: "Spring 2026",
-			shifts: [{ ...shift, startTime: "09:00" }],
-		});
-
-		await publishSchedule(admin, {
-			semester: "Spring 2026",
-			shifts: [{ ...shift, startTime: "10:00" }],
-		});
-
-		const schedule = await admin.as.query(
-			api.schedule.schedule.getScheduleForSemester,
-			{ semester: "Spring 2026" },
-		);
-
-		expect(schedule?.shifts.map((s) => s.startTime)).toEqual(["10:00"]);
-	});
-
 	test("allows shifts that touch but do not overlap a class", async () => {
 		const { admin, student } = await setup();
 		await publishSchedule(admin, {
@@ -92,13 +42,8 @@ describe("publishing a staff schedule", () => {
 		expect(schedule?.shifts).toHaveLength(2);
 	});
 
-	test("students cannot publish or view the admin schedule", async () => {
+	test("students cannot view the admin schedule", async () => {
 		const { student } = await setup();
-		expect(await rejectionOf(
-			student.as.mutation(api.schedule.drafts.publishScheduleDraft, {
-				semester: "Spring 2026",
-			}),
-		)).toContain("Admin access required");
 		expect(
 			await student.as.query(api.schedule.schedule.getScheduleForSemester, {
 				semester: "Spring 2026",

@@ -46,7 +46,7 @@ async function pngSize(request: APIRequestContext, path: string) {
 	];
 }
 
-test("a signed-out visitor can fetch the manifest it links to", async ({
+test("a signed-out visitor can install the app: the manifest opens standalone and its icons are PNGs of the size it lists", async ({
 	page,
 	request,
 }) => {
@@ -59,25 +59,9 @@ test("a signed-out visitor can fetch the manifest it links to", async ({
 
 	const manifest = manifestSchema.parse(await response.json());
 
-	expect(response.headers()["content-type"]).toContain(
-		"application/manifest+json",
-	);
+	expect(response.headers()["content-type"]).toContain("application/manifest+json");
 	expect(manifest.display).toBe("standalone");
 	expect(manifest.start_url).toBe("/");
-});
-
-test("the manifest lists a 192 icon, a 512 icon and a maskable 512 icon that are served as PNGs of that size", async ({
-	page,
-	request,
-}) => {
-	await page.goto("/");
-
-	const response = await fetchUnredirected(
-		request,
-		await linkedHref(page, "manifest"),
-	);
-
-	const manifest = manifestSchema.parse(await response.json());
 
 	const listed = manifest.icons.map(({ sizes, purpose }) => [sizes, purpose]);
 

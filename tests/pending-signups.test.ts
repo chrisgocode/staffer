@@ -8,7 +8,7 @@ import {
 	createSemester,
 	createSignup,
 	newBackend,
-	publishStaffSchedule,
+	publishSchedule,
 	rejectionOf,
 	signIn,
 	studentWithClasses,
@@ -222,7 +222,7 @@ describe("the Today tiles", () => {
 		const { t, admin, sam, olive, pat } = await setup();
 		await createSemester(t);
 
-		await publishStaffSchedule(t, admin.userId, {
+		await publishSchedule(admin, {
 			shifts: [
 				{ userId: sam.userId, dayOfWeek: 1, startTime: "09:00", endTime: "11:00" },
 				{ userId: sam.userId, dayOfWeek: 1, startTime: "14:00", endTime: "16:00" },
@@ -241,7 +241,7 @@ describe("the Today tiles", () => {
 		const { t, admin, sam } = await setup();
 		await createSemester(t);
 
-		await publishStaffSchedule(t, admin.userId, {
+		await publishSchedule(admin, {
 			shifts: [{ userId: sam.userId, dayOfWeek: 1, startTime: "09:00", endTime: "11:00" }],
 		});
 

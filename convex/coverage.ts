@@ -6,7 +6,7 @@ import { mutation, type MutationCtx, query, type QueryCtx } from "./_generated/s
 import { eventDay, notify } from "./inbox";
 import { getUserAccess, requireActiveUser, requireAdmin, requireStudent } from "./permissions";
 import { isStale, shiftOccurrence } from "./schedule/coverage";
-import { availabilityFor } from "./upcomingWork";
+import { availabilityOn, type fitFor } from "./upcomingWork";
 import { recordFeatureUse } from "./analytics";
 
 const NOTE_LIMIT = 200;
@@ -37,15 +37,21 @@ async function openRequest(ctx: QueryCtx, requestId: Id<"coverageRequests">) {
 	return request;
 }
 
-async function conflictFor(ctx: QueryCtx, volunteer: Doc<"users">, request: Request) {
-	const lookup = await availabilityFor(ctx, volunteer, [request.date]);
-	const { overlaps } = lookup.fit({ date: request.date, startTime: request.startTime, endTime: request.endTime });
+function conflictIn(fit: ReturnType<typeof fitFor>, request: Request) {
+	const { overlaps } = fit({ date: request.date, startTime: request.startTime, endTime: request.endTime });
 
 	if (overlaps.some((overlap) => overlap.source === "class")) return "class";
 
 	if (overlaps.some((overlap) => overlap.source === "work")) return "work";
 
 	return null;
+}
+
+async function conflictFor(ctx: QueryCtx, volunteer: Doc<"users">, request: Request) {
+	const availabilityOf = await availabilityOn(ctx, [request.date]);
+	const { fit } = await availabilityOf(volunteer);
+
+	return conflictIn(fit, request);
 }
 
 async function adminIds(ctx: MutationCtx) {
@@ -323,16 +329,28 @@ export const listForAdmin = query({
 		await requireAdmin(ctx);
 		const requests = (await upcoming(ctx)).filter((request) => request.status === "OPEN");
 
-		return await Promise.all(requests.map(async (request) => {
-			const offers = await Promise.all((await offersOn(ctx, request._id)).map(async (offer) => {
-				const volunteer = await ctx.db.get("users", offer.volunteerId);
+		if (!requests.length) return [];
+
+		const queue = await Promise.all(requests.map(async (request) => ({ request, offered: await offersOn(ctx, request._id) })));
+		const availabilityOf = await availabilityOn(ctx, [...new Set(requests.map((request) => request.date))]);
+		const volunteerIds = new Set(queue.flatMap(({ offered }) => offered.map((offer) => offer.volunteerId)));
+
+		const volunteers = new Map(await Promise.all([...volunteerIds].map(async (volunteerId) => {
+			const user = await ctx.db.get("users", volunteerId);
+
+			return [volunteerId, user && { name: user.name, fit: (await availabilityOf(user)).fit }] as const;
+		})));
+
+		return await Promise.all(queue.map(async ({ request, offered }) => {
+			const offers = offered.map(({ volunteerId }) => {
+				const volunteer = volunteers.get(volunteerId);
 
 				return {
-					volunteerId: offer.volunteerId,
+					volunteerId,
 					name: volunteer?.name ?? "A student",
-					free: !!volunteer && await conflictFor(ctx, volunteer, request) === null,
+					free: !!volunteer && conflictIn(volunteer.fit, request) === null,
 				};
-			}));
+			});
 
 			return {
 				_id: request._id,

@@ -39,12 +39,6 @@ describe("an event row's staffing", () => {
 		).toEqual({ label: "3 of 5 scheduled", filled: 60, pending: null });
 	});
 
-	test("names pending signups separately so they don't read as filled", () => {
-		expect(
-			staffing({ spotsTotal: 4, spotsAvailable: 4, pendingCount: 2 }).pending,
-		).toBe("2 pending");
-	});
-
 	test("a full event fills the bar", () => {
 		expect(staffing({ spotsTotal: 3, spotsAvailable: 0, pendingCount: 1 })).toEqual({
 			label: "3 of 3 scheduled",

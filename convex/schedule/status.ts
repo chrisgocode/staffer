@@ -25,9 +25,16 @@ export async function findScheduleWithStatus(
 }
 
 export async function listPublishedSchedules(ctx: QueryCtx) {
-	const schedules = await ctx.db.query("staffSchedules").collect();
+	const [legacy, published] = await Promise.all(
+		([undefined, "PUBLISHED"] as const).map((status) =>
+			ctx.db
+				.query("staffSchedules")
+				.withIndex("by_status", (q) => q.eq("status", status))
+				.collect(),
+		),
+	);
 
-	return schedules
+	return [...legacy, ...published]
 		.filter((schedule) => effectiveStatus(schedule) === "PUBLISHED")
 		.toSorted((a, b) => b.createdAt - a.createdAt);
 }
