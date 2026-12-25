@@ -118,7 +118,7 @@ Run `bun run test:coverage` locally for the full report. When a test reads a fil
 
 ## Browser test shards in CI
 
-CI runs the browser tests on four runners. `scripts/e2e-shards.ts` gives each runner a share of the tests by their recorded run time in `e2e/durations.json`, so the runners finish together. Tests in a `describe` block stay on one runner. A test with no recorded time counts as the median, so new tests run without any setup. The planning test checks that every test runs on exactly one runner.
+CI runs the browser tests on six runners. Two full runs fit in the 20 jobs a GitHub Free account can run at once; with eight, they queue. `scripts/e2e-shards.ts` gives each runner a share of the tests by their recorded run time in `e2e/durations.json`, so the runners finish together. Tests in a `describe` block stay on one runner. A test with no recorded time counts as the median, so new tests run without any setup. The planning test checks that every test runs on exactly one runner.
 
 Refresh the durations when a runner regularly finishes well after the others. Each passing CI runner uploads an `e2e-durations-N` artifact. Download them from a full run on `main`, record them, and commit the result:
 
