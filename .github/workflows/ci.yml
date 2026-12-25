@@ -53,6 +53,7 @@ jobs:
               - hooks/**
               - public/**
               - e2e/**
+              - instrumentation-client.ts
               - proxy.ts
               - next.config.ts
               - open-next.config.ts

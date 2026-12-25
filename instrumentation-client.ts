@@ -11,6 +11,7 @@ if (token) {
 		defaults: "2026-08-30",
 		capture_exceptions: true,
 		disable_session_recording: true,
+		disable_surveys: true,
 	});
 	posthog.register({ app_display: runningAsInstalledApp() ? "installed" : "browser" });
 	window.addEventListener("appinstalled", () => posthog.capture("app_installed"));
