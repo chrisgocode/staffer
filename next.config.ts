@@ -32,6 +32,10 @@ const nextConfig: NextConfig = {
   typedRoutes: true,
   skipTrailingSlashRedirect: true,
   devIndicators: false,
+  agentRules: false,
+  experimental: {
+    agentUpgrade: false,
+  },
 };
 
 export default nextConfig;
