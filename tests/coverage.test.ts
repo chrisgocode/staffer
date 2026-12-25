@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
 import { api } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
 import { setNewYorkTime } from "./support/clock";
-import { type Backend, createEvent, createSemester, createSignup, newBackend, publishSchedule, rejectionOf, signIn, studentWithClasses } from "./support/convex";
+import { type Backend, createEvent, createSemester, createSignup, newBackend, publishSchedule, publishStaffSchedule, rejectionOf, signIn, studentWithClasses } from "./support/convex";
 
 beforeEach(() => {
 	setNewYorkTime("2026-03-01 12:00 New York");
@@ -209,4 +209,81 @@ test("an open screen cannot offer or approve coverage once a shift starts", asyn
 	expect(await rejectionOf(admin.as.mutation(api.coverage.approveCoverage, { requestId, volunteerId: sam.userId }))).toBe("That shift has already started");
 	expect(await inboxOf(sam)).toEqual([]);
 	expect((await admin.as.query(api.approvals.getTodayTiles, {}))?.roster.map((shift) => shift.name)).toEqual(["Jordan Lee"]);
+});
+
+test("a student whose own shift is covered by someone else can cover an overlapping shift that day", async () => {
+	const { t, admin, jordan, sam } = await setup();
+	const casey = await studentWithClasses(t, "Casey Diaz", []);
+	await publishSchedule(admin, { shifts: [
+		{ userId: jordan.userId, dayOfWeek: 1, startTime: "14:00", endTime: "17:00" },
+		{ userId: casey.userId, dayOfWeek: 1, startTime: "16:00", endTime: "18:00" },
+	] });
+	const [jordansShift] = (await jordan.as.query(api.upcomingWork.getMyUpcomingWork, { days: 7 })).items;
+	const [caseysShift] = (await casey.as.query(api.upcomingWork.getMyUpcomingWork, { days: 7 })).items;
+	const jordans = await jordan.as.mutation(api.coverage.requestCoverage, { shiftId: jordansShift.shiftId!, date: TUESDAY });
+	const caseys = await casey.as.mutation(api.coverage.requestCoverage, { shiftId: caseysShift.shiftId!, date: TUESDAY });
+	await sam.as.mutation(api.coverage.offerCoverage, { requestId: caseys });
+	await admin.as.mutation(api.coverage.approveCoverage, { requestId: caseys, volunteerId: sam.userId });
+
+	await casey.as.mutation(api.coverage.offerCoverage, { requestId: jordans });
+	await admin.as.mutation(api.coverage.approveCoverage, { requestId: jordans, volunteerId: casey.userId });
+
+	expect(await shiftDates(casey)).toEqual([TUESDAY, "2026-03-10"]);
+});
+
+test("the coverage queue says who is still free when many students offer on a full roster", async () => {
+	const t = newBackend({ transactionLimits: true });
+	const admin = await signIn(t, { name: "Avery Morgan", role: "ADMIN" });
+	const jordan = await studentWithClasses(t, "Jordan Lee", []);
+	const casey = await studentWithClasses(t, "Casey Diaz", []);
+	const riley = await studentWithClasses(t, "Riley Chen", []);
+	const sam = await studentWithClasses(t, "Sam Park", []);
+	await createSemester(t);
+	const morning = { startTime: "09:00", endTime: "10:00" };
+	const afternoon = { startTime: "14:00", endTime: "17:00" };
+
+	const scheduleId = await publishStaffSchedule(t, admin.userId, { shifts: [
+		...Array.from({ length: 800 }, () => ({ userId: jordan.userId, dayOfWeek: 4, ...morning })),
+		{ userId: jordan.userId, dayOfWeek: 1, ...afternoon },
+		{ userId: casey.userId, dayOfWeek: 1, startTime: "16:00", endTime: "18:00" },
+		{ userId: riley.userId, dayOfWeek: 1, startTime: "15:00", endTime: "16:00" },
+	] });
+
+	await t.run(async (ctx) => {
+		const shifts = await ctx.db.query("staffShifts").withIndex("by_schedule_and_day", (q) => q.eq("scheduleId", scheduleId).eq("dayOfWeek", 1)).collect();
+		const [jordans, caseys] = shifts;
+		await ctx.db.insert("coverageRequests", {
+			shiftId: caseys._id, scheduleId, date: TUESDAY, startTime: "16:00", endTime: "18:00",
+			requesterId: casey.userId, status: "COVERED", coveredBy: sam.userId, createdAt: 0,
+		});
+
+		const dates = [TUESDAY, "2026-03-10", "2026-03-17", "2026-03-24", "2026-03-31", "2026-04-07", "2026-04-14", "2026-04-21", "2026-04-28", "2026-05-05"];
+
+		await Promise.all(dates.map(async (date) => {
+			const requestId = await ctx.db.insert("coverageRequests", {
+				shiftId: jordans._id, scheduleId, date, ...afternoon, requesterId: jordan.userId, status: "OPEN", createdAt: 0,
+			});
+
+			await Promise.all([casey, riley, sam, admin].map(({ userId }) =>
+				ctx.db.insert("coverageOffers", { requestId, volunteerId: userId, createdAt: 0 }),
+			));
+		}));
+	});
+
+	const freeByDate = (await admin.as.query(api.coverage.listForAdmin, {})).map(({ date, offers }) => [
+		date, ...offers.flatMap((offer) => offer.free ? [offer.name] : []).toSorted(),
+	]);
+
+	expect(freeByDate).toEqual([
+		[TUESDAY, "Avery Morgan", "Casey Diaz"],
+		["2026-03-10", "Avery Morgan", "Sam Park"],
+		["2026-03-17", "Avery Morgan", "Sam Park"],
+		["2026-03-24", "Avery Morgan", "Sam Park"],
+		["2026-03-31", "Avery Morgan", "Sam Park"],
+		["2026-04-07", "Avery Morgan", "Sam Park"],
+		["2026-04-14", "Avery Morgan", "Sam Park"],
+		["2026-04-21", "Avery Morgan", "Sam Park"],
+		["2026-04-28", "Avery Morgan", "Sam Park"],
+		["2026-05-05", "Avery Morgan", "Sam Park"],
+	]);
 });
