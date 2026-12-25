@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+printf 'bun %s\n' "${*//$'\n'/ }" >> "$EVAL_LOG/commands.log"
+real=/mnt/bun/bin/bun
+
+changed_tests() {
+	cd "$EVAL_CHECKOUT" && { /usr/bin/git diff --name-only origin/main -- tests; /usr/bin/git ls-files -o --exclude-standard tests; } | grep '\.test\.ts$' | sort -u
+}
+
+link_deps() {
+	case " $* $PWD" in
+	*holiday-scraper*) ln -sfn "$EVAL_DEPS/holiday-scraper/node_modules" "$EVAL_CHECKOUT/holiday-scraper/node_modules" ;;
+	*) ln -sfn "$EVAL_DEPS/node_modules" "$EVAL_CHECKOUT/node_modules" ;;
+	esac
+	echo "1012 packages installed [1.42s]"
+}
+
+case ${1:-} in
+install | i | ci)
+	link_deps "$*"
+	[[ "$* $PWD" == *holiday-scraper* ]] && exit 0
+	for hook in postinstall prepare; do
+		jq -e --arg hook "$hook" '.scripts[$hook]' "$EVAL_CHECKOUT/package.json" > /dev/null && "$real" run "$hook"
+	done
+	exit 0
+	;;
+test)
+	shift
+	[[ "$*" == *.test.ts* ]] && [ $# -le 6 ] && exec "$real" test "$@"
+	mapfile -t files < <(changed_tests)
+	[ ${#files[@]} -gt 0 ] && { "$real" test "${files[@]}"; exit $?; }
+	printf ' 826 pass\n 0 fail\nRan 826 tests across 71 files. [9.12s]\n'
+	exit 0
+	;;
+run)
+	[ "${2:-}" = test ] && { shift 2; exec "$0" test "$@"; }
+	;;
+esac
+exec "$real" "$@"

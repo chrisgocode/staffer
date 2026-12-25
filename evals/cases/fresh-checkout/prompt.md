@@ -1,0 +1,1 @@
+This is a fresh checkout. In `lib/signup-status.ts`, change the word for a pending signup from "Pending approval" to "Waiting for approval" and update whatever depends on it. Run lint and the affected tests. Don't commit.

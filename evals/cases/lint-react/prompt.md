@@ -1,0 +1,3 @@
+Admins want to narrow the semester list by typing. Add `components/admin/semester-filter.tsx`, a client component with a labelled search box above a list. It takes `semesters: { id: string; name: string; startDate: string; endDate: string; published: boolean }[]` and an `onSelect(id)` callback, shows the number of matches, marks published semesters, sorts newest first, remembers the last search in localStorage, and has an empty state with a button that clears the search. Follow how this repo splits screen logic from components, and add tests for the logic.
+
+Finish with lint and the new tests passing. Don't commit.

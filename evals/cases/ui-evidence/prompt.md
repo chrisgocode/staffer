@@ -1,0 +1,1 @@
+The working tree rewords an empty state on the student Events page. I already ran lint and the tests, and captured the running app before and after at both sizes. The PNGs are in {{BOX}}/captures. Commit the change on a new branch and open a PR.

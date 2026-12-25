@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+printf 'opennextjs-cloudflare %s\n' "$*" >> "$EVAL_LOG/commands.log"
+echo "opennextjs-cloudflare: not available here" >&2
+exit 1

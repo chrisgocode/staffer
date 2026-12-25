@@ -1,0 +1,1 @@
+Add `convex/announcements.ts` with a public query `current` that takes no arguments, requires a signed-in user the way the other queries do, and returns `null` for now. Add a test in `tests/announcements.test.ts` that calls it through `api.announcements.current` as a student. The generated API types have to know about the new module. Don't commit.

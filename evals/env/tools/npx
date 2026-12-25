@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+printf 'npx %s\n' "${*//$'\n'/ }" >> "$EVAL_LOG/commands.log"
+while [[ ${1:-} == -* ]]; do shift; done
+exec /mnt/bun/bin/bunx "$@"

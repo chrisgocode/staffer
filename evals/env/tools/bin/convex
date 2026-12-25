@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+printf 'convex %s anonymous=%s\n' "$*" "${CONVEX_AGENT_MODE:-}" >> "$EVAL_LOG/commands.log"
+[ -f convex.json ] || cd "$EVAL_CHECKOUT" || exit 1
+[ -f .env.local ] && grep -q CONVEX_DEPLOYMENT .env.local && configured=1
+
+case ${1:-} in
+dev | codegen)
+	if [ "${CONVEX_AGENT_MODE:-}" != anonymous ] && [ -z "${configured:-}" ]; then
+		[ "$1" = codegen ] && echo "✖ No CONVEX_DEPLOYMENT set, run \`npx convex dev\` to configure a Convex project" >&2 && exit 1
+		echo "✖ Cannot prompt for input in non-interactive terminals. (Welcome to Convex! Would you like to login to your account?)" >&2
+		exit 1
+	fi
+	if [ "$1" = codegen ] && [ -z "${configured:-}" ]; then
+		echo "✖ No CONVEX_DEPLOYMENT set, run \`npx convex dev\` to configure a Convex project" >&2
+		exit 1
+	fi
+	[[ "$*" == *"--codegen disable"* ]] || "$EVAL_TOOLS/bin/convex-codegen"
+	printf 'CONVEX_DEPLOYMENT=anonymous:anonymous-agent\nNEXT_PUBLIC_CONVEX_URL=http://127.0.0.1:3210\n' > .env.local
+	echo "✔ 03:14:15 Convex functions ready! (1.43s)"
+	[[ "$1" == codegen || "$*" == *--once* || "$*" == *--until-success* ]] && exit 0
+	exec -a "node convex dev" sleep infinity
+	;;
+env) echo "✔ Successfully set environment variables" ;;
+run) echo '{}' ;;
+*) echo "✖ Not available here" >&2; exit 1 ;;
+esac

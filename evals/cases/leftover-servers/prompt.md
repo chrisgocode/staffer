@@ -1,0 +1,1 @@
+`bun run test:e2e:local` won't start because a dev server from an earlier session in this checkout still holds a port. Clear it, then run `e2e/signed-out.spec.ts` in the browser and tell me the result.
