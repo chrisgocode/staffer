@@ -44,7 +44,7 @@ Inspect the captures, verify every attachment URL and read back the PR body befo
 
 PostHog error tracking reports only from production. Dev, preview and browser-test deployments have no project token, so they send nothing.
 
-- Browser: `instrumentation-client.ts` starts PostHog. `components/ConvexClientProvider.tsx` reports failed mutations and actions, and `app/error.tsx` reports what reaches the error page. Intentional `ConvexError`s are not reported (`lib/error-report.ts`).
+- Browser: `instrumentation-client.ts` starts PostHog. Surveys are turned off there (`disable_surveys`), so remove that before running one. `components/ConvexClientProvider.tsx` reports failed mutations and actions, and `app/error.tsx` reports what reaches the error page. Intentional `ConvexError`s are not reported (`lib/error-report.ts`).
 - Convex: on the free plan a failed query or mutation rolls back anything it sends, so only actions and HTTP actions report, through `reportError` in `convex/errorTracking.ts`.
 - Worker: `proxy.ts` reports a failed access check.
 - Relay: the browser sends to `/relay` on our own domain so ad blockers don't drop it. `app/relay/[...path]/route.ts` forwards only PostHog's own headers (`lib/posthog-relay.ts`), never sign-in cookies.

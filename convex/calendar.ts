@@ -1,11 +1,13 @@
 import { v } from "convex/values";
 import { isStale } from "./schedule/coverage";
+import type { Doc } from "./_generated/dataModel";
 import {
 	env,
 	internalMutation,
 	internalQuery,
 	mutation,
 	query,
+	type QueryCtx,
 } from "./_generated/server";
 import { generateSecureToken } from "./grantLifecycle";
 import {
@@ -114,117 +116,150 @@ const feedItems = v.array(
 	),
 );
 
-export const getScheduledEventsForToken = internalQuery({
+export const getFeed = internalQuery({
 	args: {
 		token: v.string(),
+		newYorkDate: v.string(),
+		holidaysFrom: v.string(),
+		holidaysUntil: v.string(),
 	},
-	returns: feedItems,
-	handler: async (ctx, args) => {
+	returns: v.object({
+		items: feedItems,
+		holidays: v.array(v.object({
+			date: v.string(),
+			name: v.string(),
+			isSubstitution: v.boolean(),
+		})),
+		fetchNeedsRecording: v.boolean(),
+	}),
+	handler: async (ctx, { token, newYorkDate, holidaysFrom, holidaysUntil }) => {
 		const user = await ctx.db
 			.query("users")
-			.withIndex("by_calendar_token", (q) => q.eq("calendarToken", args.token))
+			.withIndex("by_calendar_token", (q) => q.eq("calendarToken", token))
 			.unique();
 
-		const isStaleOrUnknownToken = !user;
+		const items = user ? await feedItemsOf(ctx, user) : [];
 
-		if (isStaleOrUnknownToken) {
-			return [];
-		}
+		const coveredDates = [
+			holidaysFrom,
+			holidaysUntil,
+			...items.flatMap((item) =>
+				item.type === "shift" ? [item.semesterStartDate, item.semesterEndDate] : [],
+			),
+		]
+			.filter((date) => date !== undefined)
+			.toSorted();
 
-		const access = await getUserAccess(ctx, user);
-
-		if (access?.status !== "ACTIVE" || access.role !== "STUDENT") {
-			return [];
-		}
-
-		const results: typeof feedItems.type = [];
-
-		const assignments = await ctx.db.query("coverageRequests")
-			.withIndex("by_volunteer", (q) => q.eq("coveredBy", user._id))
+		const holidays = await ctx.db
+			.query("holidays")
+			.withIndex("by_date", (q) =>
+				q.gte("date", coveredDates[0]).lte("date", coveredDates[coveredDates.length - 1]),
+			)
 			.collect();
 
-		for (const request of assignments) {
-			if (request.status !== "COVERED" || await isStale(ctx, request)) continue;
-
-			results.push({
-				type: "coverage",
-				requestId: request._id,
-				date: request.date,
-				startTime: request.startTime,
-				endTime: request.endTime,
-				updatedAt: request.decidedAt ?? request.createdAt,
-			});
-		}
-
-		const requests = await ctx.db.query("coverageRequests")
-			.withIndex("by_requester", (q) => q.eq("requesterId", user._id))
-			.collect();
-
-		const signups = await ctx.db
-			.query("signups")
-			.withIndex("by_student_id", (q) => q.eq("studentId", user._id))
-			.collect();
-
-		const scheduledEvents = await Promise.all(
-			signups
-				.filter((signup) => signup.status === "SCHEDULED")
-				.map(async (signup) => {
-					const event = await ctx.db.get("events", signup.eventId);
-
-					if (!event) return null;
-
-					return {
-						type: "event" as const,
-						signupId: signup._id,
-						eventTitle: event.title,
-						eventDescription: event.description,
-						eventLocation: event.location,
-						eventDate: event.date,
-						eventStartTime: event.startTime,
-						eventEndTime: event.endTime,
-						timeslots: signup.timeslots,
-						eventUpdatedAt: event.updatedAt,
-					};
-				}),
-		);
-
-		results.push(
-			...scheduledEvents.filter((e) => e !== null),
-		);
-
-		for (const schedule of await listPublishedSchedules(ctx)) {
-			const semesterData = await ctx.db
-				.query("semesters")
-				.withIndex("by_semester", (q) => q.eq("semester", schedule.semester))
-				.first();
-
-			const userShifts = await ctx.db
-				.query("staffShifts")
-				.withIndex("by_schedule_and_user", (q) =>
-					q.eq("scheduleId", schedule._id).eq("userId", user._id),
-				)
-				.collect();
-
-			for (const shift of userShifts) {
-				results.push({
-					type: "shift" as const,
-					shiftId: shift._id,
-					coveredDates: requests.filter((r) => r.shiftId === shift._id && r.status === "COVERED").map((r) => r.date),
-					scheduleId: schedule._id,
-					semester: schedule.semester,
-					dayOfWeek: shift.dayOfWeek,
-					startTime: shift.startTime,
-					endTime: shift.endTime,
-					scheduleCreatedAt: schedule.createdAt,
-					semesterStartDate: semesterData?.startDate,
-					semesterEndDate: semesterData?.endDate,
-				});
-			}
-		}
-
-		return results;
+		return {
+			items,
+			holidays: holidays.map(({ date, name, isSubstitution }) => ({ date, name, isSubstitution: isSubstitution ?? false })),
+			fetchNeedsRecording: user !== null &&
+				(user.calendarFetchedAt === undefined || user.calendarSyncedOn !== newYorkDate),
+		};
 	},
 });
+
+async function feedItemsOf(ctx: QueryCtx, user: Doc<"users">) {
+	const access = await getUserAccess(ctx, user);
+
+	if (access?.status !== "ACTIVE" || access.role !== "STUDENT") {
+		return [];
+	}
+
+	const results: typeof feedItems.type = [];
+
+	const assignments = await ctx.db.query("coverageRequests")
+		.withIndex("by_volunteer", (q) => q.eq("coveredBy", user._id))
+		.collect();
+
+	for (const request of assignments) {
+		if (request.status !== "COVERED" || await isStale(ctx, request)) continue;
+
+		results.push({
+			type: "coverage",
+			requestId: request._id,
+			date: request.date,
+			startTime: request.startTime,
+			endTime: request.endTime,
+			updatedAt: request.decidedAt ?? request.createdAt,
+		});
+	}
+
+	const requests = await ctx.db.query("coverageRequests")
+		.withIndex("by_requester", (q) => q.eq("requesterId", user._id))
+		.collect();
+
+	const signups = await ctx.db
+		.query("signups")
+		.withIndex("by_student_id", (q) => q.eq("studentId", user._id))
+		.collect();
+
+	const scheduledEvents = await Promise.all(
+		signups
+			.filter((signup) => signup.status === "SCHEDULED")
+			.map(async (signup) => {
+				const event = await ctx.db.get("events", signup.eventId);
+
+				if (!event) return null;
+
+				return {
+					type: "event" as const,
+					signupId: signup._id,
+					eventTitle: event.title,
+					eventDescription: event.description,
+					eventLocation: event.location,
+					eventDate: event.date,
+					eventStartTime: event.startTime,
+					eventEndTime: event.endTime,
+					timeslots: signup.timeslots,
+					eventUpdatedAt: event.updatedAt,
+				};
+			}),
+	);
+
+	results.push(
+		...scheduledEvents.filter((e) => e !== null),
+	);
+
+	for (const schedule of await listPublishedSchedules(ctx)) {
+		const semesterData = await ctx.db
+			.query("semesters")
+			.withIndex("by_semester", (q) => q.eq("semester", schedule.semester))
+			.first();
+
+		const userShifts = await ctx.db
+			.query("staffShifts")
+			.withIndex("by_schedule_and_user", (q) =>
+				q.eq("scheduleId", schedule._id).eq("userId", user._id),
+			)
+			.collect();
+
+		for (const shift of userShifts) {
+			results.push({
+				type: "shift" as const,
+				shiftId: shift._id,
+				coveredDates: requests.filter((r) => r.shiftId === shift._id && r.status === "COVERED").map((r) => r.date),
+				scheduleId: schedule._id,
+				semester: schedule.semester,
+				dayOfWeek: shift.dayOfWeek,
+				startTime: shift.startTime,
+				endTime: shift.endTime,
+				scheduleCreatedAt: schedule.createdAt,
+				semesterStartDate: semesterData?.startDate,
+				semesterEndDate: semesterData?.endDate,
+			});
+		}
+	}
+
+	return results;
+}
 
 export const storeHolidays = internalMutation({
 	args: {
@@ -333,48 +368,6 @@ export const getMondayHolidays = internalQuery({
 			.map((h) => ({
 				date: h.date,
 				name: h.name,
-			}));
-	},
-});
-
-export const getHolidaysInRange = internalQuery({
-	args: {
-		startDate: v.string(),
-		endDate: v.string(),
-	},
-	returns: v.array(
-		v.object({
-			date: v.string(),
-			name: v.string(),
-			isSubstitution: v.boolean(),
-		}),
-	),
-	handler: async (ctx, args) => {
-		const start = new Date(args.startDate);
-		const end = new Date(args.endDate);
-
-		if (isNaN(start.getTime())) {
-			throw new Error(
-				`Invalid startDate: "${args.startDate}" is not a valid date`,
-			);
-		}
-
-		if (isNaN(end.getTime())) {
-			throw new Error(`Invalid endDate: "${args.endDate}" is not a valid date`);
-		}
-
-		const holidaysFromStartDate = await ctx.db
-			.query("holidays")
-			.withIndex("by_date", (q) => q.gte("date", args.startDate))
-			.order("asc")
-			.collect();
-
-		return holidaysFromStartDate
-			.filter((h) => h.date <= args.endDate)
-			.map((h) => ({
-				date: h.date,
-				name: h.name,
-				isSubstitution: h.isSubstitution ?? false,
 			}));
 	},
 });

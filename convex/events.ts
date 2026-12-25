@@ -68,19 +68,21 @@ export const listManagedEvents = query({
 
 		const events = await ctx.db.query("events").withIndex("by_date").collect();
 
-		const rows = await Promise.all(
-			events.map(async (event) => {
-				const signups = await ctx.db
-					.query("signups")
-					.withIndex("by_event_and_status", (q) => q.eq("eventId", event._id).eq("status", "PENDING"))
-					.collect();
+		const pending = await ctx.db
+			.query("signups")
+			.withIndex("by_status", (q) => q.eq("status", "PENDING"))
+			.collect();
 
-				return {
-					...event,
-					pendingCount: signups.length,
-				};
-			}),
-		);
+		const pendingByEvent = new Map<Id<"events">, number>();
+
+		for (const { eventId } of pending) {
+			pendingByEvent.set(eventId, (pendingByEvent.get(eventId) ?? 0) + 1);
+		}
+
+		const rows = events.map((event) => ({
+			...event,
+			pendingCount: pendingByEvent.get(event._id) ?? 0,
+		}));
 
 		return rows.toSorted(
 			(a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime),

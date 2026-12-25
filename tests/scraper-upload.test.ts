@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { internal } from "../convex/_generated/api";
 import { newBackend } from "./support/convex";
 
 const KEY = "scraper-key-0123456789";
@@ -112,13 +111,10 @@ describe("holiday upload", () => {
 
 		expect(response.status).toBe(200);
 
-		const stored = await t.query(internal.calendar.getHolidaysInRange, {
-			startDate: "2026-01-01",
-			endDate: "2026-12-31",
-		});
+		const stored = await t.run((ctx) => ctx.db.query("holidays").collect());
 
-		expect(stored).toEqual([
-			{ date: "2026-02-16", name: "Presidents' Day", isSubstitution: false },
+		expect(stored).toMatchObject([
+			{ date: "2026-02-16", name: "Presidents' Day", isMonday: true, isSubstitution: false },
 		]);
 	});
 });

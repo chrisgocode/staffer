@@ -171,7 +171,8 @@ export default defineSchema({
 		.index("by_event_id", ["eventId"])
 		.index("by_event_and_status", ["eventId", "status"])
 		.index("by_student_id", ["studentId"])
-		.index("by_event_and_student", ["eventId", "studentId"]),
+		.index("by_event_and_student", ["eventId", "studentId"])
+		.index("by_status", ["status"]),
 
 	staffSchedules: defineTable({
 		semester: v.string(),
@@ -182,7 +183,8 @@ export default defineSchema({
 		updatedAt: v.optional(v.number()),
 		updatedBy: v.optional(v.id("users")),
 	})
-		.index("by_semester_and_status", ["semester", "status"]),
+		.index("by_semester_and_status", ["semester", "status"])
+		.index("by_status", ["status"]),
 
 	staffShifts: defineTable({
 		scheduleId: v.id("staffSchedules"),

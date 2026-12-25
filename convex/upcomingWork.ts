@@ -6,7 +6,7 @@ import type { Timeslot } from "../lib/timeslots";
 import type { Doc, Id } from "./_generated/dataModel";
 import { query, type QueryCtx } from "./_generated/server";
 import { getActiveIdentity } from "./permissions";
-import { publishedRosters } from "./schedule/roster";
+import { publishedCalendar } from "./schedule/roster";
 
 const work = v.object({
 	date: v.string(),
@@ -22,7 +22,7 @@ const work = v.object({
 
 type Work = Infer<typeof work>;
 
-type Window = { dates: string[]; userId: Id<"users">; includePeers: boolean };
+type WorkItem = Pick<Work, "date" | "eventId" | "status" | "startTime" | "endTime">;
 
 function overlaps(a: Timeslot, b: Timeslot) {
 	return a.startTime < b.endTime && b.startTime < a.endTime;
@@ -34,23 +34,21 @@ function firstNames(names: string[]) {
 
 type DailyShift = Timeslot & { userId: Id<"users">; userName: string };
 
-function coworkersFor(viewer: Window | undefined, daily: DailyShift[], shift: DailyShift) {
-	if (!viewer?.includePeers) return [];
-
+function coworkersFor(daily: DailyShift[], shift: DailyShift) {
 	return daily.filter((s) => s.userId !== shift.userId && overlaps(s, shift));
 }
 
-export async function scheduleWindow(ctx: QueryCtx, dates: string[], viewer?: Window) {
-	const { semesters, holidays, rosters } = await publishedRosters(ctx, dates, viewer?.includePeers ?? false);
+export async function scheduleWindow(ctx: QueryCtx, dates: string[], viewerId?: Id<"users">) {
+	const { semesters, holidays, rosters } = await publishedCalendar(ctx, dates);
 	const byUser = new Map<Id<"users">, Work[]>();
 
-	for (const { date, daily } of rosters) {
-		const selected = viewer ? daily.filter((s) => s.userId === viewer.userId) : daily;
+	for (const { date, daily } of await rosters(viewerId !== undefined)) {
+		const selected = viewerId ? daily.filter((s) => s.userId === viewerId) : daily;
 
 		for (const shift of selected) {
 			const items = byUser.get(shift.userId) ?? [];
 			byUser.set(shift.userId, items);
-			const peers = coworkersFor(viewer, daily, shift);
+			const peers = viewerId ? coworkersFor(daily, shift) : [];
 			items.push({
 				date,
 				shiftId: shift._id,
@@ -67,7 +65,7 @@ export async function scheduleWindow(ctx: QueryCtx, dates: string[], viewer?: Wi
 	return { byUser, semesters, holidays };
 }
 
-async function signupsInWindow(ctx: QueryCtx, { dates, userId, includePeers }: Window) {
+async function signupsInWindow(ctx: QueryCtx, dates: string[], userId: Id<"users">) {
 	const mine = await ctx.db
 		.query("signups")
 		.withIndex("by_student_id", (q) => q.eq("studentId", userId))
@@ -80,10 +78,10 @@ async function signupsInWindow(ctx: QueryCtx, { dates, userId, includePeers }: W
 
 		if (!event || !dates.includes(event.date)) continue;
 
-		const roster = includePeers ? await ctx.db
+		const roster = await ctx.db
 			.query("signups")
 			.withIndex("by_event_id", (q) => q.eq("eventId", event._id))
-			.collect() : [];
+			.collect();
 
 		const peers = roster.filter(
 			(s) => s.studentId !== userId && s.status === "SCHEDULED",
@@ -129,14 +127,14 @@ export const getMyUpcomingWork = query({
 			new Date(start + index * 86400000).toISOString().slice(0, 10),
 		);
 
-		const range = { dates, userId: identity.user._id, includePeers: true };
+		const userId = identity.user._id;
 
 		const [calendar, signups] = await Promise.all([
-			scheduleWindow(ctx, dates, range),
-			signupsInWindow(ctx, range),
+			scheduleWindow(ctx, dates, userId),
+			signupsInWindow(ctx, dates, userId),
 		]);
 
-		const shifts = calendar.byUser.get(range.userId) ?? [];
+		const shifts = calendar.byUser.get(userId) ?? [];
 
 		const items = [...shifts, ...signups]
 			.filter((item) => item.date + "T" + item.endTime > now)
@@ -180,29 +178,48 @@ export const getMyEventFit = query({
 		const event = await ctx.db.get("events", eventId);
 
 		if (!event) return null;
-		const lookup = await availabilityFor(ctx, identity.user, [event.date]);
+		const availabilityOf = await availabilityOn(ctx, [event.date]);
+		const lookup = await availabilityOf(identity.user);
 
 		return lookup.fit(event);
 	},
 });
 
-export async function availabilityFor(ctx: QueryCtx, user: Doc<"users">, dates: string[]) {
-	const range = { dates, userId: user._id, includePeers: false };
+export async function availabilityOn(ctx: QueryCtx, dates: string[]) {
+	const calendar = await publishedCalendar(ctx, dates);
 
-	const [calendar, signups] = await Promise.all([
-		scheduleWindow(ctx, dates, range),
-		signupsInWindow(ctx, range),
-	]);
+	const events = await ctx.db.query("events")
+		.withIndex("by_date", (q) => q.gte("date", dates[0]).lte("date", dates[dates.length - 1]))
+		.collect();
 
-	const workItems = [...(calendar.byUser.get(user._id) ?? []), ...signups];
+	const eventsById = new Map(events.map((event) => [event._id, event]));
 
-	return { fit: fitFor(user, calendar, workItems), workItems };
+	return async function availabilityOf(user: Doc<"users">) {
+		const [shifts, signups] = await Promise.all([
+			calendar.shiftsWorkedBy(user._id),
+			ctx.db.query("signups").withIndex("by_student_id", (q) => q.eq("studentId", user._id)).collect(),
+		]);
+
+		const workItems: WorkItem[] = [
+			...shifts.map((shift) => ({ ...shift, status: "SCHEDULED" as const })),
+			...signups.flatMap(({ eventId, status, timeslots }) => {
+				const event = eventsById.get(eventId);
+
+				if (!event || !dates.includes(event.date)) return [];
+
+				return (timeslots.length ? timeslots : [event])
+					.map(({ startTime, endTime }) => ({ date: event.date, eventId, status, startTime, endTime }));
+			}),
+		];
+
+		return { fit: fitFor(user, calendar, workItems), workItems };
+	};
 }
 
 export function fitFor(
 	user: Doc<"users">,
-	calendar: Awaited<ReturnType<typeof scheduleWindow>>,
-	workItems: Pick<Work, "date" | "eventId" | "status" | "startTime" | "endTime">[],
+	calendar: Pick<Awaited<ReturnType<typeof publishedCalendar>>, "semesters" | "holidays">,
+	workItems: WorkItem[],
 ) {
 	const workByDate = groupBy(workItems, (item) => item.date);
 
@@ -260,7 +277,8 @@ export const listMyFits = query({
 
 		if (!open.length) return { ids: [], unknown: false, blocked };
 		const dates = [...new Set(open.map((event) => event.date))].toSorted();
-		const lookup = await availabilityFor(ctx, identity.user, dates);
+		const availabilityOf = await availabilityOn(ctx, dates);
+		const lookup = await availabilityOf(identity.user);
 		const requested = new Set(lookup.workItems.map((item) => item.eventId));
 		const ids: Id<"events">[] = [];
 		let unknown = false;

@@ -38,8 +38,8 @@ type ClassMeeting = {
 	dates: string;
 };
 
-export function newBackend() {
-	const t = convexTest(schema, modules);
+export function newBackend({ transactionLimits = false } = {}) {
+	const t = convexTest({ schema, modules, transactionLimits });
 
 	t.registerComponent("posthog", posthogSchema, posthogModules);
 

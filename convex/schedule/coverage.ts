@@ -3,7 +3,7 @@ import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 import { effectiveStatus } from "./status";
 
-type DailyShift = { _id: Id<"staffShifts">; userId: Id<"users">; userName: string };
+type DailyShift = { _id: Id<"staffShifts">; userId: Id<"users"> };
 
 export async function coverageSwaps(ctx: QueryCtx, dates: string[]) {
 	const covered = await ctx.db.query("coverageRequests")
@@ -18,9 +18,18 @@ export async function coverageSwaps(ctx: QueryCtx, dates: string[]) {
 		if (volunteer) swaps.set(`${request.shiftId}|${request.date}`, { userId: volunteer._id, userName: volunteer.name });
 	}
 
-	return function withCoverage<T extends DailyShift>(date: string, daily: T[]): T[] {
+	function withCoverage<T extends DailyShift>(date: string, daily: T[]): T[] {
 		return daily.map((shift) => ({ ...shift, ...swaps.get(`${shift._id}|${date}`) }));
-	};
+	}
+
+	async function shiftsTakenBy(userId: Id<"users">) {
+		const shiftIds = new Set(covered.flatMap((request) => request.coveredBy === userId ? [request.shiftId] : []));
+		const shifts = await Promise.all([...shiftIds].map((shiftId) => ctx.db.get("staffShifts", shiftId)));
+
+		return shifts.filter((shift) => shift !== null);
+	}
+
+	return { withCoverage, shiftsTakenBy };
 }
 
 export async function shiftOccurrence(ctx: QueryCtx, shiftId: Id<"staffShifts">, date: string) {
