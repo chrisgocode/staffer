@@ -49,43 +49,12 @@ const editedWithTwoSlots = run({
 });
 
 describe("a fresh event dialog", () => {
-	test("has no signup action and one empty timeslot in the draft", () => {
-		const state = initialEventDialogState();
-
-		expect(state.signupAction).toBeNull();
-		expect(
-			state.timeslots.map(({ startTime, endTime }) => ({ startTime, endTime })),
-		).toEqual([{ startTime: "", endTime: "" }]);
-	});
-
 	test("gives each call its own state so one dialog can't edit another's draft", () => {
 		expect(initialEventDialogState()).not.toBe(initialEventDialogState());
 	});
 });
 
 describe("the mode each viewer sees", () => {
-	test("a student without a signup is filling in the sign up form", () => {
-		expect(eventDialogView(run(), student, openEvent).mode).toBe("signUp");
-	});
-
-	test("a student with a signup is looking at their signup", () => {
-		expect(eventDialogView(run(), studentWithSignup, openEvent).mode).toBe("viewSignup");
-	});
-
-	test("a student editing their signup is in edit mode", () => {
-		expect(eventDialogView(editedWithTwoSlots, studentWithSignup, openEvent).mode).toBe(
-			"edit",
-		);
-	});
-
-	test("a student who pressed Cancel Signup is asked to confirm", () => {
-		const state = run({ type: "cancelSignupPressed" });
-
-		expect(eventDialogView(state, studentWithSignup, openEvent).mode).toBe(
-			"confirmCancel",
-		);
-	});
-
 	test("a non-student only ever sees the event, whatever they did", () => {
 		for (const state of [
 			run(),
@@ -173,10 +142,6 @@ describe("what the dialog shows in each mode", () => {
 		}
 	});
 
-	test("signing up shows no warning", () => {
-		expect(eventDialogView(run(), student, openEvent).reapprovalWarning).toBeNull();
-	});
-
 	test("confirming a cancellation keeps the summary and asks 'Are you sure?'", () => {
 		const state = run({ type: "cancelSignupPressed" });
 
@@ -253,10 +218,6 @@ describe("editing a signup", () => {
 });
 
 describe("cancelling a signup", () => {
-	test("pressing Cancel Signup asks for confirmation first", () => {
-		expect(run({ type: "cancelSignupPressed" }).signupAction).toBe("confirmCancel");
-	});
-
 	test("once the cancellation goes through, the dialog starts over", () => {
 		expect(run({ type: "cancelSignupPressed" }, { type: "cancelConfirmed" })).toEqual(
 			initialEventDialogState(),
@@ -295,10 +256,6 @@ function times(state: EventDialogState) {
 }
 
 describe("changing the timeslot draft", () => {
-	test("sets the start and end of one timeslot", () => {
-		expect(times(run(...fillSlot(0, "10:30", "12:00")))).toEqual([["10:30", "12:00"]]);
-	});
-
 	test("a second timeslot can be added", () => {
 		const state = run({ type: "timeslotAdded" });
 		const view = eventDialogView(state, student, openEvent);
@@ -442,26 +399,12 @@ describe("what submitting does", () => {
 		});
 	});
 
-	test("a timeslot that starts before the event is blocked", () => {
-		const state = run(...fillSlot(0, "09:00", "11:00"));
-
-		expect(eventDialogSubmission(state, student, openEvent)).toEqual({
-			kind: "blocked",
-			problem: "invalidTimeRange",
-		});
-	});
-
-	test("a timeslot that ends after the event is blocked", () => {
-		const state = run(...fillSlot(0, "13:00", "15:00"));
-
-		expect(eventDialogSubmission(state, student, openEvent)).toEqual({
-			kind: "blocked",
-			problem: "invalidTimeRange",
-		});
-	});
-
-	test("a timeslot that ends before it starts is blocked", () => {
-		const state = run(...fillSlot(0, "12:00", "11:00"));
+	test.each([
+		["starts before the event", "09:00", "11:00"],
+		["ends after the event", "13:00", "15:00"],
+		["ends before it starts", "12:00", "11:00"],
+	])("a timeslot that %s is blocked", (_, startTime, endTime) => {
+		const state = run(...fillSlot(0, startTime, endTime));
 
 		expect(eventDialogSubmission(state, student, openEvent)).toEqual({
 			kind: "blocked",

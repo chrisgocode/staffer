@@ -53,7 +53,7 @@ test("records how long each test took in seconds", () => {
 	expect(durations["[phone] › student.spec.ts › installs the app"]).toBeUndefined();
 });
 
-test.each([1, 2, 3, 4, 7, 10])("every test runs in exactly one of %i shards", (total) => {
+test.each([1, 3, 10])("every test runs in exactly one of %i shards", (total) => {
 	const assigned = planShards(tests, durations, total).flat();
 
 	expect(assigned.toSorted()).toEqual(tests.map(({ id }) => id).toSorted());

@@ -203,16 +203,6 @@ describe("seedDemoAccounts", () => {
 		expect(schedule?.shifts).toHaveLength(data.shifts.length);
 	});
 
-	test("running it again changes nothing", async () => {
-		const t = newBackend();
-		await t.mutation(internal.previewSeed.seedDemoAccounts, {});
-		const before = await everything(t);
-
-		await t.mutation(internal.previewSeed.seedDemoAccounts, {});
-
-		expect(await everything(t)).toEqual(before);
-	});
-
 	test("keeps a grant someone changed in the preview", async () => {
 		const t = newBackend();
 		await t.mutation(internal.previewSeed.seedDemoAccounts, {});

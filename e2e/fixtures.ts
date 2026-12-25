@@ -33,19 +33,11 @@ type FoundViolation = {
 
 type KnownViolation = {
 	rule: string;
-	element: string;
-	reason: string;
-};
-
-type KnownViolationWithGeneratedId = {
-	rule: string;
 	element: RegExp;
 	reason: string;
 };
 
-const KNOWN_VIOLATIONS: KnownViolation[] = [];
-
-const KNOWN_VIOLATIONS_WITH_GENERATED_ID: KnownViolationWithGeneratedId[] = [
+const KNOWN_VIOLATIONS: KnownViolation[] = [
 	{
 		rule: "target-size",
 		element: /^button ".+from \d{1,2}:\d{2} [AP]M to \d{1,2}:\d{2} [AP]M, \d+\/\d+ spots filled/,
@@ -105,14 +97,8 @@ async function blockingAxeViolations(page: Page): Promise<FoundViolation[]> {
 }
 
 function isKnown(found: FoundViolation): boolean {
-	return (
-		KNOWN_VIOLATIONS.some(
-			(known) => known.rule === found.rule && known.element === found.element,
-		) ||
-		KNOWN_VIOLATIONS_WITH_GENERATED_ID.some(
-			(known) =>
-				known.rule === found.rule && known.element.test(found.element),
-		)
+	return KNOWN_VIOLATIONS.some(
+		(known) => known.rule === found.rule && known.element.test(found.element),
 	);
 }
 
@@ -154,7 +140,6 @@ export async function expectMobileBasics(page: Page) {
 export type Role = "student" | "eventManager" | "admin";
 
 export type SignedInAccount = {
-	role: Role;
 	email: string;
 	name: string;
 	page: Page;
@@ -238,7 +223,7 @@ export const test = base.extend<Fixtures>({
 			await expect(page).toHaveURL(home);
 			await page.getByRole("button", { name: "Got it", exact: true }).click();
 
-			return { role, email, name, page };
+			return { email, name, page };
 		});
 
 		await Promise.all(contexts.map((context) => context.close()));

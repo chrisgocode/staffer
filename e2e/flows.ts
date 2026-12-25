@@ -99,20 +99,27 @@ export async function openOwnSchedule(page: Page, semester: string) {
 	);
 }
 
-export async function expectShiftTimes(
-	page: Page,
-	shift: Locator,
-	times: { start: string; end: string },
-) {
-	await shift.click();
+export async function holdableLiveUpdates(page: Page) {
+	let released = Promise.resolve();
 
-	const details = page.getByRole("dialog", { name: /'s shift$/ });
+	await page.routeWebSocket("**/sync", (socket) => {
+		const server = socket.connectToServer();
+		let delivered = Promise.resolve();
 
-	await expect(details.getByLabel("Start").locator("option:checked")).toHaveText(
-		times.start,
-	);
-	await expect(details.getByLabel("End").locator("option:checked")).toHaveText(times.end);
+		server.onMessage((message) => {
+			delivered = delivered.then(() => released).then(() => socket.send(message));
+		});
+	});
 
-	await page.keyboard.press("Escape");
-	await expect(details).toBeHidden();
+	return async (gesture: () => Promise<void>) => {
+		const hold = Promise.withResolvers<void>();
+
+		released = hold.promise;
+
+		try {
+			await gesture();
+		} finally {
+			hold.resolve();
+		}
+	};
 }

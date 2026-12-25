@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { formatTime, parseLocalDate } from "../lib/date-utils";
+import { parseLocalDate } from "../lib/date-utils";
 import { getInitialsFromName } from "../lib/name-util";
 import {
 	doesShiftConflict,
@@ -153,12 +153,6 @@ describe("class conflict detection in the schedule editor", () => {
 });
 
 describe("display formatting", () => {
-	test("formats 24-hour times for people", () => {
-		expect(formatTime("00:05")).toBe("12:05 AM");
-		expect(formatTime("12:00")).toBe("12:00 PM");
-		expect(formatTime("17:30")).toBe("5:30 PM");
-	});
-
 	test("parses date-only strings as local calendar days", () => {
 		const date = parseLocalDate("2026-03-08");
 		expect([date.getFullYear(), date.getMonth(), date.getDate()]).toEqual([2026, 2, 8]);

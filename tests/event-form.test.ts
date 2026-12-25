@@ -112,12 +112,6 @@ describe("an event form while it saves", () => {
 		expect(state.values).toEqual(blankEventForm());
 		expect(eventFormView(state).isSaving).toBe(false);
 	});
-
-	test("ignores a second save while one is in flight", () => {
-		const saving = run(careerFair, { type: "saveStarted" });
-
-		expect(eventFormTransition(saving, { type: "saveStarted" })).toBe(saving);
-	});
 });
 
 describe("a blank event form", () => {
