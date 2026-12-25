@@ -203,6 +203,47 @@ describe("event management", () => {
 	});
 });
 
+describe("one event's page", () => {
+	test("an event manager gets the event together with its signups, and only that event's", async () => {
+		const { t, admin, student, eventId } = await setup();
+		const manager = await signIn(t, { name: "Mia Manager", role: "STUDENT", canManageEvents: true });
+		const otherEventId = await createEvent(t, admin.userId, { title: "Coffee Hour" });
+
+		await createSignup(t, { eventId, student, status: "PENDING" });
+		await createSignup(t, { eventId: otherEventId, student: manager, status: "SCHEDULED" });
+
+		const page = await manager.as.query(api.events.getManagedEvent, { eventId });
+
+		expect(page?.event).toMatchObject({ _id: eventId, title: "Open House" });
+		expect(page?.signups.map((signup) => signup.studentName)).toEqual(["Sam Student"]);
+	});
+
+	test("a mistyped link, a deleted event and another record's id find nothing instead of failing", async () => {
+		const { t, admin, eventId } = await setup();
+		await t.run((ctx) => ctx.db.delete("events", eventId));
+
+		expect(await admin.as.query(api.events.getManagedEvent, { eventId: "not-an-event" })).toBeNull();
+		expect(await admin.as.query(api.events.getManagedEvent, { eventId })).toBeNull();
+		expect(await admin.as.query(api.events.getManagedEvent, { eventId: admin.userId })).toBeNull();
+	});
+
+	test("signed-out and revoked people get nothing", async () => {
+		const { t, eventId } = await setup();
+		const revoked = await signIn(t, { name: "Rae Revoked", role: "ADMIN", status: "REVOKED" });
+
+		expect(await t.query(api.events.getManagedEvent, { eventId })).toBeNull();
+		expect(await revoked.as.query(api.events.getManagedEvent, { eventId })).toBeNull();
+	});
+
+	test("a student who doesn't manage events cannot open it", async () => {
+		const { student, eventId } = await setup();
+
+		expect(await rejectionOf(student.as.query(api.events.getManagedEvent, { eventId }))).toContain(
+			"You are not authorized to view signups for this event",
+		);
+	});
+});
+
 describe("event signups", () => {
 	test("a student signs up once for a slot inside the event", async () => {
 		const { student, eventId } = await setup();

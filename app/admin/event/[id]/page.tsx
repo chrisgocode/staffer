@@ -29,19 +29,12 @@ export default function EventDetailPage() {
 
 	const user = useQuery(api.users.getCurrentUser);
 
-	const events = useQuery(api.events.listEvents, {});
-
-	const event = events?.find((e) => e._id === routeParams.id);
-
-	const eventSignups = useQuery(
-		api.signups.getEventSignups,
-		event ? { eventId: event._id } : "skip",
-	);
+	const managed = useQuery(api.events.getManagedEvent, { eventId: routeParams.id });
 
 	const { value, openSheet, closeSheet } = useSheetUrl("edit");
 	const editDialogOpen = value === "1";
 
-	const isLoading = user === undefined || events === undefined;
+	const isLoading = user === undefined || managed === undefined;
 
 	const {
 		signupToRemove,
@@ -52,11 +45,11 @@ export default function EventDetailPage() {
 		handleApproveFitting,
 		confirmRemoveStudent,
 		handleDeleteEvent,
-	} = useEventManagement(event?._id);
+	} = useEventManagement(managed?.event._id);
 
 	if (isLoading) return <EventDetailSkeleton />;
 
-	if (!event) {
+	if (!managed) {
 		return (
 			<div className="flex min-h-[60vh] items-center justify-center text-center">
 				<div>
@@ -75,7 +68,7 @@ export default function EventDetailPage() {
 		);
 	}
 
-	if (eventSignups === undefined) return <EventDetailSkeleton />;
+	const { event, signups } = managed;
 
 	return (
 		<div className="max-w-3xl space-y-6">
@@ -88,13 +81,13 @@ export default function EventDetailPage() {
 
 			<EventHeader
 				event={event}
-				signups={eventSignups}
+				signups={signups}
 				onEdit={() => openSheet("1")}
 				onDelete={() => setShowDeleteDialog(true)}
 			/>
 
 			<EventSignupsCard
-				signups={eventSignups}
+				signups={signups}
 				eventDate={event.date}
 				eventStartTime={event.startTime}
 				eventEndTime={event.endTime}
