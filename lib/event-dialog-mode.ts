@@ -4,7 +4,7 @@ export type EventDialogMode = "view" | "signUp" | "viewSignup" | "edit" | "confi
 
 export type SignupAction = "edit" | "confirmCancel";
 
-export function eventDialogMode({
+function eventDialogMode({
 	isStudent,
 	hasSignup,
 	signupAction,

@@ -7,11 +7,9 @@ import { expect, expectMobileBasics, test } from "./fixtures";
 test("a student signs up for an event and the signup shows as pending", async ({
 	signIn,
 }) => {
-	const manager = await signIn("eventManager");
+	const [manager, { page }] = await Promise.all([signIn("eventManager"), signIn("student")]);
 	const title = `Open House ${randomUUID().slice(0, 8)}`;
 	await seedEvent(manager.email, { title });
-
-	const { page } = await signIn("student");
 
 	await signUpForEvent(page, title);
 
@@ -25,7 +23,7 @@ test("a student signs up for an event and the signup shows as pending", async ({
 test("an event link closes with Back and a whole-event request can be undone", async ({
 	signIn,
 }) => {
-	const manager = await signIn("eventManager");
+	const [manager, { page }] = await Promise.all([signIn("eventManager"), signIn("student")]);
 	const title = "Welcome " + randomUUID().slice(0, 8);
 
 	const id = await seedEvent(manager.email, {
@@ -33,7 +31,6 @@ test("an event link closes with Back and a whole-event request can be undone", a
 		description: "Meet in the lobby. ".repeat(80),
 	});
 
-	const { page } = await signIn("student");
 	await page.goto(`/student/events?event=${id}`);
 	const dialog = page.getByRole("dialog", { name: title });
 	await expect(dialog).toBeVisible();

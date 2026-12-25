@@ -4,9 +4,12 @@ import { seedSemester, seedStaffSchedule } from "./convex";
 import { expect, expectMobileBasics, test } from "./fixtures";
 
 test("a coworker covers a shift once an admin approves", async ({ signIn }) => {
-	const admin = await signIn("admin");
-	const requester = await signIn("student");
-	const volunteer = await signIn("student");
+	const [admin, requester, volunteer] = await Promise.all([
+		signIn("admin"),
+		signIn("student"),
+		signIn("student"),
+	]);
+
 	const monday = startOfWeek(parseISO(dateInNewYork()), { weekStartsOn: 1 });
 	const iso = (offset: number) => format(addDays(monday, offset), "yyyy-MM-dd");
 	await seedSemester(admin.email, { startDate: iso(-7), endDate: iso(35) });
@@ -37,7 +40,7 @@ test("a coworker covers a shift once an admin approves", async ({ signIn }) => {
 	await open.getByRole("button", { name: "Offer to cover" }).click();
 	await expect(open.getByRole("button", { name: "Withdraw offer" })).toBeVisible();
 
-	if (test.info().project.name === "phone") await expectMobileBasics(volunteer.page);
+	await expectMobileBasics(volunteer.page);
 
 	await admin.page.goto("/admin");
 

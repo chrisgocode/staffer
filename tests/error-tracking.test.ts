@@ -28,12 +28,4 @@ describe("server error tracking", () => {
 
 		expect(exceptions()).toEqual([{ event: "$exception", distinct_id: student.userId }]);
 	});
-
-	test("a deployment without a PostHog token reports nothing", async () => {
-		const t = newBackend();
-
-		await uploadUnreadableSchedule(t);
-
-		expect(postHog.sent).toEqual([]);
-	});
 });

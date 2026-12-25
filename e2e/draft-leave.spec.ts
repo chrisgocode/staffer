@@ -3,8 +3,7 @@ import { expect, test } from "./fixtures";
 import { openOwnSchedule } from "./flows";
 
 test("a shift added just before leaving the schedule is still in the draft", async ({ signIn }) => {
-	const admin = await signIn("admin");
-	const staff = await signIn("student");
+	const [admin, staff] = await Promise.all([signIn("admin"), signIn("student")]);
 	const semester = await seedSemester(admin.email);
 	const { page } = admin;
 

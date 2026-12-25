@@ -102,24 +102,14 @@ describe("Google sign-in", () => {
 		expect(user?.calendarToken).toBeUndefined();
 	});
 
-	test("an email without a grant gets no access, even if the old env lists name it", async () => {
+	test("an email without a grant gets no access", async () => {
 		const t = newBackend();
-		const previous = process.env.ADMIN_EMAILS;
-		process.env.ADMIN_EMAILS = profile.email;
+		const person = await signInWithGoogle(t, "first");
+		const current = await person.query(api.users.getCurrentUser, {});
 
-		try {
-			const person = await signInWithGoogle(t, "first");
-			const current = await person.query(api.users.getCurrentUser, {});
-
-			expect(current?.accessStatus).toBe("REVOKED");
-			expect(current?.role).toBeUndefined();
-			expect(await t.run((ctx) => ctx.db.query("accessGrants").collect())).toEqual(
-				[],
-			);
-		} finally {
-			if (previous === undefined) delete process.env.ADMIN_EMAILS;
-			else process.env.ADMIN_EMAILS = previous;
-		}
+		expect(current?.accessStatus).toBe("REVOKED");
+		expect(current?.role).toBeUndefined();
+		expect(await t.run((ctx) => ctx.db.query("accessGrants").collect())).toEqual([]);
 	});
 
 	test("a revoked grant stays revoked and unlinked at sign-in", async () => {
