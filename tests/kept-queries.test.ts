@@ -45,6 +45,8 @@ function harness(limit = 3) {
 	const live = () =>
 		[...listeners].flatMap(([query, open]) => (open.size > 0 ? [query] : []));
 
+	const subscriptions = (query: string) => listeners.get(query)?.size ?? 0;
+
 	const update = (query: string) => {
 		for (const listener of listeners.get(query) ?? []) listener();
 	};
@@ -65,7 +67,7 @@ function harness(limit = 3) {
 		}
 	};
 
-	return { show, live, update, fail, wait, connections };
+	return { show, live, subscriptions, update, fail, wait, connections };
 }
 
 describe("keeping a screen's data live after leaving it", () => {
@@ -157,6 +159,35 @@ describe("keeping a screen's data live after leaving it", () => {
 
 		wait(FIVE_MINUTES);
 		expect(live()).toEqual([]);
+	});
+
+	test("closing and reopening a screen at once leaves one subscription, and none after it closes for good", () => {
+		const { show, subscriptions, wait } = harness();
+
+		show("events")();
+		const leave = show("events");
+		expect(subscriptions("events")).toBe(1);
+
+		wait(FIVE_MINUTES * 2);
+		expect(subscriptions("events")).toBe(1);
+
+		leave();
+		expect(subscriptions("events")).toBe(1);
+
+		wait(FIVE_MINUTES);
+		expect(subscriptions("events")).toBe(0);
+	});
+
+	test("a tab pushed out by many one-off queries loads its data again when opened", () => {
+		const { show, live, connections } = harness(2);
+
+		show("home")();
+		show("signups for event 1")();
+		show("signups for event 2")();
+		show("home");
+
+		expect(connections.filter((query) => query === "home")).toHaveLength(2);
+		expect(live()).toContain("home");
 	});
 
 	test("a query that failed is not kept", () => {
