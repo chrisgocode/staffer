@@ -112,7 +112,7 @@ let backend: ChildProcess | undefined;
 let currentStep: ChildProcess | undefined;
 
 async function runStep(command: string, args: string[]) {
-	const step = spawn(command, args, { stdio: "inherit" });
+	const step = spawn(command, args, { detached: true, stdio: "inherit" });
 
 	currentStep = step;
 
