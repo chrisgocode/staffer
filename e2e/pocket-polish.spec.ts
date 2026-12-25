@@ -18,15 +18,14 @@ test("keyboard users can skip navigation and recover from a deleted event link",
 });
 
 test("a past event link shows details without offering signup", async ({ signIn }) => {
-	const admin = await signIn("admin");
+	const [admin, { page }] = await Promise.all([signIn("admin"), signIn("student")]);
 	const id = await seedEvent(admin.email, { title: "Winter Welcome", daysFromToday: -3 });
-	const { page } = await signIn("student");
 	await page.goto("/student/events?event=" + id);
 	const dialog = page.getByRole("dialog", { name: "Winter Welcome" });
 	await expect(dialog.getByText("This event has ended.")).toBeVisible();
 	await expect(dialog.getByText(/spots available/)).toBeHidden();
 
-	if (test.info().project.name === "phone") await expectMobileBasics(page);
+	await expectMobileBasics(page);
 	await dialog.getByRole("button", { name: "Browse events" }).click();
 	await expect(dialog).toBeHidden();
 });

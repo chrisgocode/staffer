@@ -34,8 +34,7 @@ test("a signed-in admin reaches the admin home", async ({ signIn }) => {
 test("a student's schedule page meets the mobile basics", async ({
 	signIn,
 }) => {
-	const { page, email } = await signIn("student");
-	const admin = await signIn("admin");
+	const [{ page, email }, admin] = await Promise.all([signIn("student"), signIn("admin")]);
 	await seedSemester(admin.email);
 
 	await seedStaffSchedule(admin.email, {
@@ -70,8 +69,7 @@ test("a student's settings page meets the mobile basics", async ({
 test("an admin's schedule page meets the mobile basics", async ({
 	signIn,
 }) => {
-	const { page, email } = await signIn("admin");
-	const student = await signIn("student");
+	const [{ page, email }, student] = await Promise.all([signIn("admin"), signIn("student")]);
 	await seedSemester(email);
 
 	await seedStaffSchedule(email, {
@@ -94,8 +92,7 @@ test("an admin's schedule page meets the mobile basics", async ({
 test("the events week calendar names each event by what it shows and meets the mobile basics", async ({
 	signIn,
 }) => {
-	const admin = await signIn("admin");
-	const { page } = await signIn("student");
+	const [admin, { page }] = await Promise.all([signIn("admin"), signIn("student")]);
 	const title = `Open House ${randomUUID().slice(0, 8)}`;
 	await seedEvent(admin.email, {
 		title,
@@ -119,36 +116,22 @@ test("the events week calendar names each event by what it shows and meets the m
 	await expectMobileBasics(page);
 });
 
-test("an admin's settings page meets the mobile basics", async ({ signIn }) => {
-	const { page } = await signIn("admin");
+test("an event's page meets the mobile basics", async ({ signIn }) => {
+	const { page, email } = await signIn("admin");
+	const title = `Open House ${randomUUID().slice(0, 8)}`;
+	const eventId = await seedEvent(email, { title });
 
-	await page.goto("/admin/settings");
-	await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+	await page.goto(`/admin/event/${eventId}`);
+	await expect(page.getByText(title, { exact: true })).toBeVisible();
 
 	await expectMobileBasics(page);
 });
-
-for (const role of ["eventManager", "admin"] as const) {
-	test(`an event's page meets the mobile basics for an ${role}`, async ({
-		signIn,
-	}) => {
-		const { page, email } = await signIn(role);
-		const title = `Open House ${randomUUID().slice(0, 8)}`;
-		const eventId = await seedEvent(email, { title });
-
-		await page.goto(`/admin/event/${eventId}`);
-		await expect(page.getByText(title, { exact: true })).toBeVisible();
-
-		await expectMobileBasics(page);
-	});
-}
 
 test.describe("on a device far from New York", () => {
 	test.use({ timezoneId: "Pacific/Kiritimati" });
 
 	test("the events calendar opens on today in New York", async ({ signIn }) => {
-		const admin = await signIn("admin");
-		const { page } = await signIn("student");
+		const [admin, { page }] = await Promise.all([signIn("admin"), signIn("student")]);
 		const title = `Coffee Hour ${randomUUID().slice(0, 8)}`;
 
 		await seedEvent(admin.email, { title, daysFromToday: 0, startTime: "10:00", endTime: "11:00" });

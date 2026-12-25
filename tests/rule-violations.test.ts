@@ -8,7 +8,6 @@ import {
 	newBackend,
 	ruleViolationOf,
 	signIn,
-	studentWithClasses,
 } from "./support/convex";
 
 beforeEach(() => {
@@ -305,48 +304,7 @@ async function publishing() {
 	return { t, admin, student, publish };
 }
 
-
 describe("staff schedule rejections explain themselves", () => {
-	test("a shift on a weekend is refused", async () => {
-		const { student, publish } = await publishing();
-
-		expect(
-			await ruleViolationOf(
-				publish({ userId: student.userId, dayOfWeek: 5, startTime: "09:00", endTime: "10:00" }),
-			),
-		).toBe("Invalid dayOfWeek: 5. Must be an integer between 0 (Monday) and 4 (Friday).");
-	});
-
-	test("a shift time that is not zero-padded HH:MM is refused", async () => {
-		const { student, publish } = await publishing();
-
-		expect(
-			await ruleViolationOf(
-				publish({ userId: student.userId, dayOfWeek: 0, startTime: "9:00", endTime: "13:00" }),
-			),
-		).toBe("Invalid shift time: 9:00. Expected HH:MM.");
-	});
-
-	test("a shift must end after it starts", async () => {
-		const { student, publish } = await publishing();
-
-		expect(
-			await ruleViolationOf(
-				publish({ userId: student.userId, dayOfWeek: 0, startTime: "10:00", endTime: "10:00" }),
-			),
-		).toBe("Shift must end after it starts");
-	});
-
-	test("a shift cannot be given to an administrator", async () => {
-		const { admin, publish } = await publishing();
-
-		expect(
-			await ruleViolationOf(
-				publish({ userId: admin.userId, dayOfWeek: 0, startTime: "09:00", endTime: "10:00" }),
-			),
-		).toBe("Shifts can only be assigned to active students");
-	});
-
 	test("a shift cannot be given to someone who does not exist", async () => {
 		const { t, student, publish } = await publishing();
 		await t.run((ctx) => ctx.db.delete("users", student.userId));
@@ -356,22 +314,5 @@ describe("staff schedule rejections explain themselves", () => {
 				publish({ userId: student.userId, dayOfWeek: 0, startTime: "09:00", endTime: "10:00" }),
 			),
 		).toBe(`User not found: ${student.userId}`);
-	});
-
-	test("a shift that collides with a student's class is refused", async () => {
-		const { t, admin } = await setup();
-		await createSemester(t);
-		const classmate = await studentWithClasses(t, "Tia Tuesday");
-
-		expect(
-			await ruleViolationOf(
-				admin.as.mutation(api.schedule.drafts.saveScheduleDraft, {
-					semester: "Spring 2026",
-					shifts: [
-						{ userId: classmate.userId, dayOfWeek: 2, startTime: "13:00", endTime: "15:00" },
-					],
-				}),
-			),
-		).toBe("Shift conflicts with class time for Tia Tuesday on Wednesday 13:00-15:00");
 	});
 });

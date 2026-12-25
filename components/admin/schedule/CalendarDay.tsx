@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { usePointerPressed } from "@/hooks/use-pointer-pressed";
 import { weekTime } from "@/lib/fullcalendar-week";
-import { QUARTER_HOURS, shiftSheetPreview } from "@/lib/people-view";
+import { lostAccessNote, QUARTER_HOURS, shiftSheetPreview } from "@/lib/people-view";
 import { minutesOf } from "@/lib/coverage";
 import { formatTime } from "@/lib/date-utils";
 import { daysOfWeek } from "@/lib/schedule-utils";
@@ -100,6 +100,14 @@ export default function CalendarDay({ day, onDayChange, onOpen, onSlot, focus, .
 				header={(column) => {
 					const member = memberAt(column);
 
+					if (member?.lostAccess)
+						return (
+							<div title={lostAccessNote(member.name)} className="w-full px-1 py-2 text-xs">
+								<span className="line-clamp-2 font-semibold break-words">{member.name}</span>
+								<span className="block text-warn">No access</span>
+							</div>
+						);
+
 					return (
 						member && (
 							<button
@@ -118,7 +126,7 @@ export default function CalendarDay({ day, onDayChange, onOpen, onSlot, focus, .
 				onSlot={(column, index) => {
 					const member = memberAt(column);
 
-					if (member) onSlot(member, index);
+					if (member && !member.lostAccess) onSlot(member, index);
 				}}
 				onDraw={(column, placement) => {
 					const member = memberAt(column);

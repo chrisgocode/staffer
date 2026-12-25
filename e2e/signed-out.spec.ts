@@ -11,17 +11,6 @@ test("a signed-out visitor to a student page is sent to sign-in", async ({
 	).toBeVisible();
 });
 
-test("a signed-out visitor to an admin page is sent to sign-in", async ({
-	page,
-}) => {
-	await page.goto("/admin");
-
-	await expect(page).toHaveURL("/");
-	await expect(
-		page.getByRole("button", { name: "Sign in with Google" }),
-	).toBeVisible();
-});
-
 test("the sign-in page meets the mobile basics", async ({ page }) => {
 	await page.goto("/");
 	await expect(

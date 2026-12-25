@@ -22,10 +22,19 @@ export function getShiftPosition(startTime: string, endTime: string) {
 		throw new Error(`Invalid time range: ${startTime} - ${endTime}`);
 	}
 
-	const duration = end - start;
+	return gridSpan(start, end);
+}
 
+export function getClassBandPosition(startTime: string, endTime: string) {
+	const start = Math.max(parseTime(startTime), GRID_START_HOUR);
+	const end = Math.min(parseTime(endTime), GRID_END_HOUR);
+
+	return start < end ? gridSpan(start, end) : null;
+}
+
+function gridSpan(start: number, end: number) {
 	const top = ((start - GRID_START_HOUR) / GRID_HOURS) * 100;
-	const height = (duration / GRID_HOURS) * 100;
+	const height = ((end - start) / GRID_HOURS) * 100;
 
 	return { top: `${top}%`, height: `${height}%` };
 }
