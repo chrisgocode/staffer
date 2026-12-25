@@ -182,7 +182,8 @@ export default defineSchema({
 		updatedAt: v.optional(v.number()),
 		updatedBy: v.optional(v.id("users")),
 	})
-		.index("by_semester_and_status", ["semester", "status"]),
+		.index("by_semester_and_status", ["semester", "status"])
+		.index("by_status", ["status"]),
 
 	staffShifts: defineTable({
 		scheduleId: v.id("staffSchedules"),
