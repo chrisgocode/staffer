@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
 import { api } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
 import { setNewYorkTime } from "./support/clock";
-import { type Backend, createEvent, createSemester, createSignup, newBackend, publishSchedule, publishStaffSchedule, rejectionOf, signIn, studentWithClasses } from "./support/convex";
+import { type Backend, createEvent, createSemester, createSignup, newBackend, publishSchedule, rejectionOf, signIn, studentWithClasses } from "./support/convex";
 
 beforeEach(() => {
 	setNewYorkTime("2026-03-01 12:00 New York");
@@ -242,16 +242,18 @@ test("the coverage queue says who is still free when many students offer on a fu
 	const morning = { startTime: "09:00", endTime: "10:00" };
 	const afternoon = { startTime: "14:00", endTime: "17:00" };
 
-	const scheduleId = await publishStaffSchedule(t, admin.userId, { shifts: [
+	const shifts = [
 		...Array.from({ length: 800 }, () => ({ userId: jordan.userId, dayOfWeek: 4, ...morning })),
 		{ userId: jordan.userId, dayOfWeek: 1, ...afternoon },
 		{ userId: casey.userId, dayOfWeek: 1, startTime: "16:00", endTime: "18:00" },
 		{ userId: riley.userId, dayOfWeek: 1, startTime: "15:00", endTime: "16:00" },
-	] });
+	];
 
 	await t.run(async (ctx) => {
-		const shifts = await ctx.db.query("staffShifts").withIndex("by_schedule_and_day", (q) => q.eq("scheduleId", scheduleId).eq("dayOfWeek", 1)).collect();
-		const [jordans, caseys] = shifts;
+		const scheduleId = await ctx.db.insert("staffSchedules", { semester: "Spring 2026", createdAt: 0, createdBy: admin.userId, status: "PUBLISHED" });
+		await Promise.all(shifts.map((shift) => ctx.db.insert("staffShifts", { scheduleId, ...shift })));
+		const tuesdayShifts = await ctx.db.query("staffShifts").withIndex("by_schedule_and_day", (q) => q.eq("scheduleId", scheduleId).eq("dayOfWeek", 1)).collect();
+		const [jordans, caseys] = tuesdayShifts;
 		await ctx.db.insert("coverageRequests", {
 			shiftId: caseys._id, scheduleId, date: TUESDAY, startTime: "16:00", endTime: "18:00",
 			requesterId: casey.userId, status: "COVERED", coveredBy: sam.userId, createdAt: 0,
