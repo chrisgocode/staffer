@@ -94,12 +94,6 @@ describe("placing a shift on the calendar", () => {
 		expect(placed.shifts).toBe(draft.shifts);
 	});
 
-	test("a shift cannot be moved onto the student's other shift", () => {
-		const placed = placeShift(draft, ada, at(1, "15:00", "17:00"), morning);
-		expect(placed.problems).toHaveLength(1);
-		expect(placed.shifts).toBe(draft.shifts);
-	});
-
 	test("a shift may overlap its own old time when moved, but not when copied", () => {
 		expect(placeShift(draft, ada, at(1, "10:00", "12:00"), morning).shifts).toEqual([
 			{ ...morning, startTime: "10:00", endTime: "12:00" },

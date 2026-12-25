@@ -3,8 +3,8 @@ import { seedSemester, seedStaffSchedule } from "./convex";
 import { expect, test } from "./fixtures";
 import {
 	centerOf,
-	expectShiftTimes,
 	gridPoint,
+	holdableLiveUpdates,
 	mouseDrag,
 	openOwnSchedule,
 	touchDrag,
@@ -32,8 +32,7 @@ async function bottomEdgeOf(shift: ReturnType<typeof shiftOf>) {
 }
 
 test("a scheduler draws a shift for the selected student and publishes it", async ({ signIn }) => {
-	const { page, email } = await signIn("admin");
-	const staff = await signIn("student");
+	const [{ page, email }, staff] = await Promise.all([signIn("admin"), signIn("student")]);
 	const semester = await seedSemester(email);
 	await openOwnSchedule(page, semester);
 	await page.getByRole("button", { name: "Highlight " + staff.name }).click();
@@ -47,8 +46,7 @@ test("a scheduler draws a shift for the selected student and publishes it", asyn
 });
 
 test("drawing with nobody selected asks which student works those times", async ({ signIn }) => {
-	const { page, email } = await signIn("admin");
-	const staff = await signIn("student");
+	const [{ page, email }, staff] = await Promise.all([signIn("admin"), signIn("student")]);
 	await openOwnSchedule(page, await seedSemester(email));
 	await mouseDrag(page, await gridPoint(page, "Monday", 9), await gridPoint(page, "Monday", 11));
 	const dialog = page.getByRole("dialog");
@@ -61,12 +59,15 @@ test("drawing with nobody selected asks which student works those times", async 
 test("an admin places a staff member by touch, resizes the shift and deletes it from its details", async ({
 	signIn,
 }) => {
-	const { page, email } = await signIn("admin");
-	const staff = await signIn("student");
+	const [{ page, email }, staff] = await Promise.all([signIn("admin"), signIn("student")]);
+	const holdLiveUpdates = await holdableLiveUpdates(page);
 	await openOwnSchedule(page, await seedSemester(email));
 	const member = page.getByRole("button", { name: "Highlight " + staff.name });
-	await member.scrollIntoViewIfNeeded();
-	await touchDrag(page, await centerOf(member), await gridPoint(page, "Wednesday", 10));
+	await expect(member).toBeVisible();
+	await holdLiveUpdates(async () => {
+		await member.scrollIntoViewIfNeeded();
+		await touchDrag(page, await centerOf(member), await gridPoint(page, "Wednesday", 10));
+	});
 	await expect(shiftOf(page, staff.name, "10:00 AM – 11:00 AM")).toBeVisible();
 	await expect(page.getByText(/^Edited by/)).toBeVisible();
 
@@ -125,8 +126,7 @@ test("the open semester stays selected when another semester becomes the default
 test("an admin moves and resizes a shift with the mouse and sees the student's week total", async ({
 	signIn,
 }) => {
-	const { page, email } = await signIn("admin");
-	const staff = await signIn("student");
+	const [{ page, email }, staff] = await Promise.all([signIn("admin"), signIn("student")]);
 	const semester = await seedSemester(email);
 	await seedStaffSchedule(email, {
 		shifts: [
@@ -162,8 +162,7 @@ test("an admin moves and resizes a shift with the mouse and sees the student's w
 });
 
 test("an admin adds a shift from the staff list with the keyboard", async ({ signIn }) => {
-	const admin = await signIn("admin");
-	const staff = await signIn("student");
+	const [admin, staff] = await Promise.all([signIn("admin"), signIn("student")]);
 	const semester = await seedSemester(admin.email);
 	const { page } = admin;
 
@@ -178,13 +177,16 @@ test("an admin adds a shift from the staff list with the keyboard", async ({ sig
 	await sheet.getByRole("button", { name: "Add shift" }).press("Enter");
 
 	await expect(sheet).toBeHidden();
-	await expectShiftTimes(page, shiftOf(page, staff.name), { start: "10:00 AM", end: "12:00 PM" });
+	await expect(shiftOf(page, staff.name, "10:00 AM – 12:00 PM")).toBeVisible();
 });
 
 test("a shift being dragged survives another shift arriving in the draft", async ({ signIn }) => {
-	const { page, email } = await signIn("admin");
-	const first = await signIn("student");
-	const second = await signIn("student");
+	const [{ page, email }, first, second] = await Promise.all([
+		signIn("admin"),
+		signIn("student"),
+		signIn("student"),
+	]);
+
 	const semester = await seedSemester(email);
 
 	const firstShift = {
@@ -215,8 +217,7 @@ test("a shift being dragged survives another shift arriving in the draft", async
 });
 
 test("keyboard users read a shift's details and open it", async ({ signIn }) => {
-	const { page, email } = await signIn("admin");
-	const staff = await signIn("student");
+	const [{ page, email }, staff] = await Promise.all([signIn("admin"), signIn("student")]);
 	const semester = await seedSemester(email);
 	await seedStaffSchedule(email, {
 		shifts: [{ staffEmail: staff.email, dayOfWeek: 0, startTime: "10:00", endTime: "12:00" }],
@@ -234,8 +235,7 @@ test("keyboard users read a shift's details and open it", async ({ signIn }) => 
 test("a scheduler can highlight a student and inspect Friday without losing the selection", async ({
 	signIn,
 }) => {
-	const admin = await signIn("admin");
-	const staff = await signIn("student");
+	const [admin, staff] = await Promise.all([signIn("admin"), signIn("student")]);
 	const semester = await seedSemester(admin.email);
 	const { page } = admin;
 	await openOwnSchedule(page, semester);
@@ -252,8 +252,7 @@ test("a scheduler can highlight a student and inspect Friday without losing the 
 });
 
 test("a scheduler can copy a shift, undo and cancel a drag in fullscreen", async ({ signIn }) => {
-	const { page, email } = await signIn("admin");
-	const staff = await signIn("student");
+	const [{ page, email }, staff] = await Promise.all([signIn("admin"), signIn("student")]);
 	const semester = await seedSemester(email);
 	await seedStaffSchedule(email, {
 		shifts: [{ staffEmail: staff.email, dayOfWeek: 0, startTime: "10:00", endTime: "12:00" }],
@@ -287,28 +286,29 @@ test("a scheduler can copy a shift, undo and cancel a drag in fullscreen", async
 test("a scheduler draws in a student's Day lane, hands the shift over and adds one by keyboard", async ({
 	signIn,
 }) => {
-	const { page, email } = await signIn("admin");
-	const first = await signIn("student");
-	const second = await signIn("student");
+	const [{ page, email }, first, second] = await Promise.all([
+		signIn("admin"),
+		signIn("student"),
+		signIn("student"),
+	]);
+
+	const holdLiveUpdates = await holdableLiveUpdates(page);
 	await openOwnSchedule(page, await seedSemester(email));
 	await page.getByRole("button", { name: "Tuesday", exact: true }).click();
 	await expect(page.getByRole("button", { name: "Tue", exact: true })).toHaveAttribute(
 		"aria-pressed",
 		"true",
 	);
-	const start = await gridPoint(page, first.name, 9);
-	await page.mouse.move(start.x, start.y);
-	await page.mouse.down();
-	const end = await gridPoint(page, first.name, 11);
-	await page.mouse.move(end.x, end.y, { steps: 8 });
-	await page.mouse.up();
+	await expect(page.getByRole("button", { name: `Add a shift for ${first.name}` })).toBeVisible();
+	await holdLiveUpdates(async () => {
+		await mouseDrag(page, await gridPoint(page, first.name, 9), await gridPoint(page, first.name, 11));
+	});
 	const drawn = shiftOf(page, first.name, "9:00 AM – 11:15 AM");
 	await expect(drawn).toBeVisible();
-	await drawn.hover();
-	await page.mouse.down();
-	const { y } = await centerOf(drawn);
-	await page.mouse.move((await gridPoint(page, second.name, 9)).x, y, { steps: 8 });
-	await page.mouse.up();
+	await holdLiveUpdates(async () => {
+		const held = await centerOf(drawn);
+		await mouseDrag(page, held, { x: (await gridPoint(page, second.name, 9)).x, y: held.y });
+	});
 	await expect(shiftOf(page, second.name, "9:00 AM – 11:15 AM")).toBeVisible();
 	await expect(drawn).toBeHidden();
 	await page

@@ -246,7 +246,7 @@ export function EventCalendar({
 			: weekTitle();
 
 	const pastStatus = loadingPast && (
-		<output className="text-sm text-muted-foreground">Loading events…</output>
+		<output className="text-sm text-muted-foreground">Loading…</output>
 	);
 
 	return (
@@ -318,6 +318,7 @@ export function EventCalendar({
 							<TabsTrigger value="day">Day</TabsTrigger>
 							<TabsTrigger value="week">Week</TabsTrigger>
 						</TabsList>
+						{mobileView === "week" && pastStatus}
 						<CalendarNavigation
 							onPrevious={() =>
 								moveTo(
@@ -332,10 +333,7 @@ export function EventCalendar({
 							period={mobileView}
 						/>
 					</div>
-					<div className="flex flex-wrap items-baseline gap-x-3">
-						<h2 className="text-xl font-semibold">{mobileTitle}</h2>
-						{mobileView === "week" && pastStatus}
-					</div>
+					<h2 className="text-xl font-semibold">{mobileTitle}</h2>
 				</div>
 				<TabsContent value="day">{renderDayView()}</TabsContent>
 				<TabsContent value="week">

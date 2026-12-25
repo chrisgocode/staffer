@@ -19,20 +19,19 @@ test("keyboard users can skip navigation and recover from a deleted event link",
 });
 
 test("a past event opens from its link and from an earlier calendar week", async ({ signIn }) => {
-	const admin = await signIn("admin");
 	const title = `Winter Welcome ${randomUUID().slice(0, 8)}`;
+	const [admin, { page }] = await Promise.all([signIn("admin"), signIn("student")]);
 	const id = await seedEvent(admin.email, { title, daysFromToday: -35 });
-	const { page } = await signIn("student");
 	await page.goto("/student/events?event=" + id);
 	const dialog = page.getByRole("dialog", { name: title });
 	await expect(dialog.getByText("This event has ended.")).toBeVisible();
 	await expect(dialog.getByText(/spots available/)).toBeHidden();
 
-	if (test.info().project.name === "phone") await expectMobileBasics(page);
+	await expectMobileBasics(page);
 	await dialog.getByRole("button", { name: "Browse events" }).click();
 	await expect(dialog).toBeHidden();
 
-	if (test.info().project.name === "phone") await page.getByRole("button", { name: "Calendar", exact: true }).click();
+	await page.getByRole("button", { name: "Calendar", exact: true }).click();
 	await page.getByRole("tab", { name: "Week" }).click();
 	await page.getByRole("button", { name: "Previous week" }).click({ clickCount: 5 });
 	await page.getByRole("region", { name: "Weekly events calendar" }).getByRole("button", { name: title }).click();

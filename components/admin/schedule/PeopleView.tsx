@@ -1,7 +1,7 @@
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatTimeRange } from "@/lib/date-utils";
-import { peopleRows, WEEKDAYS } from "@/lib/people-view";
+import { lostAccessNote, peopleRows, WEEKDAYS } from "@/lib/people-view";
 import type { Shift, StaffMember } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -37,16 +37,21 @@ export function PeopleView({
 							<span className="shrink-0 whitespace-nowrap text-sm tabular-nums text-muted-foreground">
 								{row.weeklyHours}
 							</span>
-							<Button
-								variant="outline"
-								size="icon"
-								className="size-11 shrink-0"
-								aria-label={`Add a shift for ${row.name}`}
-								onClick={() => onAddShift(row)}
-							>
-								<Plus className="size-4" />
-							</Button>
+							{!row.lostAccess && (
+								<Button
+									variant="outline"
+									size="icon"
+									className="size-11 shrink-0"
+									aria-label={`Add a shift for ${row.name}`}
+									onClick={() => onAddShift(row)}
+								>
+									<Plus className="size-4" />
+								</Button>
+							)}
 						</header>
+						{row.lostAccess && (
+							<p className="mx-4 mt-1 text-sm text-warn">{lostAccessNote(row.name)}</p>
+						)}
 						{comparisons.has(row._id) && (
 							<p className="mx-4 text-xs text-muted-foreground">{comparisons.get(row._id)}</p>
 						)}

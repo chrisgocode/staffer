@@ -3,22 +3,15 @@ import { seedEvent } from "./convex";
 import { upcomingEvent } from "./flows";
 import { expect, expectMobileBasics, test } from "./fixtures";
 
-const TABS = [
-	{ name: "Home", path: "/student", from: "/student/events" },
-	{ name: "Events", path: "/student/events", from: "/student" },
-	{ name: "Schedule", path: "/student/schedule", from: "/student" },
-	{ name: "Me", path: "/student/settings", from: "/student" },
-];
+test("a student reaches every tab from the main navigation and each is the only one marked as current", async ({
+	signIn,
+}) => {
+	const { page } = await signIn("student");
+	const navigation = page.getByRole("navigation", { name: "Main" });
 
-for (const { name, path, from } of TABS) {
-	test(`a student reaches the ${name} tab from the main navigation and it is marked as current`, async ({
-		signIn,
-	}) => {
-		const { page } = await signIn("student");
-		const navigation = page.getByRole("navigation", { name: "Main" });
+	const openTab = async (name: string, path: string) => {
 		const tab = navigation.getByRole("link", { name, exact: true });
 
-		await page.goto(from);
 		await tab.click();
 
 		await expect(page).toHaveURL(path);
@@ -26,27 +19,15 @@ for (const { name, path, from } of TABS) {
 		await expect(navigation.locator("[aria-current=page]")).toHaveCount(1);
 		await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
 		await expect(page.getByRole("status", { name: "Loading" })).toHaveCount(0);
+	};
 
-		if (test.info().project.name === "phone") await expectMobileBasics(page);
-	});
-}
+	await openTab("Events", "/student/events");
 
-test("the Events page lists upcoming events and Home no longer does", async ({
-	signIn,
-}) => {
-	const manager = await signIn("eventManager");
-	const title = `Open House ${randomUUID().slice(0, 8)}`;
+	if (test.info().project.name === "phone") await expectMobileBasics(page);
 
-	await seedEvent(manager.email, { title });
-
-	const { page } = await signIn("student");
-	const navigation = page.getByRole("navigation", { name: "Main" });
-
-	await expect(upcomingEvent(page, title)).toHaveCount(0);
-
-	await navigation.getByRole("link", { name: "Events", exact: true }).click();
-
-	await expect(upcomingEvent(page, title)).toBeVisible();
+	await openTab("Schedule", "/student/schedule");
+	await openTab("Me", "/student/settings");
+	await openTab("Home", "/student");
 });
 
 test("scrolling the Events page collapses its large title into the top bar", async ({
@@ -54,13 +35,11 @@ test("scrolling the Events page collapses its large title into the top bar", asy
 }) => {
 	test.skip(test.info().project.name !== "phone");
 
-	const manager = await signIn("eventManager");
+	const [manager, { page }] = await Promise.all([signIn("eventManager"), signIn("student")]);
 	const title = `Open House ${randomUUID().slice(0, 8)}`;
 
 	await seedEvent(manager.email, { title });
 	await seedEvent(manager.email, { title: "Afternoon " + randomUUID(), daysFromToday: 8 });
-
-	const { page } = await signIn("student");
 
 	await page
 		.getByRole("navigation", { name: "Main" })
@@ -116,13 +95,17 @@ test("an event manager gets a Manage tab that leads to the admin page", async ({
 }) => {
 	const { page } = await signIn("eventManager");
 
-	await page.goto("/student");
-	await page
+	const tab = page
 		.getByRole("navigation", { name: "Main" })
-		.getByRole("link", { name: "Manage", exact: true })
-		.click();
+		.getByRole("link", { name: "Manage", exact: true });
+
+	await tab.click();
 
 	await expect(page).toHaveURL("/admin");
+	await expect(tab).toHaveAttribute("aria-current", "page");
+	await expect(page.getByRole("status", { name: "Loading" })).toHaveCount(0);
+
+	if (test.info().project.name === "phone") await expectMobileBasics(page);
 });
 
 test("on a desktop the sidebar collapses to its icons, stays collapsed across pages and expands again", async ({

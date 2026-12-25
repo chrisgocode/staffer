@@ -1,8 +1,9 @@
 import { notify } from "../inbox";
 import { ConvexError, v } from "convex/values";
+import { introducedShifts } from "../../lib/schedule-draft";
 import type { Doc, Id } from "../_generated/dataModel";
 import { mutation, query } from "../_generated/server";
-import type { MutationCtx } from "../_generated/server";
+import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { getActiveIdentity, requireAdmin } from "../permissions";
 import {
 	assertAssignableShifts,
@@ -23,17 +24,17 @@ function shiftKey(shift: ShiftInput) {
 	return `${shift.userId}-${shift.dayOfWeek}-${shift.startTime}-${shift.endTime}`;
 }
 
+async function shiftsOf(ctx: QueryCtx, schedule: Doc<"staffSchedules"> | undefined) {
+	return schedule ? await listScheduleShifts(ctx, schedule._id, false) : [];
+}
+
 async function replaceShifts(
 	ctx: MutationCtx,
 	scheduleId: Id<"staffSchedules">,
+	stored: Array<ShiftInput & { _id: Id<"staffShifts"> }>,
 	snapshot: ShiftInput[],
 ) {
-	const stored = await ctx.db
-		.query("staffShifts")
-		.withIndex("by_schedule_and_day", (q) => q.eq("scheduleId", scheduleId))
-		.collect();
-
-	const unmatched = new Map<string, Doc<"staffShifts">[]>();
+	const unmatched = new Map<string, typeof stored>();
 
 	for (const shift of stored) {
 		unmatched.set(shiftKey(shift), [...(unmatched.get(shiftKey(shift)) ?? []), shift]);
@@ -104,10 +105,21 @@ export const saveScheduleDraft = mutation({
 	handler: async (ctx, args) => {
 		const { user: admin } = await requireAdmin(ctx);
 
-		await assertAssignableShifts(ctx, args.semester, args.shifts);
+		const schedules = await schedulesOfSemester(ctx, args.semester);
+		const draft = schedules.find((schedule) => effectiveStatus(schedule) === "DRAFT");
+		const published = schedules.find((schedule) => effectiveStatus(schedule) === "PUBLISHED");
+		const draftShifts = await shiftsOf(ctx, draft);
+
+		await assertAssignableShifts(
+			ctx,
+			args.semester,
+			introducedShifts(args.shifts, {
+				draft: draftShifts,
+				published: await shiftsOf(ctx, published),
+			}),
+		);
 
 		const now = Date.now();
-		const draft = await findScheduleWithStatus(ctx, args.semester, "DRAFT");
 
 		const scheduleId =
 			draft?._id ??
@@ -124,7 +136,7 @@ export const saveScheduleDraft = mutation({
 			updatedAt: now,
 			updatedBy: admin._id,
 		});
-		await replaceShifts(ctx, scheduleId, args.shifts);
+		await replaceShifts(ctx, scheduleId, draftShifts, args.shifts);
 
 		return scheduleId;
 	},
@@ -206,7 +218,7 @@ export const discardScheduleDraft = mutation({
 
 		if (!draft) return null;
 
-		await replaceShifts(ctx, draft._id, []);
+		await replaceShifts(ctx, draft._id, await shiftsOf(ctx, draft), []);
 		await ctx.db.delete("staffSchedules", draft._id);
 		await recordFeatureUse(ctx, admin._id, "staff_schedule_draft_discarded", { semester: args.semester });
 

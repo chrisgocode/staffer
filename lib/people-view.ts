@@ -8,6 +8,7 @@ import {
 	type SemesterDates,
 } from "./schedule-conflict-utils";
 import { GRID_END_HOUR, GRID_START_HOUR } from "./schedule-utils";
+import type { Shift, StaffMember } from "./types";
 
 export const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"];
 
@@ -41,10 +42,28 @@ function hoursOf(shifts: Placement[]) {
 	return String(Math.round((minutes / 60) * 100) / 100);
 }
 
+export function scheduledPeople(staff: StaffMember[], shifts: Shift[]): StaffMember[] {
+	const active = new Set(staff.map((member) => member._id));
+
+	const former = new Map(
+		shifts.flatMap(({ userId, userName, color }) =>
+			active.has(userId)
+				? []
+				: [[userId, { _id: userId, name: userName, color, lostAccess: true }] as const],
+		),
+	);
+
+	return former.size ? [...staff, ...former.values()] : staff;
+}
+
+export function lostAccessNote(name: string) {
+	return `${name} no longer has student access. Their shifts can only be deleted.`;
+}
+
 export function peopleRows<
 	Member extends { _id: string; name: string },
-	Shift extends DraftShift,
->(staff: Member[], shifts: Shift[]) {
+	MemberShift extends DraftShift,
+>(staff: Member[], shifts: MemberShift[]) {
 	const roster = groupBy(shifts, (shift) => shift.userId);
 
 	return staff.map((member) => {
@@ -77,6 +96,7 @@ export function shiftSheetPreview({
 	shiftId: string | null;
 	staffMember: {
 		name: string;
+		lostAccess?: boolean;
 		classSchedule?: ClassSchedule[] | null;
 		preferences?: { schedule?: Parameters<typeof getBlockedRangesFromPreferences>[0] | null } | null;
 	};
@@ -118,6 +138,7 @@ export function shiftSheetPreview({
 
 	return {
 		problems: [
+			...(staffMember.lostAccess ? [lostAccessNote(name)] : []),
 			...classes.map(
 				(range) => `${name} has class ${formatTimeRange(range.startTime, range.endTime)}`,
 			),

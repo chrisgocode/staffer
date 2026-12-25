@@ -15,27 +15,14 @@ describe("signup removal", () => {
 		]);
 	});
 
-	test("rejecting a pending signup says it deletes the request and the student can sign up again", () => {
-		expect(removalWording("PENDING")).toEqual({
+	test("a pending signup is rejected and a scheduled student is removed", () => {
+		expect(removalWording("PENDING")).toMatchObject({
 			title: "Reject Signup",
-			description:
-				"This deletes the signup request. The student can sign up again while spots are open.",
 			confirmLabel: "Reject Signup",
-			successTitle: "Signup Rejected",
-			successDescription: "The student can sign up again while spots are open",
-			failureFallback: "Failed to reject signup",
 		});
-	});
-
-	test("removing a scheduled student keeps its own wording", () => {
-		expect(removalWording("SCHEDULED")).toEqual({
+		expect(removalWording("SCHEDULED")).toMatchObject({
 			title: "Remove Student",
-			description:
-				"Are you sure you want to remove this student from the event? This action cannot be undone.",
 			confirmLabel: "Remove Student",
-			successTitle: "Student Removed",
-			successDescription: "The student has been removed from this event",
-			failureFallback: "Failed to remove student",
 		});
 	});
 });

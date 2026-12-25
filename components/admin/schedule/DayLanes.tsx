@@ -8,7 +8,7 @@ import { formatTime, formatTimeRange } from "@/lib/date-utils";
 import { WEEKDAYS } from "@/lib/people-view";
 import { blockedRangesByWeekday, type SemesterDates } from "@/lib/schedule-conflict-utils";
 import { tapToPlace } from "@/lib/tap-to-place";
-import { GRID_END_HOUR, GRID_START_HOUR, getShiftPosition } from "@/lib/schedule-utils";
+import { GRID_END_HOUR, GRID_START_HOUR, getClassBandPosition, getShiftPosition } from "@/lib/schedule-utils";
 import type { Shift, StaffMember } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -132,8 +132,11 @@ export function DayLanes({
 		}
 	};
 
-	const startPress = (shift: Shift) => {
+	const startPress = (member: StaffMember, shift: Shift) => {
 		longPressed.current = false;
+
+		if (member.lostAccess) return;
+
 		pressTimer.current = setTimeout(() => {
 			longPressed.current = true;
 			setPlacingId(null);
@@ -154,7 +157,7 @@ export function DayLanes({
 				aria-label="Staff tray"
 				className="-mx-4 flex min-w-0 gap-2 overflow-x-auto px-4 pb-1"
 			>
-				{staffMembers.map((member) => (
+				{staffMembers.filter((member) => !member.lostAccess).map((member) => (
 					<button
 						key={member._id}
 						type="button"
@@ -194,9 +197,13 @@ export function DayLanes({
 					))}
 				</div>
 				{staffMembers.map((member) => {
-					const classes = blockedRangesByWeekday(member, semester)[day].filter(
-						(range) => range.source === "class",
-					);
+					const classBands = blockedRangesByWeekday(member, semester)[day].flatMap((range) => {
+						if (range.source !== "class") return [];
+
+						const position = getClassBandPosition(range.startTime, range.endTime);
+
+						return position ? [{ startTime: range.startTime, position }] : [];
+					});
 
 					const laneShifts = shifts.filter(
 						(shift) => shift.userId === member._id && shift.dayOfWeek === day,
@@ -232,11 +239,11 @@ export function DayLanes({
 										aria-hidden
 									/>
 								)}
-								{classes.map((range) => (
+								{classBands.map(({ startTime, position }) => (
 									<div
-										key={range.startTime}
+										key={startTime}
 										className="absolute inset-x-0 bg-[repeating-linear-gradient(135deg,var(--line)_0_6px,transparent_6px_12px)]"
-										style={getShiftPosition(range.startTime, range.endTime)}
+										style={position}
 										aria-hidden
 									/>
 								))}
@@ -251,7 +258,7 @@ export function DayLanes({
 									<button
 										key={shift._id}
 										type="button"
-										onPointerDown={() => startPress(shift)}
+										onPointerDown={() => startPress(member, shift)}
 										onPointerUp={endPress}
 										onPointerLeave={endPress}
 										onContextMenu={(event) => event.preventDefault()}
