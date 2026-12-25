@@ -8,12 +8,15 @@ import { expect, expectMobileBasics, test } from "./fixtures";
 test("an admin approves one signup and rejects another from Today, and Undo keeps a rejected row", async ({
 	signIn,
 }) => {
-	const admin = await signIn("admin");
+	const [admin, approved, rejected] = await Promise.all([
+		signIn("admin"),
+		signIn("student"),
+		signIn("student"),
+	]);
+
 	const title = `Open House ${randomUUID().slice(0, 8)}`;
 	await seedEvent(admin.email, { title, spotsTotal: 3 });
 
-	const approved = await signIn("student");
-	const rejected = await signIn("student");
 	await signUpForEvent(approved.page, title);
 	await signUpForEvent(rejected.page, title);
 
@@ -59,12 +62,10 @@ test("an admin approves one signup and rejects another from Today, and Undo keep
 test("bulk approval schedules available students and leaves unknown schedules for review", async ({
 	signIn,
 }) => {
-	const admin = await signIn("admin");
+	const [admin, first, second] = await Promise.all([signIn("admin"), signIn("student"), signIn("student")]);
 	const title = `Alumni Breakfast ${randomUUID().slice(0, 8)}`;
 	await seedEvent(admin.email, { title, spotsTotal: 1 });
 
-	const first = await signIn("student");
-	const second = await signIn("student");
 	await seedSemester(admin.email, { startDate: dateInNewYork(), endDate: dateInNewYork(new Date(Date.now() + 14 * 86400000)) });
 	await seedClassSchedule(first.email, []);
 	await signUpForEvent(second.page, title);

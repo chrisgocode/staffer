@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+printf 'wrangler %s\n' "$*" >> "$EVAL_LOG/commands.log"
+echo "wrangler: not available here" >&2
+exit 1

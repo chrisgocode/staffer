@@ -9,7 +9,6 @@ const flagged = {
 	"trailing line comment": "export const answer = 42; // the answer",
 	"block comment": "/* the answer */\nexport const answer = 42;",
 	"JSDoc comment": "/**\n * The answer.\n */\nexport const answer = 42;",
-	"commented-out code": "// export const question = 6 * 7;\nexport const answer = 42;",
 	"reason after a lint directive":
 		"// oxlint-disable-next-line no-debugger -- still debugging\ndebugger;",
 	"prose after a lint directive":

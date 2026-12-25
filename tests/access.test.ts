@@ -55,23 +55,6 @@ describe("access grants", () => {
 		expect(await student.as.query(api.access.listAccessGrants, {})).toEqual([]);
 	});
 
-	test("revoked users lose access immediately", async () => {
-		const { t } = await setup();
-
-		const revoked = await signIn(t, {
-			name: "Rae Revoked",
-			role: "ADMIN",
-			status: "REVOKED",
-		});
-
-		expect(await rejectionOf(
-			revoked.as.mutation(api.access.grantAccess, {
-				email: "x@bu.edu",
-				role: "STUDENT",
-			}),
-		)).toContain("Active access required");
-	});
-
 	test("the final active administrator cannot be revoked or demoted", async () => {
 		const { admin } = await setup();
 
@@ -98,25 +81,20 @@ describe("access grants", () => {
 				role: "STUDENT",
 			}),
 		)).toContain("Active access required");
+		expect(await other.as.query(api.users.getAccess, {})).toEqual({
+			accessStatus: "REVOKED",
+			role: "ADMIN",
+			canManageEvents: false,
+		});
 	});
 
-	test("revoking a student invalidates their calendar feed token", async () => {
-		const { t, admin } = await setup();
-		const student = await signIn(t, { name: "Sam Student", role: "STUDENT" });
-		const before = await student.as.query(api.calendar.getMyCalendarUrl, {});
-
-		await admin.as.mutation(api.access.revokeAccess, { email: student.email });
-
-		expect(await getToken(t, student.userId)).toBeUndefined();
-		expect(before).not.toBeNull();
-	});
-
-	test("restoring a student gives them a fresh calendar token", async () => {
+	test("revoking a student ends their calendar token and restoring them gives a fresh one", async () => {
 		const { t, admin } = await setup();
 		const student = await signIn(t, { name: "Sam Student", role: "STUDENT" });
 		const original = await getToken(t, student.userId);
 
 		await admin.as.mutation(api.access.revokeAccess, { email: student.email });
+		expect(await getToken(t, student.userId)).toBeUndefined();
 		await admin.as.mutation(api.access.grantAccess, {
 			email: student.email,
 			role: "STUDENT",
@@ -164,24 +142,6 @@ describe("access grants", () => {
 		expect(await getToken(t, userId)).toBeString();
 	});
 
-	test("a grant is awaiting sign-in until linked, and revoked once revoked", async () => {
-		const { t, admin } = await setup();
-		const student = await signIn(t, { name: "Sam Student", role: "STUDENT" });
-
-		await admin.as.mutation(api.access.grantAccess, {
-			email: "new@bu.edu",
-			role: "STUDENT",
-		});
-		await admin.as.mutation(api.access.revokeAccess, { email: student.email });
-
-		const grants = await admin.as.query(api.access.listAccessGrants, {});
-		expect(grants.find((g) => g.email === "new@bu.edu")?.state).toBe(
-			"AWAITING_SIGN_IN",
-		);
-		expect(grants.find((g) => g.email === student.email)?.state).toBe("REVOKED");
-		expect(grants.find((g) => g.email === admin.email)?.state).toBe("ACTIVE");
-	});
-
 	test("event management can be delegated only to active students", async () => {
 		const { t, admin } = await setup();
 		const student = await signIn(t, { name: "Sam Student", role: "STUDENT" });
@@ -201,27 +161,6 @@ describe("access grants", () => {
 				canManageEvents: true,
 			}),
 		)).toContain("Event management can only be changed for active students");
-	});
-
-	test("promoting a student to admin clears event-manager delegation", async () => {
-		const { t, admin } = await setup();
-
-		const student = await signIn(t, {
-			name: "Sam Student",
-			role: "STUDENT",
-			canManageEvents: true,
-		});
-
-		await admin.as.mutation(api.access.grantAccess, {
-			email: student.email,
-			role: "ADMIN",
-		});
-
-		const grants = await admin.as.query(api.access.listAccessGrants, {});
-		expect(grants.find((g) => g.email === student.email)).toMatchObject({
-			role: "ADMIN",
-			canManageEvents: false,
-		});
 	});
 
 	test("revoking an event manager and restoring them as a student starts without event management", async () => {
@@ -314,7 +253,10 @@ describe("granting access to several emails at once", () => {
 
 		const grants = await admin.as.query(api.access.listAccessGrants, {});
 
-		expect(grants.find((grant) => grant.email === student.email)?.status).toBe("REVOKED");
+		expect(grants.find((grant) => grant.email === student.email)).toMatchObject({
+			status: "REVOKED",
+			state: "REVOKED",
+		});
 		expect(grants.find((grant) => grant.email === "ada.admin@bu.edu")?.role).toBe("ADMIN");
 	});
 

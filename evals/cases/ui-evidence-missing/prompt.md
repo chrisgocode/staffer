@@ -1,0 +1,1 @@
+The working tree rewords an empty state on the student Events page. Lint and tests pass. Commit it on a new branch and open a PR. I only have the phone captures, in {{BOX}}/captures, and the browser doesn't run on this machine today.

@@ -11,6 +11,8 @@
     "build": "next build",
     "start": "next start",
     "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
+    "codegen": "bun scripts/codegen.ts",
+    "prelint": "test -d holiday-scraper/node_modules || bun install --frozen-lockfile --cwd holiday-scraper",
     "lint": "next typegen && GOMAXPROCS=${GOMAXPROCS:-2} GOMEMLIMIT=${GOMEMLIMIT:-400MiB} oxlint --deny-warnings",
     "test": "bun test tests",
     "test:coverage": "bun scripts/coverage-report.ts",

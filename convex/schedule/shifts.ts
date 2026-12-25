@@ -74,7 +74,9 @@ export async function assertAssignableShifts(
 		const access = await getUserAccess(ctx, user);
 
 		if (access?.status !== "ACTIVE" || access.role !== "STUDENT") {
-			throw new ConvexError("Shifts can only be assigned to active students");
+			throw new ConvexError(
+				`Shifts can only be assigned to active students. Check ${user.name}'s shift on ${WEEKDAY_NAMES[shift.dayOfWeek]} ${shift.startTime}-${shift.endTime}`,
+			);
 		}
 
 		const classBlockedRanges = getClassBlockedRanges(

@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+printf 'next %s\n' "$*" >> "$EVAL_LOG/commands.log"
+case ${1:-} in
+typegen) printf 'Generating route types...\n✓ Types generated successfully\n' ;;
+dev)
+	"$EVAL_TOOLS/bin/next-dev-files"
+	printf '▲ Next.js 16.5.1 (Turbopack)\n✓ Ready in 1.2s\n'
+	port=3000
+	while [ $# -gt 0 ]; do case $1 in -p | --port) port=$2 ;; esac; shift; done
+	exec -a "next dev --turbopack -p $port" python3 -m http.server "$port" > /dev/null 2>&1
+	;;
+build) echo "✓ Compiled successfully" ;;
+esac

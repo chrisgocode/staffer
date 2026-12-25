@@ -1,5 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import { weeklyComparisons, peopleRows, QUARTER_HOURS, shiftSheetPreview } from "../lib/people-view";
+import type { Id } from "../convex/_generated/dataModel";
+import {
+	peopleRows,
+	QUARTER_HOURS,
+	scheduledPeople,
+	shiftSheetPreview,
+	weeklyComparisons,
+} from "../lib/people-view";
+import type { Shift, StaffMember } from "../lib/types";
 
 const maya = "maya";
 const jordan = "jordan";
@@ -43,6 +51,59 @@ describe("the People view's rows", () => {
 			"c",
 			"a",
 		]);
+	});
+});
+
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion
+const userId = (name: string) => name as Id<"users">;
+
+describe("who the schedule shows", () => {
+	const scheduled = (id: string, name: string): Shift => ({
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion
+		_id: `${id}-shift` as Id<"staffShifts">,
+		userId: userId(id),
+		userName: name,
+		dayOfWeek: 0,
+		startTime: "09:00",
+		endTime: "11:00",
+		color: "grey",
+		zIndex: 1,
+	});
+
+	const active: StaffMember[] = [{ _id: userId(maya), name: "Maya Chen", color: "green" }];
+
+	test("someone who lost student access stays listed once, after active students, while they have shifts", () => {
+		const people = scheduledPeople(active, [
+			scheduled("sam", "Sam Park"),
+			scheduled(maya, "Maya Chen"),
+			{ ...scheduled("sam", "Sam Park"), dayOfWeek: 2 },
+		]);
+
+		expect(people.map((person) => [person.name, person.lostAccess ?? false])).toEqual([
+			["Maya Chen", false],
+			["Sam Park", true],
+		]);
+	});
+
+	test("they leave the list with their last shift", () => {
+		expect(
+			scheduledPeople(active, [scheduled(maya, "Maya Chen")]).map((person) => person.name),
+		).toEqual(["Maya Chen"]);
+	});
+
+	test("their shift opens with a reason it can only be deleted", () => {
+		const samShift = scheduled("sam", "Sam Park");
+		const sam = scheduledPeople(active, [samShift])[1];
+
+		expect(
+			shiftSheetPreview({
+				shift: samShift,
+				shiftId: samShift._id,
+				staffMember: sam,
+				semester: { name: "Spring 2026" },
+				shifts: [samShift],
+			}).problems,
+		).toEqual(["Sam Park no longer has student access. Their shifts can only be deleted."]);
 	});
 });
 

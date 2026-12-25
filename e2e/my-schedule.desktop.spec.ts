@@ -18,9 +18,13 @@ test("swipe a week to a shift and show coworkers with Everyone", async ({
 	signIn,
 }) => {
 	test.skip(test.info().project.name !== "phone");
-	const admin = await signIn("admin");
-	const { page, email } = await signIn("student");
-	const peer = await signIn("student");
+
+	const [admin, { page, email }, peer] = await Promise.all([
+		signIn("admin"),
+		signIn("student"),
+		signIn("student"),
+	]);
+
 	const monday = startOfWeek(parseISO(dateInNewYork()), { weekStartsOn: 1 });
 	const iso = (offset: number) => format(addDays(monday, offset), "yyyy-MM-dd");
 	await seedSemester(admin.email, { startDate: iso(-7), endDate: iso(28) });

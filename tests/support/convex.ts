@@ -38,8 +38,8 @@ type ClassMeeting = {
 	dates: string;
 };
 
-export function newBackend() {
-	const t = convexTest(schema, modules);
+export function newBackend({ transactionLimits = false } = {}) {
+	const t = convexTest({ schema, modules, transactionLimits });
 
 	t.registerComponent("posthog", posthogSchema, posthogModules);
 
@@ -169,38 +169,6 @@ export async function studentWithClasses(
 			dates: "1/20 - 5/6",
 			...meeting,
 		})),
-	});
-}
-
-export async function publishStaffSchedule(
-	t: Backend,
-	createdBy: Id<"users">,
-	{
-		semester = "Spring 2026",
-		shifts,
-	}: {
-		semester?: string;
-		shifts: Array<{
-			userId: Id<"users">;
-			dayOfWeek: number;
-			startTime: string;
-			endTime: string;
-		}>;
-	},
-) {
-	return await t.run(async (ctx) => {
-		const scheduleId = await ctx.db.insert("staffSchedules", {
-			semester,
-			createdAt: 0,
-			createdBy,
-			status: "PUBLISHED",
-		});
-
-		await Promise.all(
-			shifts.map((shift) => ctx.db.insert("staffShifts", { scheduleId, ...shift })),
-		);
-
-		return scheduleId;
 	});
 }
 

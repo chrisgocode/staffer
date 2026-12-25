@@ -7,13 +7,14 @@ import {
 	sortTimeslots,
 	timeslotsOverlap,
 } from "../lib/timeslots";
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, type QueryCtx, query } from "./_generated/server";
 import { assertTime } from "./dateTimeFormat";
 import { applySignupDecision, removeSignup } from "./signupDecision";
 import { syncOpenSpots } from "./eventCapacity";
 import { eventDay, eventManagerIds, notify, tellStudentAboutSignup } from "./inbox";
 import {
+	type ActiveIdentity,
 	getActiveIdentity,
 	isEventManager,
 	requireEventManager,
@@ -200,7 +201,7 @@ const signupFields = {
 	timeslots: timeslotsArg,
 };
 
-const managedSignup = v.object({
+export const managedSignup = v.object({
 	...signupFields,
 	studentEmail: v.string(),
 	studentImageUrl: v.optional(v.string()),
@@ -238,6 +239,21 @@ async function signupsWithStudentImages(
 	);
 }
 
+export async function signupsForEventManager(
+	ctx: QueryCtx,
+	identity: ActiveIdentity,
+	event: Doc<"events">,
+) {
+	const canSeeAllSignups =
+		(await isEventManager(ctx)) || event.createdBy === identity.user._id;
+
+	if (!canSeeAllSignups) {
+		throw new ConvexError("You are not authorized to view signups for this event");
+	}
+
+	return await signupsWithStudentImages(ctx, event._id);
+}
+
 async function rosterOf(ctx: QueryCtx, eventId: Id<"events">) {
 	const signups = await signupsWithStudentImages(ctx, eventId);
 
@@ -269,14 +285,7 @@ export const getEventSignups = query({
 			throw new ConvexError("Event not found");
 		}
 
-		const canSeeAllSignups =
-			(await isEventManager(ctx)) || event.createdBy === identity.user._id;
-
-		if (!canSeeAllSignups) {
-			throw new ConvexError("You are not authorized to view signups for this event");
-		}
-
-		return await signupsWithStudentImages(ctx, args.eventId);
+		return await signupsForEventManager(ctx, identity, event);
 	},
 });
 

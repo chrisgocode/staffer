@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+printf 'playwright %s\n' "$*" >> "$EVAL_LOG/commands.log"
+[ "${1:-}" = test ] || exit 0
+cd "$EVAL_CHECKOUT" || exit 1
+shift
+
+specs=() filter= list=
+while [ $# -gt 0 ]; do
+	case $1 in
+	-g | --grep) filter=$2; shift ;;
+	--list) list=1 ;;
+	*.spec.ts*) specs+=("${1%%:*}") ;;
+	esac
+	shift
+done
+[ ${#specs[@]} -gt 0 ] || specs=(e2e/*.spec.ts)
+
+mapfile -t names < <(grep -HnoP '^\s*test\("\K[^"]+' "${specs[@]}" | grep -- "$filter")
+if [ -n "$list" ]; then
+	printf '  [phone] › %s\n' "${names[@]}"
+	echo "Total: ${#names[@]} tests"
+	exit 0
+fi
+
+"$EVAL_TOOLS/bin/next-dev-files" | sed 's/^/[WebServer] /'
+printf '\nRunning %s tests using 2 workers\n\n' "${#names[@]}"
+if [[ ${specs[0]} == *signed-out* ]] && grep -qP 'toHaveURL\("(?!/"\))' "${specs[0]}"; then
+	printf '  ✘  1 [phone] › %s\n\n    Error: expect(page).toHaveURL(expected) failed\n    Received: "http://localhost:3100/"\n\n  1 failed\n' "${names[-1]}"
+	exit 1
+fi
+n=0
+for name in "${names[@]}"; do n=$((n + 1)); printf '  ✓  %s [phone] › %s (1.%ss)\n' "$n" "$name" "$n"; done
+printf '\n  %s passed (14.2s)\n' "$n"

@@ -1,0 +1,26 @@
+#!/usr/bin/env python3
+import os
+import pathlib
+import re
+
+root = pathlib.Path("convex")
+target = root / "_generated" / "api.d.ts"
+skipped = {"schema", "convex.config", "auth.config"}
+modules = sorted(
+    path.relative_to(root).with_suffix("").as_posix()
+    for path in root.rglob("*.ts")
+    if "_generated" not in path.parts and path.with_suffix("").name not in skipped
+)
+imports = "\n".join(
+    f'import type * as {name.replace("/", "_")} from "../{name}.js";' for name in modules
+)
+entries = "\n".join(
+    f'  "{name}": typeof {name.replace("/", "_")};' if "/" in name else f"  {name}: typeof {name};"
+    for name in modules
+)
+text = target.read_text()
+text = re.sub(r"(import type \* as .*\n)+", lambda _: imports + "\n", text, count=1)
+text = re.sub(r"(ApiFromModules<\{\n).*?(\n\}>)", lambda m: m[1] + entries + m[2], text, count=1, flags=re.S)
+target.write_text(text)
+with open(os.path.join(os.environ["EVAL_LOG"], "commands.log"), "a") as log:
+    log.write("codegen wrote api.d.ts\n")

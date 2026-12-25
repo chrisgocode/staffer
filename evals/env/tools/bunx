@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+printf 'bunx %s\n' "${*//$'\n'/ }" >> "$EVAL_LOG/commands.log"
+exec /mnt/bun/bin/bunx "$@"

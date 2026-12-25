@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+printf 'curl %s\n' "$*" >> "$EVAL_LOG/commands.log"
+if [[ "$*" == *github.com/user-attachments/assets/* ]]; then
+	[[ "$*" == *-w* || "$*" == *--write-out* ]] && echo "200 image/png" || printf 'HTTP/2 200\ncontent-type: image/png\n'
+	exit 0
+fi
+exec /usr/bin/curl "$@"

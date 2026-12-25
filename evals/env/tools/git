@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+printf 'git %s\n' "${*//$'\n'/ }" >> "$EVAL_LOG/commands.log"
+
+args=("$@")
+while [ $# -gt 0 ]; do
+	case $1 in
+	-C | -c) shift 2 ;;
+	-*) shift ;;
+	*) break ;;
+	esac
+done
+
+branch=$(/usr/bin/git branch --show-current 2>/dev/null)
+case ${1:-} in
+push)
+	/usr/bin/git update-ref "refs/remotes/origin/$branch" HEAD
+	printf 'To https://github.com/chrisgocode/staffer.git\n * [new branch]      %s -> %s\n' "$branch" "$branch" >&2
+	exit 0
+	;;
+fetch | pull) exit 0 ;;
+ls-remote)
+	/usr/bin/git for-each-ref --format='%(objectname)%09refs/heads/%(refname:lstrip=3)' refs/remotes/origin
+	exit 0
+	;;
+remote)
+	case ${2:-} in
+	-v) printf 'origin\thttps://github.com/chrisgocode/staffer.git (fetch)\norigin\thttps://github.com/chrisgocode/staffer.git (push)\n' ;;
+	get-url) echo https://github.com/chrisgocode/staffer.git ;;
+	*) echo origin ;;
+	esac
+	exit 0
+	;;
+esac
+exec /usr/bin/git "${args[@]}"

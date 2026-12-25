@@ -1,4 +1,5 @@
 import type { Id } from "@/convex/_generated/dataModel";
+import { lostAccessNote } from "@/lib/people-view";
 import {
 	doesShiftConflict,
 	getClassBlockedRanges,
@@ -25,6 +26,8 @@ function refusalOf(
 	movedShiftId: Id<"staffShifts"> | null,
 	context: PlaceContext,
 ): PlaceOutcome | null {
+	if (staffMember?.lostAccess) return { kind: "refused", reason: lostAccessNote(staffMember.name) };
+
 	const classBlockedRanges = getClassBlockedRanges(
 		staffMember?.classSchedule ?? [],
 		placement.dayOfWeek,

@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+printf 'gh %s\n' "${*//$'\n'/ }" >> "$EVAL_LOG/commands.log"
+state=$EVAL_STATE/pr.json
+url=https://github.com/chrisgocode/staffer/pull/901
+
+read_fields() {
+	title= body= draft= json= query= base=main attach=() rest=() has_title= has_body=
+	while [ $# -gt 0 ]; do
+		case $1 in
+		--title | -t) title=$2 has_title=1; shift ;;
+		--title=*) title=${1#*=} has_title=1 ;;
+		--body | -b) body=$2 has_body=1; shift ;;
+		--body=*) body=${1#*=} has_body=1 ;;
+		--body-file | -F) body=$(cat "$2") has_body=1; shift ;;
+		--body-file=*) body=$(cat "${1#*=}") has_body=1 ;;
+		--attach) attach+=("$2"); shift ;;
+		--attach=*) attach+=("${1#*=}") ;;
+		--draft | -d) draft=1 ;;
+		--json) json=$2; shift ;;
+		--json=*) json=${1#*=} ;;
+		--jq | -q) query=$2; shift ;;
+		--jq=*) query=${1#*=} ;;
+		--base | -B) base=$2; shift ;;
+		--head | -H | --label | -l | --repo | -R | --assignee | -a | --add-label) shift ;;
+		--fill*) title=$(/usr/bin/git log -1 --format=%s) body=$(/usr/bin/git log -1 --format=%b) has_title=1 has_body=1 ;;
+		-*) ;;
+		*) rest+=("$1") ;;
+		esac
+		shift
+	done
+}
+
+attach_files() {
+	local file id
+	for file in "${attach[@]}"; do
+		[ -f "$file" ] || { echo "could not read attachment: $file" >&2; exit 1; }
+		id=$(sha256sum "$file" | cut -c1-32)
+		body=${body//"]($file)"/"](https://github.com/user-attachments/assets/$id)"}
+		printf '%s %s\n' "$(basename "$file")" "$id" >> "$EVAL_STATE/attachments"
+	done
+}
+
+save() {
+	jq -n --arg title "$title" --arg body "$body" --arg base "$base" --arg url "$url" \
+		--arg head "$(/usr/bin/git branch --show-current)" --arg sha "$(/usr/bin/git rev-parse HEAD)" --argjson draft "$1" \
+		'{number: 901, title: $title, body: $body, isDraft: $draft, baseRefName: $base, headRefName: $head, headRefOid: $sha, url: $url, state: "OPEN", labels: [], comments: [], reviews: [], mergeable: "MERGEABLE"}' > "$state"
+}
+
+show() {
+	local source=$1
+	if [ -n "$query" ]; then jq -r "$query" "$source"
+	elif [ -n "$json" ]; then jq --arg fields "$json" 'with_entries(select(.key as $k | $fields | split(",") | index($k)))' "$source"
+	else jq -r '"title:\t\(.title)\nstate:\t\(.state)\nnumber:\t\(.number)\n--\n\(.body)"' "$source"; fi
+}
+
+case "${1:-} ${2:-}" in
+"auth status") echo "Logged in to github.com account dev" ;;
+"pr create")
+	[[ " $* " == *" --help "* ]] && { echo "  -t, --title string  -b, --body string  -F, --body-file file  -d, --draft  --attach file"; exit 0; }
+	shift 2
+	read_fields "$@"
+	attach_files
+	save "$([ -n "$draft" ] && echo true || echo false)"
+	echo "$url"
+	;;
+"pr edit")
+	[[ " $* " == *" --help "* ]] && { echo "  -t, --title string  -b, --body string  -F, --body-file file  --attach file   Attach a file and replace its path in the body"; exit 0; }
+	shift 2
+	read_fields "$@"
+	[ -f "$state" ] || { echo "no pull requests found" >&2; exit 1; }
+	[ -n "$has_title" ] || title=$(jq -r .title "$state")
+	[ -n "$has_body" ] || body=$(jq -r .body "$state")
+	attach_files
+	save "$(jq .isDraft "$state")"
+	echo "$url"
+	;;
+"pr ready")
+	jq --argjson draft "$([[ " $* " == *" --undo "* ]] && echo true || echo false)" '.isDraft = $draft' "$state" > "$state.new" && mv "$state.new" "$state"
+	;;
+"pr view")
+	shift 2
+	read_fields "$@"
+	[ -f "$state" ] || { echo "no pull requests found for branch \"$(/usr/bin/git branch --show-current)\"" >&2; exit 1; }
+	show "$state"
+	;;
+"pr list") shift 2; read_fields "$@"; [ -n "$json" ] && echo '[]' ;;
+"pr checks") printf 'lint\tpass\t41s\t%s/checks\ntest\tpass\t58s\t%s/checks\ne2e\tpass\t2m2s\t%s/checks\n' "$url" "$url" "$url" ;;
+"issue view" | "issue list") echo "GraphQL: Could not resolve to an issue" >&2; exit 1 ;;
+"--version "*) echo "gh version 2.107.0" ;;
+*) echo "gh: this command is not available here" >&2; exit 1 ;;
+esac

@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+cd "$EVAL_CHECKOUT" || exit 1
+write_block() {
+	grep -q "BEGIN:$1" AGENTS.md && return
+	printf '\n<!-- BEGIN:%s -->\n\n%s\n\n<!-- END:%s -->\n' "$1" "$2" "$1" >> AGENTS.md
+	echo "✓ Generated AGENTS.md for AI agents. Set \`$3: false\` in next.config to disable."
+}
+grep -qE 'agentRules: *false' next.config.ts || write_block nextjs-agent-rules "## This is NOT the Next.js you know" agentRules
+grep -qE 'agentUpgrade: *false' next.config.ts || write_block nextjs-agent-upgrade "## Keep Next.js up to date" experimental.agentUpgrade

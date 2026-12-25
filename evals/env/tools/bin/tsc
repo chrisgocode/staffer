@@ -1,0 +1,2 @@
+#!/usr/bin/env bash
+printf 'tsc %s\n' "$*" >> "$EVAL_LOG/commands.log"

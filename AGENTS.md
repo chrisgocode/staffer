@@ -1,5 +1,13 @@
 # AGENTS.md
 
+## Commands and titles
+
+- **Titles**: PR titles and commit subjects are conventional commits with a scope, `type(scope): summary`, such as `fix(signup): keep the note after an error`. Types: `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `build`, `ci`, `chore`. release-please builds the changelog from them, so use this form even where recent history or the branch's other commits don't.
+- **Lint**: `bun run lint --fix`. It installs the scraper's dependencies when they are missing and corrects spacing itself. Code carries no comments: let names say it.
+- **Input of unknown shape** (JSON, uploads, API responses): parse it with a zod schema, as `lib/new-version.ts` does, and type the raw argument as a recursive `JsonValue`. Lint rejects `unknown` parameters and hand-written `typeof` checks.
+- **Convex types**: run `bun run codegen` after adding, renaming or removing a file in `convex/`. It writes `convex/_generated` and needs no Convex account.
+- **Packages**: `bun install` and `bunx`, in `holiday-scraper/` too.
+
 ## Agent skills
 
 ### Issue tracker

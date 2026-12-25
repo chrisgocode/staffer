@@ -1,12 +1,13 @@
-import { formatTime } from "@/lib/date-utils";
+import { formatTime } from "./date-utils";
 
-export type DraftShift = {
+type Placement = {
 	userId: string;
-	userName: string;
 	dayOfWeek: number;
 	startTime: string;
 	endTime: string;
 };
+
+export type DraftShift = Placement & { userName: string };
 
 export type DraftSummary = {
 	added: DraftShift[];
@@ -17,7 +18,7 @@ export type DraftSummary = {
 
 const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 
-function placementKey(shift: DraftShift) {
+function placementKey(shift: Placement) {
 	return `${shift.userId}-${shift.dayOfWeek}-${shift.startTime}-${shift.endTime}`;
 }
 
@@ -29,7 +30,7 @@ function byPlacement(a: DraftShift, b: DraftShift) {
 	);
 }
 
-function withoutMatches(shifts: DraftShift[], against: DraftShift[]) {
+function withoutMatches<T extends Placement>(shifts: T[], against: Placement[]) {
 	const available = new Map<string, number>();
 
 	for (const shift of against) {
@@ -45,6 +46,15 @@ function withoutMatches(shifts: DraftShift[], against: DraftShift[]) {
 
 		return false;
 	});
+}
+
+export function introducedShifts<T extends Placement>(
+	snapshot: T[],
+	{ draft, published }: { draft: Placement[]; published: Placement[] },
+) {
+	const unpublished = new Set(withoutMatches(snapshot, published));
+
+	return withoutMatches(snapshot, draft).filter((shift) => unpublished.has(shift));
 }
 
 function leftoversOf(shifts: DraftShift[], userId: string) {

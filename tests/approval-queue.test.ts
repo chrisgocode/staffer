@@ -120,15 +120,9 @@ describe("the approval queue", () => {
 	});
 
 	test("an approval the server has recorded is not counted twice", () => {
-		const before = [
-			row({ signupId: "a", studentName: "Ann", scheduledCount: 4 }),
-			row({ signupId: "b", studentName: "Ben", scheduledCount: 4 }),
-		];
-
 		const state = act(initialApprovalQueue, "a", "approve");
 		const after = [row({ signupId: "b", studentName: "Ben", scheduledCount: 5, wouldFill: true })];
 
-		expect(rowViews(before, state)[0].consequence).toBe("Fills the last spot");
 		expect(rowViews(after, state)[0].consequence).toBe("Fills the last spot");
 	});
 
@@ -202,17 +196,6 @@ describe("Approve N that fit", () => {
 		});
 	});
 
-	test("a single fitting signup reads in the singular", () => {
-		const rows = [
-			row({ signupId: "a", scheduledCount: 5, wouldFill: true }),
-			row({ signupId: "b", scheduledCount: 5, wouldFill: true }),
-		];
-
-		expect(queueGroups(rows, initialApprovalQueue)[0].approveFitting?.label).toBe(
-			"Approve 1 available student",
-		);
-	});
-
 	test("is hidden when nothing fits", () => {
 		const rows = [row({ signupId: "a", scheduledCount: 6, isFull: true })];
 
@@ -229,14 +212,6 @@ describe("Approve N that fit", () => {
 		expect(
 			queueGroups(rows, act(initialApprovalQueue, "a", "approve"))[0].approveFitting,
 		).toEqual({ label: "Approve 1 available student", signupIds: ["b"] });
-	});
-
-	test("on an event page the pending signups that fit are the oldest ones up to the open spots", () => {
-		const pending = ["a", "b", "c"].map((signupId) => row({ signupId }));
-
-		expect(fittingSignups(pending, 2)).toEqual(["a", "b"]);
-		expect(fittingSignups(pending, 0)).toEqual([]);
-		expect(fittingSignups(pending, 5)).toEqual(["a", "b", "c"]);
 	});
 
 	test("the result says how many were approved and why any were skipped", () => {

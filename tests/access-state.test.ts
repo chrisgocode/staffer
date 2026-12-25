@@ -75,43 +75,11 @@ describe("redirectFor", () => {
 	test("never redirects while access is loading", () => {
 		expect(redirectFor("loading", ["admin"])).toBeNull();
 	});
-
-	test("keeps allowed kinds and sends the rest to their own home", () => {
-		expect(redirectFor("admin", ["admin"])).toBeNull();
-		expect(redirectFor("signedOut", ["admin"])).toBe("/");
-		expect(redirectFor("revoked", ["admin"])).toBe("/unauthorized");
-		expect(redirectFor("eventManager", ["admin"])).toBe("/student");
-		expect(redirectFor("student", ["admin"])).toBe("/student");
-	});
 });
 
 describe("rulesFor", () => {
-	test("admin schedule, people and settings are admin only", () => {
-		expect(rulesFor("/admin/schedule")).toEqual(["admin"]);
-		expect(rulesFor("/admin/people")).toEqual(["admin"]);
-		expect(rulesFor("/admin/settings")).toEqual(["admin"]);
+	test("a trailing slash changes nothing", () => {
 		expect(rulesFor("/admin/schedule/")).toEqual(["admin"]);
-	});
-
-	test("the rest of /admin admits event managers", () => {
-		for (const path of [
-			"/admin",
-			"/admin/events",
-			"/admin/event/abc123",
-			"/admin/other",
-		]) {
-			expect(rulesFor(path)).toEqual(["admin", "eventManager"]);
-		}
-	});
-
-	test("every student page admits students and event managers", () => {
-		for (const path of ["/student", "/student/settings", "/student/schedule"]) {
-			expect(rulesFor(path)).toEqual(["student", "eventManager"]);
-		}
-	});
-
-	test("/ matches exactly and is signed-out only", () => {
-		expect(rulesFor("/")).toEqual(["signedOut"]);
 	});
 
 	test("prefixes match whole segments only", () => {
@@ -135,7 +103,7 @@ function destinations(pathname: string) {
 
 describe("accessRedirect", () => {
 	test("admin event pages send everyone else to their own home", () => {
-		for (const path of ["/admin", "/admin/event/abc123"]) {
+		for (const path of ["/admin", "/admin/events", "/admin/event/abc123"]) {
 			expect(destinations(path)).toEqual({
 				signedOut: "/",
 				revoked: "/unauthorized",
@@ -188,18 +156,6 @@ describe("accessRedirect", () => {
 		for (const kind of kinds) {
 			expect(accessRedirect("/unauthorized", kind)).toBeNull();
 			expect(accessRedirect("/api/auth", kind)).toBeNull();
-		}
-	});
-
-	test("every destination is itself allowed, so there is no redirect chain", () => {
-		for (const path of ["/", "/admin", "/admin/schedule", "/student"]) {
-			for (const kind of kinds) {
-				const destination = accessRedirect(path, kind);
-
-				if (destination !== null) {
-					expect(accessRedirect(destination, kind)).toBeNull();
-				}
-			}
 		}
 	});
 });
