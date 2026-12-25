@@ -1,5 +1,35 @@
 # Changelog
 
+## [1.2.0](https://github.com/chrisgocode/staffer/compare/v1.1.3...v1.2.0) (2026-12-25)
+
+
+### Features
+
+* **schedule:** add coverage targets, editing shortcuts and fullscreen (P2) ([#295](https://github.com/chrisgocode/staffer/issues/295)) ([b743dbb](https://github.com/chrisgocode/staffer/commit/b743dbb72c5727c3a657609aececa08a29fd241f))
+* **schedule:** expand the week and simplify staff and shift labels (P0) ([#291](https://github.com/chrisgocode/staffer/issues/291)) ([e5cb0b0](https://github.com/chrisgocode/staffer/commit/e5cb0b06852962842109c72ac82d0b32a888cfbc))
+* **schedule:** highlight availability and open detailed desktop views (P1) ([#292](https://github.com/chrisgocode/staffer/issues/292)) ([f28550e](https://github.com/chrisgocode/staffer/commit/f28550e54fd8b1f49afbe3697eca379d7968556a))
+* **schedule:** make FullCalendar the desktop Week and Day editor ([#296](https://github.com/chrisgocode/staffer/issues/296)) ([c0af905](https://github.com/chrisgocode/staffer/commit/c0af905dadf332c6189fc647be22c8068c469d73))
+
+
+### Bug Fixes
+
+* **e2e:** stop the dev server when a local browser test run times out ([#306](https://github.com/chrisgocode/staffer/issues/306)) ([97858ed](https://github.com/chrisgocode/staffer/commit/97858edad36842ae274d35073628b3831e2741de))
+* **schedule:** refuse a save only for the shifts it adds or moves ([#326](https://github.com/chrisgocode/staffer/issues/326)) ([d035c42](https://github.com/chrisgocode/staffer/commit/d035c42cc7a8b5d6823c6d5d29da6fd901f687dc))
+* **schedule:** stop late and early classes crashing the phone Day view ([#325](https://github.com/chrisgocode/staffer/issues/325)) ([920bb71](https://github.com/chrisgocode/staffer/commit/920bb71a59ff4f61e17e062d41f376a2c3f3d488))
+
+
+### Performance Improvements
+
+* **analytics:** skip the unused surveys download ([#324](https://github.com/chrisgocode/staffer/issues/324)) ([efc4dde](https://github.com/chrisgocode/staffer/commit/efc4dde96aa7a7908a27d4eab78d0253d3547e43))
+* **app:** let browsers keep hashed static files ([#319](https://github.com/chrisgocode/staffer/issues/319)) ([d1a3735](https://github.com/chrisgocode/staffer/commit/d1a373597272172afc94de735b859385e30841c0))
+* **app:** switch tabs instantly by keeping live data and prefetching pages ([#309](https://github.com/chrisgocode/staffer/issues/309)) ([57b9b22](https://github.com/chrisgocode/staffer/commit/57b9b221d65cd7e4951725f278fd57f46416f428))
+* **calendar:** answer a calendar feed poll with one database query ([#316](https://github.com/chrisgocode/staffer/issues/316)) ([58d2cfa](https://github.com/chrisgocode/staffer/commit/58d2cfa1abe2ceaa1ffefec0dfbc136605a7f120))
+* **coverage:** load each volunteer's own shifts instead of the whole roster ([#307](https://github.com/chrisgocode/staffer/issues/307)) ([c33c780](https://github.com/chrisgocode/staffer/commit/c33c78015dddaaa7191646e5ad286dc1d9d0dc56))
+* **events:** count pending signups with one query on the Events screen ([#327](https://github.com/chrisgocode/staffer/issues/327)) ([a4eee44](https://github.com/chrisgocode/staffer/commit/a4eee44e40aca562f7af92923fb05b181b55e818))
+* **events:** load one event on the event page instead of all of them ([#315](https://github.com/chrisgocode/staffer/issues/315)) ([1e0c82c](https://github.com/chrisgocode/staffer/commit/1e0c82c636e3b134f199cf3e09b3fc0908fa574d))
+* **schedule:** read each person once when loading a schedule ([#321](https://github.com/chrisgocode/staffer/issues/321)) ([cf601d9](https://github.com/chrisgocode/staffer/commit/cf601d9b6999124c973bacb813433a222040b91e))
+* **schedule:** stop draft saves from reloading every open schedule ([#322](https://github.com/chrisgocode/staffer/issues/322)) ([735edf0](https://github.com/chrisgocode/staffer/commit/735edf0726ea7a3174b72065ed98c45869c67941))
+
 ## [1.1.3](https://github.com/chrisgocode/staffer/compare/v1.1.2...v1.1.3) (2026-12-17)
 
 
