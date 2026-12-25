@@ -128,6 +128,18 @@ export const getEventsByDateRange = query({
 	},
 });
 
+export const getEvent = query({
+	args: { eventId: v.string() },
+	returns: v.union(v.null(), eventSchema),
+	handler: async (ctx, args) => {
+		if (!(await getActiveIdentity(ctx))) return null;
+
+		const eventId = ctx.db.normalizeId("events", args.eventId);
+
+		return eventId && await ctx.db.get("events", eventId);
+	},
+});
+
 export const createEvent = mutation({
 	args: {
 		title: v.string(),
