@@ -43,10 +43,10 @@ export default defineConfig({
 	],
 	webServer: [
 		{
-			command: inCi ? "bun run start:e2e" : "bun run dev:e2e",
+			command: inCi ? "bun run start:e2e" : "bun run start:e2e:local",
 			url: baseURL,
 			reuseExistingServer: !inCi,
-			timeout: 180_000,
+			timeout: 300_000,
 		},
 		{
 			command: "bun e2e/mock-google-issuer.ts",
