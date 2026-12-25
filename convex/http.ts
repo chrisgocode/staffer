@@ -1,9 +1,10 @@
-import { type FunctionReturnType, httpRouter } from "convex/server";
+import { httpRouter } from "convex/server";
 import { z } from "zod";
 import { internal } from "./_generated/api";
 import { type ActionCtx, env, httpAction } from "./_generated/server";
 import { auth } from "./auth";
 import { reportError } from "./errorTracking";
+import { dateInNewYork } from "../lib/read-only-schedule";
 import { generateICS } from "./icsFeed";
 import { previewOriginFromState } from "./previewOAuthState";
 
@@ -223,17 +224,18 @@ http.route({
 });
 
 async function calendarFeed(ctx: ActionCtx, token: string, userAgent: string | null) {
-	const items = await ctx.runQuery(
-		internal.calendar.getScheduledEventsForToken,
-		{ token },
-	);
+	const now = new Date();
+	const upcomingHorizon = new Date(now);
+	upcomingHorizon.setMonth(upcomingHorizon.getMonth() + MONTHS_OF_UPCOMING_HOLIDAYS);
 
-	await ctx.runMutation(internal.calendar.recordFeedFetch, { token, userAgent });
+	const { items, holidays, fetchNeedsRecording } = await ctx.runQuery(internal.calendar.getFeed, {
+		token,
+		newYorkDate: dateInNewYork(now),
+		holidaysFrom: now.toISOString().slice(0, 10),
+		holidaysUntil: upcomingHorizon.toISOString().slice(0, 10),
+	});
 
-	const holidays = await ctx.runQuery(
-		internal.calendar.getHolidaysInRange,
-		holidayRangeCovering(items),
-	);
+	if (fetchNeedsRecording) await ctx.runMutation(internal.calendar.recordFeedFetch, { token, userAgent });
 
 	return new Response(generateICS(items, holidays), {
 		status: 200,
@@ -245,31 +247,6 @@ async function calendarFeed(ctx: ActionCtx, token: string, userAgent: string | n
 			Expires: "0",
 		},
 	});
-}
-
-function holidayRangeCovering(
-	items: FunctionReturnType<typeof internal.calendar.getScheduledEventsForToken>,
-) {
-	const now = new Date();
-	const upcomingHorizon = new Date(now);
-	upcomingHorizon.setMonth(upcomingHorizon.getMonth() + MONTHS_OF_UPCOMING_HOLIDAYS);
-
-	const wholeSemesterDates = items.flatMap((item) =>
-		item.type === "shift" ? [item.semesterStartDate, item.semesterEndDate] : [],
-	);
-
-	const coveredDates = [
-		now.toISOString().split("T")[0],
-		upcomingHorizon.toISOString().split("T")[0],
-		...wholeSemesterDates,
-	]
-		.filter((date) => date !== undefined)
-		.toSorted();
-
-	return {
-		startDate: coveredDates[0],
-		endDate: coveredDates[coveredDates.length - 1],
-	};
 }
 
 export default http;
