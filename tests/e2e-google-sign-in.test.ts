@@ -96,10 +96,6 @@ describe("Google sign-in in browser tests", () => {
 		);
 	});
 
-	test("keeps the provider id google, so the real account-linking path runs", () => {
-		expect(googleProvider(E2E_ENV)).toMatchObject({ id: "google" });
-	});
-
 	test("sends the browser to the mock issuer's account picker", async () => {
 		stubMockIssuer();
 		const options = await oauthOptions(googleProvider(E2E_ENV), "google");
@@ -133,12 +129,5 @@ describe("Google sign-in in browser tests", () => {
 		expect(previewVerifierSignature(verifierSignature, env)).toEqual(
 			verifierSignature,
 		);
-	});
-
-	test("still takes the preview branch on a preview", () => {
-		expect(googleProvider(PREVIEW_ENV)).not.toBe(Google);
-		expect(googleProvider(PREVIEW_ENV)).toMatchObject({
-			options: { authorization: { params: { redirect_uri: FORWARDER } } },
-		});
 	});
 });

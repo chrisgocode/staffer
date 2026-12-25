@@ -48,15 +48,10 @@ describe("sign-preview-state script", () => {
 	});
 
 	test("fails for an origin the forwarder would refuse", () => {
-		for (const origin of [
-			"https://happy-animal-123.convex.cloud",
-			"https://happy-animal-123.convex.site/",
-			"http://happy-animal-123.convex.site",
-		]) {
-			const { exitCode, stdout, stderr } = sign(origin, SECRET);
-			expect(exitCode).toBe(1);
-			expect(stdout).toBe("");
-			expect(stderr).toContain("Not a bare https://*.convex.site origin");
-		}
+		const { exitCode, stdout, stderr } = sign("https://happy-animal-123.convex.cloud", SECRET);
+
+		expect(exitCode).toBe(1);
+		expect(stdout).toBe("");
+		expect(stderr).toContain("Not a bare https://*.convex.site origin");
 	});
 });

@@ -26,7 +26,7 @@ test("an admin creates an event and can edit it from the list and event page", a
 	const save = dialog.getByRole("button", { name: "Create Event", exact: true });
 	await expect(save).toBeInViewport({ ratio: 1 });
 
-	if (test.info().project.name === "phone") await expectMobileBasics(page);
+	await expectMobileBasics(page);
 	await save.click();
 	await expect(dialog).toBeHidden();
 	const row = page.getByRole("link", { name: title, exact: true });
