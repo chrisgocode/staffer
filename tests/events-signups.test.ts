@@ -1066,3 +1066,36 @@ test("student signup summaries exclude other students and event metadata", async
 	expect(await admin.as.query(api.signups.mySignupSummaries, {})).toEqual([]);
 	expect(await t.query(api.signups.mySignupSummaries, {})).toEqual([]);
 });
+
+describe("an event opened from a link", () => {
+	test("a student opens a past event by its link", async () => {
+		const { t, admin, student } = await setup();
+		const past = await createEvent(t, admin.userId, { title: "Winter Welcome", date: "2020-01-15" });
+
+		expect(await student.as.query(api.events.getEvent, { eventId: past })).toMatchObject({
+			_id: past,
+			title: "Winter Welcome",
+		});
+	});
+
+	test("a mistyped link, a deleted event and another record's id find nothing", async () => {
+		const { t, student, eventId } = await setup();
+		await t.run((ctx) => ctx.db.delete("events", eventId));
+
+		const found = await Promise.all(
+			["not-an-event", eventId, student.userId].map((id) =>
+				student.as.query(api.events.getEvent, { eventId: id }),
+			),
+		);
+
+		expect(found).toEqual([null, null, null]);
+	});
+
+	test("signed-out and revoked people get nothing", async () => {
+		const { t, eventId } = await setup();
+		const revoked = await signIn(t, { name: "Rae Revoked", role: "STUDENT", status: "REVOKED" });
+
+		expect(await t.query(api.events.getEvent, { eventId })).toBeNull();
+		expect(await revoked.as.query(api.events.getEvent, { eventId })).toBeNull();
+	});
+});

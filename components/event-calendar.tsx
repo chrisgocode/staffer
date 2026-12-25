@@ -30,6 +30,8 @@ import { dateInNewYork } from "@/lib/read-only-schedule";
 
 interface EventCalendarProps {
 	loading?: boolean;
+	loadingPast?: boolean;
+	onDateChange?: (date: Date) => void;
 	events: Event[];
 	onEventClick: (event: Event) => void;
 	getPendingCount?: (eventId: Id<"events">) => number;
@@ -59,6 +61,8 @@ const dayNames = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 export function EventCalendar({
 	loading = false,
+	loadingPast = false,
+	onDateChange,
 	events,
 	onEventClick,
 	getPendingCount,
@@ -94,11 +98,16 @@ export function EventCalendar({
 	const eventIds = visibleIds();
 	const names = useQuery(api.signups.calendarNames, eventIds.length ? { eventIds } : "skip");
 
+	const moveTo = (date: Date) => {
+		setCurrentDate(date);
+		onDateChange?.(date);
+	};
+
 	const moveMonth = (amount: number) =>
-		setCurrentDate(new Date(year, month + amount, 1));
+		moveTo(new Date(year, month + amount, 1));
 
 	const moveWeek = (amount: number) =>
-		setCurrentDate(moveEventDay(currentDate, amount * 7));
+		moveTo(moveEventDay(currentDate, amount * 7));
 
 	const isToday = (date: Date) => formatCalendarDate(date) === today;
 
@@ -203,7 +212,7 @@ export function EventCalendar({
 			<div className="min-h-80 rounded-lg border p-3">
 				<div className="space-y-2">
 					{dayEvents.map((event) => renderEvent(event, true))}
-					{loading ? (
+					{loading || loadingPast ? (
 						<p className="py-12 text-center text-sm text-muted-foreground">Loading events…</p>
 					) : dayEvents.length === 0 && (
 						<p className="py-12 text-center text-sm text-muted-foreground">
@@ -236,6 +245,10 @@ export function EventCalendar({
 				})
 			: weekTitle();
 
+	const pastStatus = loadingPast && (
+		<output className="text-sm text-muted-foreground">Loading events…</output>
+	);
+
 	return (
 		<Card className="p-3 sm:p-4">
 			{!phone && <Tabs className="hidden md:block gap-0"
@@ -245,7 +258,10 @@ export function EventCalendar({
 				}}
 			>
 				<div className="mb-4 flex items-center justify-between gap-3">
-					<h2 className="text-xl font-semibold">{desktopTitle}</h2>
+					<div className="flex flex-wrap items-baseline gap-x-3">
+						<h2 className="text-xl font-semibold">{desktopTitle}</h2>
+						{pastStatus}
+					</div>
 					<div className="flex items-center gap-2">
 						<TabsList aria-label="Calendar view">
 							<TabsTrigger value="month">Month</TabsTrigger>
@@ -304,19 +320,22 @@ export function EventCalendar({
 						</TabsList>
 						<CalendarNavigation
 							onPrevious={() =>
-								setCurrentDate(
+								moveTo(
 									moveEventDay(currentDate, mobileView === "day" ? -1 : -7),
 								)
 							}
 							onNext={() =>
-								setCurrentDate(
+								moveTo(
 									moveEventDay(currentDate, mobileView === "day" ? 1 : 7),
 								)
 							}
 							period={mobileView}
 						/>
 					</div>
-					<h2 className="text-xl font-semibold">{mobileTitle}</h2>
+					<div className="flex flex-wrap items-baseline gap-x-3">
+						<h2 className="text-xl font-semibold">{mobileTitle}</h2>
+						{mobileView === "week" && pastStatus}
+					</div>
 				</div>
 				<TabsContent value="day">{renderDayView()}</TabsContent>
 				<TabsContent value="week">

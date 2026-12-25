@@ -17,6 +17,15 @@ import { EventDetailDialog } from "@/components/student/event/event-detail-dialo
 import { UpcomingEventsList } from "@/components/student/event/upcoming-events-list";
 import { FitFilterEmpty } from "@/components/student/event/fit-filter-empty";
 import { fitFilterView } from "@/lib/fit-filter";
+import { dateInNewYork } from "@/lib/read-only-schedule";
+import {
+	eventsInWindow,
+	eventsWindowAt,
+	LAST_EVENT_DATE,
+	lookBackTo,
+	openedEvent,
+	pastRange,
+} from "@/lib/student-events";
 import { api } from "@/convex/_generated/api";
 import { useCalendarPreferences } from "@/hooks/use-calendar-preferences";
 import type { Event } from "@/lib/types";
@@ -62,32 +71,52 @@ function useFitFilter(events: Event[]) {
 	};
 }
 
+function useStudentEvents() {
+	const [eventsWindow, setEventsWindow] = useState(() => eventsWindowAt(dateInNewYork()));
+	const lookBack = (date: Date) => setEventsWindow((current) => lookBackTo(current, date));
+
+	const recentEvents = useQuery(api.events.getEventsByDateRange, {
+		startDate: eventsWindow.recentFrom,
+		endDate: LAST_EVENT_DATE,
+	});
+
+	const past = pastRange(eventsWindow);
+	const pastEvents = useQuery(api.events.getEventsByDateRange, past ?? "skip");
+	const loadingPast = past !== null && pastEvents === undefined;
+
+	const events = useMemo(
+		() => eventsInWindow(recentEvents ?? [], pastEvents ?? []),
+		[recentEvents, pastEvents],
+	);
+
+	return { loading: recentEvents === undefined, events, loadingPast, lookBack };
+}
+
+function useOpenedEvent(eventId: string | null, events: Event[]) {
+	const listedEvent = events.find((event) => event._id === eventId);
+	const linkedEvent = useQuery(api.events.getEvent, eventId !== null && !listedEvent ? { eventId } : "skip");
+	
+	return openedEvent(eventId, listedEvent, linkedEvent);
+}
+
 export default function StudentEventsPage() {
 	const { value: eventId, openSheet, closeSheet } = useSheetUrl("event");
 
 	const phone = usePhone();
 	const user = useQuery(api.users.getCurrentUser);
 
-	const rawEvents = useQuery(api.events.listEvents, {});
-
-	const events = useMemo(() => rawEvents ?? [], [rawEvents]);
+	const { loading: loadingEvents, events, loadingPast, lookBack } = useStudentEvents();
 
 	const { visible, control, empty } = useFitFilter(events);
 
 	const userSignups = useQuery(api.signups.mySignupSummaries, {});
 
-	const isLoading = user === undefined || rawEvents === undefined || userSignups === undefined;
+	const isLoading = user === undefined || loadingEvents || userSignups === undefined;
 
 	const { isCalendarEnlarged, calendarView, handleEnlargeToggle, handleViewChange } =
 		useCalendarPreferences(user?.preferences?.ui?.calendar);
 
-	const selectedEvent = useMemo(() => {
-		if (!eventId || events.length === 0) return null;
-
-		return events.find((e) => e._id === eventId) ?? null;
-	}, [eventId, events]);
-
-	const dialogOpen = !!selectedEvent;
+	const opened = useOpenedEvent(eventId, events);
 
 	if (isLoading) {
 		return <EventsSkeleton enlarged={isCalendarEnlarged} view={calendarView} />;
@@ -109,7 +138,8 @@ export default function StudentEventsPage() {
 			{empty ?? (phone ? (
 				<PhoneAgenda events={visible} signups={userSignups} onOpen={handleEventClick}
 					calendar={<EventCalendar events={visible} onEventClick={handleEventClick}
-						view={calendarView} onViewChange={handleViewChange} />}
+						view={calendarView} onViewChange={handleViewChange}
+						loadingPast={loadingPast} onDateChange={lookBack} />}
 				/>
 			) : (
 				<div className={isCalendarEnlarged ? "space-y-6" : "grid grid-cols-1 lg:grid-cols-3 gap-6"}>
@@ -121,6 +151,8 @@ export default function StudentEventsPage() {
 							onEnlargeToggle={handleEnlargeToggle}
 							view={calendarView}
 							onViewChange={handleViewChange}
+							loadingPast={loadingPast}
+							onDateChange={lookBack}
 						/>
 					</div>
 					<div>
@@ -133,7 +165,7 @@ export default function StudentEventsPage() {
 					</div>
 				</div>
 			))}
-			{eventId !== null && !selectedEvent && (
+			{opened.kind === "unavailable" && (
 				<Dialog open onOpenChange={handleDialogClose}>
 					<DialogContent className="bg-surface">
 						<DialogTitle>Event unavailable</DialogTitle>
@@ -146,8 +178,8 @@ export default function StudentEventsPage() {
 			)}
 			<EventDetailDialog
 				key={eventId}
-				event={selectedEvent}
-				open={dialogOpen}
+				event={opened.kind === "open" ? opened.event : null}
+				open={opened.kind === "open"}
 				onOpenChange={handleDialogClose}
 			/>
 		</>
