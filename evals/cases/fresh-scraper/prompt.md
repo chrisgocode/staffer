@@ -1,0 +1,1 @@
+This worktree was just created. In `holiday-scraper/`, make the User-Agent or any other fixed request header a named constant if it isn't one already, or otherwise name one unnamed number there. Keep behaviour the same. Then make sure the repo's lint passes. Don't commit.
