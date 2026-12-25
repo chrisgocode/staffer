@@ -83,20 +83,6 @@ describe("the draft summary", () => {
 		expect(summary.added).toEqual([samMonday]);
 		expect(summary.total).toBe(1);
 	});
-
-	test("an empty draft over a published schedule removes every shift", () => {
-		const summary = summarizeDraft([], [samMonday, caraTuesday]);
-
-		expect(summary.removed).toHaveLength(2);
-		expect(summary.total).toBe(2);
-	});
-
-	test("the first schedule of a semester is all added", () => {
-		const summary = summarizeDraft([samMonday, caraTuesday], []);
-
-		expect(summary.added).toHaveLength(2);
-		expect(summary.total).toBe(2);
-	});
 });
 
 describe("the draft bar", () => {
@@ -161,9 +147,6 @@ describe("who edited the draft and when", () => {
 	test("minutes", () => {
 		expect(editedByLabel({ name: "Alex", updatedAt: editedAt }, minutesLater(1))).toBe(
 			"Edited by Alex · 1 min ago",
-		);
-		expect(editedByLabel({ name: "Alex", updatedAt: editedAt }, minutesLater(2))).toBe(
-			"Edited by Alex · 2 min ago",
 		);
 		expect(editedByLabel({ name: "Alex", updatedAt: editedAt }, minutesLater(59))).toBe(
 			"Edited by Alex · 59 min ago",

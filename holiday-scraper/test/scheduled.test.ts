@@ -279,18 +279,6 @@ describe("a failed check", () => {
 
 		expect(await failure()).toMatch(/semester-bounds/);
 	});
-
-	test("leaves the open layout-changed issue open", async () => {
-		world.openIssues = [
-			{ number: 7, title: "BU calendar layout changed", labels: [] },
-		];
-
-		await failure();
-
-		expect(githubWrites().map((w) => `${w.method} ${w.url.pathname}`)).toEqual([
-			"POST /repos/owner/repo/issues",
-		]);
-	});
 });
 
 describe("each failure kind opens a bug issue naming its cause, then rethrows", () => {

@@ -44,25 +44,12 @@ describe("pasted emails", () => {
 describe("why Manage events is unavailable", () => {
 	const student = { role: "STUDENT" as const, status: "ACTIVE" as const, userId: "user-1" };
 
-	test("is nothing for an active student who has signed in", () => {
-		expect(manageEventsUnavailableReason(student)).toBeNull();
-	});
-
-	test("explains that administrators already manage events", () => {
-		expect(manageEventsUnavailableReason({ ...student, role: "ADMIN" })).toBe(
-			"Administrators already manage events",
-		);
-	});
-
-	test("explains that access must be restored first", () => {
-		expect(manageEventsUnavailableReason({ ...student, status: "REVOKED" })).toBe(
-			"Restore access to change this",
-		);
-	});
-
-	test("explains that it waits for the first sign-in", () => {
-		expect(manageEventsUnavailableReason({ ...student, userId: undefined })).toBe(
-			"Available after their first sign-in",
-		);
+	test.each([
+		["is nothing for an active student who has signed in", {}, null],
+		["is that administrators already manage events", { role: "ADMIN" as const }, "Administrators already manage events"],
+		["is that access must be restored first", { status: "REVOKED" as const }, "Restore access to change this"],
+		["is that it waits for the first sign-in", { userId: undefined }, "Available after their first sign-in"],
+	])("%s", (_, grant, reason) => {
+		expect(manageEventsUnavailableReason({ ...student, ...grant })).toBe(reason);
 	});
 });

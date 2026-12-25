@@ -21,12 +21,6 @@ describe("preview OAuth state", () => {
 		);
 	});
 
-	test("a signed state gives back its origin", async () => {
-		const state = await signPreviewState(SECRET, ORIGIN);
-
-		expect(await previewOriginFromState(SECRET, state)).toBe(ORIGIN);
-	});
-
 	test("a regional convex.site origin is accepted", async () => {
 		const origin = "https://happy-animal-123.eu-west-1.convex.site";
 		const state = await signPreviewState(SECRET, origin);

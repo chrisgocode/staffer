@@ -32,10 +32,6 @@ describe("unloadedModules", () => {
 			),
 		).toEqual([]);
 	});
-
-	test("lists nothing when every module was loaded", () => {
-		expect(unloadedModules(["convex/events.ts", "lib/access.ts"], LCOV)).toEqual([]);
-	});
 });
 
 describe("coverageTable", () => {

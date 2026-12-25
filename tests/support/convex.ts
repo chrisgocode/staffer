@@ -172,38 +172,6 @@ export async function studentWithClasses(
 	});
 }
 
-export async function publishStaffSchedule(
-	t: Backend,
-	createdBy: Id<"users">,
-	{
-		semester = "Spring 2026",
-		shifts,
-	}: {
-		semester?: string;
-		shifts: Array<{
-			userId: Id<"users">;
-			dayOfWeek: number;
-			startTime: string;
-			endTime: string;
-		}>;
-	},
-) {
-	return await t.run(async (ctx) => {
-		const scheduleId = await ctx.db.insert("staffSchedules", {
-			semester,
-			createdAt: 0,
-			createdBy,
-			status: "PUBLISHED",
-		});
-
-		await Promise.all(
-			shifts.map((shift) => ctx.db.insert("staffShifts", { scheduleId, ...shift })),
-		);
-
-		return scheduleId;
-	});
-}
-
 export async function publishSchedule(
 	admin: { as: ReturnType<Backend["withIdentity"]> },
 	{

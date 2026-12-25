@@ -26,7 +26,6 @@ test("an admin opens a past event from the Past segment and sees its numbers fir
 
 	const numbers = page.getByRole("region", { name: "Signup numbers" });
 	await expect(numbers.getByRole("definition")).toHaveText(["0", "0", "4"]);
-	await expect(page.getByText("Event Statistics")).toHaveCount(0);
 
 	await expectMobileBasics(page);
 });

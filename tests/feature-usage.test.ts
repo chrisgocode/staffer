@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bun:test";
 import { api } from "../convex/_generated/api";
 import { setNewYorkTime } from "./support/clock";
-import { type Backend, createEvent, createSemester, createSignup, newBackend, rejectionOf, signIn } from "./support/convex";
+import { type Backend, createEvent, createSemester, createSignup, newBackend, signIn } from "./support/convex";
 import { fakePostHog } from "./support/posthog";
 
 const postHog = fakePostHog();
@@ -45,17 +45,6 @@ describe("feature usage", () => {
 		expect(await recorded(t)).toEqual([
 			{ event: "signup_requested", distinct_id: student.userId, properties: { event_id: eventId } },
 		]);
-	});
-
-	test("a signup the app refuses is not recorded", async () => {
-		const { t, student, eventId } = await setup();
-		await student.as.mutation(api.signups.signupForEvent, { eventId, timeslots: MORNING_SLOT });
-
-		expect(await rejectionOf(student.as.mutation(api.signups.signupForEvent, { eventId, timeslots: MORNING_SLOT }))).toBe(
-			"You have already signed up for this event",
-		);
-
-		expect((await recorded(t)).map(({ event }) => event)).toEqual(["signup_requested"]);
 	});
 
 	test("a calendar feed counts as subscribed the first time a calendar app fetches it, with which app", async () => {

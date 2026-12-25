@@ -4,11 +4,10 @@ import { signUpForEvent } from "./flows";
 import { expect, expectMobileBasics, test } from "./fixtures";
 
 test("an approved signup reaches the student's inbox and opens the event", async ({ signIn }) => {
-	const admin = await signIn("admin");
+	const [admin, { page }] = await Promise.all([signIn("admin"), signIn("student")]);
 	const title = `Alumni Breakfast ${randomUUID().slice(0, 8)}`;
 	await seedEvent(admin.email, { title });
 
-	const { page } = await signIn("student");
 	await signUpForEvent(page, title);
 	await admin.page.goto("/admin");
 	await admin.page.getByRole("region", { name: title }).getByRole("button", { name: /^Approve/ }).first().click();

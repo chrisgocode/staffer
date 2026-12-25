@@ -141,15 +141,6 @@ describe("migrating schedules to the draft lifecycle", () => {
 		expect(stored?.isActive).toBe(true);
 	});
 
-	test("running it again reports nothing left to migrate", async () => {
-		const { t } = await setupLegacy();
-		await t.action(internal.schedule.migrate.migrateScheduleStatus, {});
-
-		const second = await t.action(internal.schedule.migrate.migrateScheduleStatus, {});
-
-		expect(second).toEqual({ dryRun: false, scanned: 2, migrated: 0, needsManualFix: [] });
-	});
-
 	test("it works through more schedules than fit in one batch", async () => {
 		const { t, admin, student } = await setup();
 

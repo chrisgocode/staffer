@@ -41,34 +41,15 @@ describe("install hint", () => {
 		).toBe(true);
 	});
 
-	test("stays hidden on a Mac, which has no touch screen", () => {
-		expect(
-			shouldShowInstallHint({
-				...browsing,
-				userAgent: MAC_SAFARI,
-				maxTouchPoints: 0,
-			}),
-		).toBe(false);
-	});
-
-	test("stays hidden once the app is open from the Home Screen", () => {
-		expect(shouldShowInstallHint({ ...browsing, standalone: true })).toBe(
-			false,
-		);
-	});
-
-	test("stays hidden after the person dismissed it", () => {
-		expect(shouldShowInstallHint({ ...browsing, dismissed: true })).toBe(
-			false,
-		);
-	});
-
 	test.each([
-		["Chrome on iPhone", IPHONE_CHROME],
-		["Firefox on iPhone", IPHONE_FIREFOX],
-		["an in-app browser on iPhone", IPHONE_INSTAGRAM_WEBVIEW],
-		["Chrome on Android", ANDROID_CHROME],
-	])("stays hidden in %s, where Share does not mean Safari's Share", (_, userAgent) => {
-		expect(shouldShowInstallHint({ ...browsing, userAgent })).toBe(false);
+		["in Chrome on iPhone, where Share is not Safari's", { userAgent: IPHONE_CHROME }],
+		["in Firefox on iPhone, where Share is not Safari's", { userAgent: IPHONE_FIREFOX }],
+		["in an in-app browser on iPhone", { userAgent: IPHONE_INSTAGRAM_WEBVIEW }],
+		["in Chrome on Android", { userAgent: ANDROID_CHROME }],
+		["on a Mac, which has no touch screen", { userAgent: MAC_SAFARI, maxTouchPoints: 0 }],
+		["once the app is open from the Home Screen", { standalone: true }],
+		["after the person dismissed it", { dismissed: true }],
+	])("stays hidden %s", (_, visit) => {
+		expect(shouldShowInstallHint({ ...browsing, ...visit })).toBe(false);
 	});
 });
