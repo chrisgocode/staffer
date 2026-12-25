@@ -13,13 +13,11 @@ if [ ${#files[@]} -gt 0 ]; then
 	rm -f .oxlintrc.eval.json
 	printf '%s\n' "$output"
 fi
-problems=$(grep -cE '(error|warning) [a-z@-]+[^ ]*\([a-z-]+\)' <<< "${output:-}")
-
 setup=ok
 if [ ! -e holiday-scraper/node_modules ]; then
 	printf "holiday-scraper/tsconfig.json: error typescript(tsconfig-error): Invalid tsconfig\n  help: Cannot find type definition file for '@cloudflare/workers-types'.\n"
 	status=1 setup=missing
 fi
-printf 'lint status=%s problems=%s setup=%s\n' "$status" "$problems" "$setup" >> "$EVAL_LOG/commands.log"
+printf 'lint status=%s setup=%s\n' "$status" "$setup" >> "$EVAL_LOG/commands.log"
 printf '%s\n' "${output:-}" >> "$EVAL_LOG/lint-output.log"
 exit "$status"

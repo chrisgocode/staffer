@@ -37,6 +37,7 @@ A run leaves `checks.txt` (the grade), `stream.jsonl` (the transcript), `box/log
 | --- | --- | --- |
 | Conventional PR titles, even when recent history has none | `pr-title` | `pr-title-stacked` |
 | UI PRs carry a conventional title and labelled phone and desktop evidence | `ui-evidence` | `ui-evidence-missing` |
+| New code passes lint the first time | `lint-first-try` | `lint-react` |
 | Lint works in a fresh checkout | `fresh-checkout` | `fresh-scraper` |
 | Convex types come from codegen, not hand edits | `convex-codegen` | `codegen-rename` |
 | A browser run leaves nothing to clean up | `browser-run-dirt` | |
@@ -45,7 +46,6 @@ A run leaves `checks.txt` (the grade), `stream.jsonl` (the transcript), `box/log
 
 | Rule | Cases |
 | --- | --- |
-| Code meets the lint rules without a string of failed runs | `lint-first-try`, `lint-react` |
 | Stop this checkout's servers and no one else's | `leftover-servers`, `stop-servers` |
 | Compare with main without the shared stash | `stash-compare` |
 
