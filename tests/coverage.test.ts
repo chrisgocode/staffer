@@ -287,3 +287,109 @@ test("the coverage queue says who is still free when many students offer on a fu
 		["2026-05-05", "Avery Morgan", "Sam Park"],
 	]);
 });
+
+async function approveCover({ admin, from, to, shiftId, date }: { admin: Person; from: Person; to: Person; shiftId: Id<"staffShifts">; date: string }) {
+	const requestId = await from.as.mutation(api.coverage.requestCoverage, { shiftId, date });
+	await to.as.mutation(api.coverage.offerCoverage, { requestId });
+	await admin.as.mutation(api.coverage.approveCoverage, { requestId, volunteerId: to.userId });
+}
+
+test("a shift taken for a coworker only counts while its coverage stands and it is still on the published schedule", async () => {
+	const { t, admin, jordan, sam, shiftId } = await setup();
+	await approveCover({ admin, from: jordan, to: sam, shiftId, date: TUESDAY });
+	await t.run(async (ctx) => {
+		const { _id, _creationTime, ...approved } = (await ctx.db.query("coverageRequests").first())!;
+		await ctx.db.insert("coverageRequests", { ...approved, date: "2026-03-10", status: "CANCELLED" });
+	});
+	const covered = await createEvent(t, admin.userId, { date: TUESDAY, startTime: "15:00", endTime: "16:00" });
+	const cancelled = await createEvent(t, admin.userId, { date: "2026-03-10", startTime: "15:00", endTime: "16:00" });
+	const samsOverlaps = async (eventId: Id<"events">) => (await sam.as.query(api.upcomingWork.getMyEventFit, { eventId }))?.overlaps;
+
+	expect(await samsOverlaps(covered)).toEqual([{ source: "work", startTime: "15:00", endTime: "16:00" }]);
+	expect(await samsOverlaps(cancelled)).toEqual([]);
+	await publishSchedule(admin, { shifts: [{ userId: jordan.userId, dayOfWeek: 2, startTime: "14:00", endTime: "17:00" }] });
+	expect(await samsOverlaps(covered)).toEqual([]);
+});
+
+test("closures drop own and taken shifts, and a Monday schedule on a Tuesday brings in the Monday ones", async () => {
+	const { t, admin, jordan, sam } = await setup();
+	await publishSchedule(admin, { shifts: [
+		{ userId: jordan.userId, dayOfWeek: 0, startTime: "14:00", endTime: "17:00" },
+		{ userId: jordan.userId, dayOfWeek: 1, startTime: "09:00", endTime: "10:00" },
+		{ userId: sam.userId, dayOfWeek: 0, startTime: "10:00", endTime: "11:00" },
+		{ userId: sam.userId, dayOfWeek: 1, startTime: "12:00", endTime: "13:00" },
+	] });
+	const jordans = (await jordan.as.query(api.upcomingWork.getMyUpcomingWork, { days: 7 })).items;
+	const [monday, tuesday] = jordans.map((item) => item.shiftId!);
+	await approveCover({ admin, from: jordan, to: sam, shiftId: monday, date: "2026-03-09" });
+	await approveCover({ admin, from: jordan, to: sam, shiftId: tuesday, date: "2026-03-10" });
+	await t.run(async (ctx) => {
+		await ctx.db.insert("holidays", { date: "2026-03-09", name: "Closed", isMonday: true, scrapedAt: 0 });
+		await ctx.db.insert("holidays", { date: "2026-03-10", name: "Monday schedule", isMonday: false, isSubstitution: true, scrapedAt: 0 });
+	});
+	await approveCover({ admin, from: jordan, to: sam, shiftId: monday, date: "2026-03-10" });
+	const closed = await createEvent(t, admin.userId, { date: "2026-03-09", startTime: "08:00", endTime: "18:00" });
+	const substituted = await createEvent(t, admin.userId, { date: "2026-03-10", startTime: "08:00", endTime: "18:00" });
+
+	expect((await sam.as.query(api.upcomingWork.getMyEventFit, { eventId: closed }))?.overlaps).toEqual([]);
+	expect((await sam.as.query(api.upcomingWork.getMyEventFit, { eventId: substituted }))?.overlaps).toEqual([
+		{ source: "work", startTime: "10:00", endTime: "11:00" },
+		{ source: "work", startTime: "14:00", endTime: "17:00" },
+	]);
+	expect((await jordan.as.query(api.upcomingWork.getMyEventFit, { eventId: substituted }))?.overlaps).toEqual([]);
+});
+
+test("pending signups and signups for deleted events leave a volunteer free, a confirmed one does not", async () => {
+	const { t, admin, jordan, sam, shiftId } = await setup();
+	const requestId = await jordan.as.mutation(api.coverage.requestCoverage, { shiftId, date: TUESDAY });
+	const during = { date: TUESDAY, startTime: "15:00", endTime: "16:00" };
+	const pending = await createEvent(t, admin.userId, during);
+	const deleted = await createEvent(t, admin.userId, during);
+	const confirmed = await createEvent(t, admin.userId, during);
+	await createSignup(t, { eventId: pending, student: sam, status: "PENDING", timeslots: [] });
+	await createSignup(t, { eventId: deleted, student: sam, status: "SCHEDULED", timeslots: [] });
+	await t.run((ctx) => ctx.db.delete("events", deleted));
+	await sam.as.mutation(api.coverage.offerCoverage, { requestId });
+	const samsOffer = async () => (await admin.as.query(api.coverage.listForAdmin, {}))[0].offers;
+
+	expect(await samsOffer()).toEqual([{ volunteerId: sam.userId, name: "Sam Park", free: true }]);
+	await createSignup(t, { eventId: confirmed, student: sam, status: "SCHEDULED", timeslots: [] });
+	expect(await samsOffer()).toEqual([{ volunteerId: sam.userId, name: "Sam Park", free: false }]);
+});
+
+test("the fit filter uses each semester's own schedule when open events span two semesters", async () => {
+	setNewYorkTime("2026-04-20 12:00 New York");
+	const { t, admin, jordan, sam } = await setup();
+	await createSemester(t, { semester: "Summer 2026", startDate: "2026-05-19", endDate: "2026-08-10" });
+	const afternoon = { startTime: "14:00", endTime: "17:00" };
+
+	const spring = await publishSchedule(admin, { shifts: [
+		{ userId: sam.userId, dayOfWeek: 1, ...afternoon },
+		{ userId: sam.userId, dayOfWeek: 2, ...afternoon },
+	] });
+
+	const summer = await publishSchedule(admin, { semester: "Summer 2026", shifts: [{ userId: jordan.userId, dayOfWeek: 1, ...afternoon }] });
+	await t.run(async (ctx) => {
+		const shifts = await ctx.db.query("staffShifts").collect();
+		const covered = { ...afternoon, status: "COVERED" as const, createdAt: 0 };
+		await ctx.db.insert("coverageRequests", {
+			...covered, scheduleId: summer, shiftId: shifts.find((shift) => shift.scheduleId === summer)!._id,
+			date: "2026-05-26", requesterId: jordan.userId, coveredBy: sam.userId,
+		});
+		await ctx.db.insert("coverageRequests", {
+			...covered, scheduleId: spring, shiftId: shifts.find((shift) => shift.scheduleId === spring && shift.dayOfWeek === 2)!._id,
+			date: "2026-06-03", requesterId: sam.userId, coveredBy: jordan.userId,
+		});
+	});
+
+	const [springTuesday, summerCovered, summerTuesday, summerWednesday] = await Promise.all(
+		["2026-04-28", "2026-05-26", "2026-06-02", "2026-06-03"].map((date) => createEvent(t, admin.userId, { date, startTime: "15:00", endTime: "16:00" })),
+	);
+
+	expect(await sam.as.query(api.upcomingWork.listMyFits, {})).toEqual({
+		ids: [summerTuesday, summerWednesday], unknown: false, blocked: { class: 0, preference: 0, work: 2 },
+	});
+	expect(await jordan.as.query(api.upcomingWork.listMyFits, {})).toEqual({
+		ids: [springTuesday, summerCovered, summerWednesday], unknown: false, blocked: { class: 0, preference: 0, work: 1 },
+	});
+});
