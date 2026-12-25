@@ -64,7 +64,11 @@ class ReportingConvexClient extends ConvexReactClient {
 		return {
 			...watch,
 			onUpdate: (callback) =>
-				this.keeper.subscribe(key, { subscribe: watch.onUpdate, hasFailed }, callback),
+				this.keeper.subscribe(
+					key,
+					{ subscribe: (listener) => watch.onUpdate(listener), hasFailed },
+					callback,
+				),
 		};
 	}
 

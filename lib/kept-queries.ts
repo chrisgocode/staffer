@@ -1,5 +1,5 @@
 export const KEEP_QUERY_MS = 300_000;
-export const KEPT_QUERY_LIMIT = 20;
+export const KEPT_QUERY_LIMIT = 16;
 
 type QueryKeeperOptions = {
 	keepMs: number;
@@ -29,6 +29,7 @@ export function createQueryKeeper({ keepMs, limit, startTimer }: QueryKeeperOpti
 		const unsubscribe = query.subscribe(() => {
 			if (query.hasFailed()) drop(key);
 		});
+
 		const cancelTimer = startTimer(() => drop(key), keepMs);
 
 		kept.set(key, () => {

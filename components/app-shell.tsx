@@ -64,7 +64,7 @@ function TabLink({
 	return (
 		<Link
 			href={{ pathname: tab.href }}
-			prefetch={true}
+			prefetch
 			aria-current={current ? "page" : undefined}
 			aria-describedby={badge ? badgeLabelId : undefined}
 			title={collapsed ? tab.label : undefined}

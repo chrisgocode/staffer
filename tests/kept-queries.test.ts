@@ -43,7 +43,7 @@ function harness(limit = 3) {
 		);
 
 	const live = () =>
-		[...listeners].filter(([, open]) => open.size > 0).map(([query]) => query);
+		[...listeners].flatMap(([query, open]) => (open.size > 0 ? [query] : []));
 
 	const update = (query: string) => {
 		for (const listener of listeners.get(query) ?? []) listener();
@@ -57,7 +57,7 @@ function harness(limit = 3) {
 	const wait = (ms: number) => {
 		now += ms;
 
-		for (const timer of [...timers]) {
+		for (const timer of timers) {
 			if (timer.at > now) continue;
 
 			timers.delete(timer);
