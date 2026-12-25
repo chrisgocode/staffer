@@ -1,17 +1,15 @@
 import { type FunctionReturnType } from "convex/server";
 import { type internal } from "./_generated/api";
 
-type FeedItem = FunctionReturnType<
-	typeof internal.calendar.getScheduledEventsForToken
->[number];
+type Feed = FunctionReturnType<typeof internal.calendar.getFeed>;
+
+type FeedItem = Feed["items"][number];
 
 type EventSignup = Extract<FeedItem, { type: "event" }>;
 
 type WeeklyShift = Extract<FeedItem, { type: "shift" }>;
 
-type Holiday = FunctionReturnType<
-	typeof internal.calendar.getHolidaysInRange
->[number];
+type Holiday = Feed["holidays"][number];
 
 const NEW_YORK = "America/New_York";
 
