@@ -32,7 +32,8 @@ test("an admin changes a student's event access and role, then undoes a revoke",
 
 	await administrator.getByRole("button", { name: "Revoke" }).click();
 	await page.getByRole("button", { name: "Revoke access" }).click();
-	await expect(administrator).toBeHidden();
+	await expect(page.getByText("Access revoked")).toBeVisible();
+	await expect(page.getByText(`No people match “${student.email}”.`)).toBeVisible();
 
 	await page.getByRole("button", { name: "Undo" }).click();
 	await expect(administrator).toBeVisible();
