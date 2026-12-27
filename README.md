@@ -1,91 +1,115 @@
-# Welcome to your Convex + Next.js + Convex Auth app
+# NC Staffer
 
-This is a [Convex](https://convex.dev/) project created with [`npm create convex`](https://www.npmjs.com/package/create-convex).
+Event signups and shift scheduling for student staff at Boston University's Newbury Center. It runs at [nc-staffer.com](https://nc-staffer.com) and installs to a phone's Home Screen.
 
-After the initial setup (<2 minutes) you'll have a working full-stack app using:
+| Role | What they can do |
+| --- | --- |
+| **Student** | Sign up for events, see their weekly shifts, ask for coverage or offer to cover someone else's shift, upload a class schedule and shift preferences, and subscribe to a calendar feed of their work |
+| **Event manager** | Everything a student can, plus create and edit events and approve signups |
+| **Administrator** | Manage events and signups, draft and publish each semester's staff schedule, approve coverage, and control who has access |
 
-- Convex as your backend (database, server logic)
-- [React](https://react.dev/) as your frontend (web page interactivity)
-- [Next.js](https://nextjs.org/) for optimized web hosting and page routing
-- [Tailwind](https://tailwindcss.com/) for building great looking accessible UI
-- [Convex Auth](https://labs.convex.dev/auth) for authentication
+Everyone has an inbox for changes that affect them, with optional push notifications. The words used here and in the code are defined in the [glossary](GLOSSARY.md).
+
+## Stack
+
+- [Next.js](https://nextjs.org/) and [React](https://react.dev/), styled with [Tailwind CSS](https://tailwindcss.com/)
+- [Convex](https://docs.convex.dev/) for the database and server functions, with [Convex Auth](https://labs.convex.dev/auth) for Google sign-in
+- [Cloudflare Workers](https://developers.cloudflare.com/workers/) for hosting, through [OpenNext](https://opennext.js.org/cloudflare)
+- [PostHog](https://posthog.com/) for error tracking and feature usage, in production only
 
 ## Get started
 
-If you just cloned this codebase and didn't use `npm create convex`, run:
+You need [Bun](https://bun.sh/) and Node.js 24.
 
-```
-npm install
-npm run dev
-```
-
-To run the frontend as the Cloudflare Worker it deploys as (built with [OpenNext](https://opennext.js.org/cloudflare) and served by `wrangler dev`), run `bun run preview` with `NEXT_PUBLIC_CONVEX_URL` set, e.g. in `.env.local`. `npm run dev` stays the everyday dev server.
-
-Production runs on Cloudflare Workers at [nc-staffer.com](https://nc-staffer.com), with Convex as the backend. Releases, PR previews and the setup they need are in [docs/releases.md](docs/releases.md).
-
-If you're reading this README on GitHub and want to use this template, run:
-
-```
-npm create convex@latest -- -t nextjs-convexauth
+```sh
+bun install
+bun run dev
 ```
 
-## Learn more
+The first run asks you to set up a Convex development deployment, writes its URL to `.env.local`, and walks you through creating Convex Auth's keys. It then starts the app at [localhost:3000](http://localhost:3000) alongside `convex dev`, which pushes changes in `convex/` as you save.
 
-To learn more about developing your project with Convex, check out:
+### Sign in locally
 
-- The [Tour of Convex](https://docs.convex.dev/get-started) for a thorough introduction to Convex principles.
-- The rest of [Convex docs](https://docs.convex.dev/) to learn about all Convex features.
-- [Stack](https://stack.convex.dev/) for in-depth articles on advanced topics.
-- [Convex Auth docs](https://labs.convex.dev/auth) for documentation on the Convex Auth library.
+A new deployment has no accounts. The quickest way in is the demo accounts, which need no Google setup:
 
-## Configuring other authentication methods
-
-To configure different authentication methods, see [Configuration](https://labs.convex.dev/auth/config) in the Convex Auth docs.
-
-## Join the community
-
-Join thousands of developers building full-stack apps with Convex:
-
-- Join the [Convex Discord community](https://convex.dev/community) to get help in real-time.
-- Follow [Convex on GitHub](https://github.com/get-convex/), star and contribute to the open-source implementation of Convex.
-
-# Browser tests
-
-Playwright specs live in `e2e/` and drive the app against a throwaway local Convex backend, signing in through the real "Sign in with Google" button against a mock Google issuer (see [ADR 0004](docs/adr/0004-browser-tests-sign-in-against-a-mock-google-issuer.md)). `bun run test` never runs them.
-
-One-time setup:
-
-```
-bunx playwright install --only-shell chromium
+```sh
+bunx convex env set PREVIEW_DEMO_ACCOUNTS true
+bunx convex run previewSeed:seedDemoAccounts
 ```
 
-Run the browser tests with one command:
+The landing page then offers one-click sign-in as a demo admin, student or event manager, with a few sample events and a published schedule. Anyone who can reach the deployment can use these accounts, so **never set this variable on production**.
 
-```
-bun run test:e2e:local
-```
+To use Google sign-in instead, create a Google OAuth client whose redirect URI is `https://<deployment>.convex.site/api/auth/callback/google`, set `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET` with `bunx convex env set`, and [add the first administrator](#access-control).
 
-It waits for any browser test run already going on this machine, from any checkout, to finish, so two runs never compete for memory. It then starts an anonymous local Convex backend (log in `/tmp/staffer-e2e-convex.log`), configures it with `scripts/setup-e2e-convex-env.ts` (which sets `E2E_TEST`, `E2E_GOOGLE_ISSUER`, `SITE_URL` and a fresh Convex Auth key pair, and refuses any deployment that is not `local:` or `anonymous:`), and runs Playwright, which builds the app and serves it on port 3100 (`next build`, then `next start`) and the mock issuer on port 8765 (`bun e2e/mock-google-issuer.ts`). When it exits, even when interrupted, it stops the backend and everything it started. It refuses to start if something is already serving port 3100 or 8765, because Playwright would reuse that server and test another checkout's code. Arguments pass through to Playwright: `bun run test:e2e:local e2e/signed-in.spec.ts`. Locally Playwright uses 2 workers.
+Push notifications and the holiday upload need their own Convex variables, listed in [docs/releases.md](docs/releases.md#setup). The rest of the app works without them.
 
-`bun run test:e2e` is the bare Playwright command, for when you run the backend yourself (CI does). It reuses an app already serving port 3100, so to keep hot reload while you write a spec, start the app with `bun run dev:e2e` first.
+## Commands
 
-Every spec runs in the `phone` project (375px wide, touch); specs named `*.desktop.spec.ts` also run in the `desktop` project (the student signup and admin approval flows do). `expectMobileBasics(page)` in `e2e/fixtures.ts` checks for no horizontal scroll, no serious or critical axe violations and no interactive element under 44x44. Known violations go in its `KNOWN_VIOLATIONS` list, one entry per rule and element, each with a reason.
+| Command | What it does |
+| --- | --- |
+| `bun run dev` | Run the app and Convex with hot reload |
+| `bun run lint --fix` | Lint, and fix what can be fixed automatically |
+| `bun run test` | Run the unit and Convex function tests |
+| `bun run test:coverage` | Run the same tests with a coverage report |
+| `bun run test:e2e:local` | Run the [browser tests](#browser-tests) |
+| `bun run codegen` | Regenerate `convex/_generated` after adding, renaming or removing a file in `convex/` |
+| `bun run preview` | Build and serve the app as the Cloudflare Worker it deploys as. Needs `NEXT_PUBLIC_CONVEX_URL`, for example in `.env.local` |
 
-A spec that needs a signed-in person takes the `signIn` fixture: `const { page } = await signIn("student")` (or `"eventManager"`, `"admin"`). It seeds an access grant for a fresh `e2e-*@example.com` account through the local Convex HTTP API, signs in through the button and the mock issuer's account picker in its own browser context, and purges the account and everything it owns after the test. A spec arranges its own data with `seedEvent`, `seedSemester` and `seedStaffSchedule` from `e2e/convex.ts`, and the purge removes it with the account. The helpers are internal Convex functions in `convex/e2e.ts` that refuse unless `E2E_TEST=1`. Elements a role or label can't find use the typed ids in `lib/test-ids.ts`. Never set `E2E_TEST` or `E2E_GOOGLE_ISSUER` on a preview or production deployment.
+## Project layout
 
-The CI `e2e` job needs no secrets. It does the same against an anonymous backend, serves the OpenNext build under Wrangler's local runtime, and uploads the Playwright report, traces and Convex log when it fails.
+| Path | What's there |
+| --- | --- |
+| `app/` | Next.js routes: `/student`, `/admin` and the sign-in page |
+| `components/`, `hooks/` | UI and React hooks |
+| `lib/` | Screen logic and shared rules, in plain TypeScript |
+| `convex/` | Database schema, server functions, HTTP routes and the calendar feed |
+| `proxy.ts` | Redirects people away from pages their role can't open |
+| `tests/`, `e2e/` | Unit and Convex function tests, and Playwright browser tests |
+| `holiday-scraper/` | A separate Worker that uploads BU's semesters and holidays every week ([README](holiday-scraper/README.md)) |
+| `lint/` | Custom lint rules |
+| `evals/` | Tests of how well coding agents follow this repo's rules ([README](evals/README.md)) |
+| `docs/` | Guides and [decision records](docs/adr/) |
 
-# Access control
+## Access control
 
-Access is stored in Convex as access grants. There is no email whitelist in environment variables.
+Access is stored in Convex as access grants, matched to a person by their Google account's email. There is no email whitelist in environment variables.
 
-## How it works
-
-- Only @bu.edu emails can sign in.
-- An admin approves an email on the People tab. The grant is "awaiting sign-in" until the person first signs in, which links it to their account.
+- The app asks people to use their @bu.edu account, but the grant is what lets them in. Anyone without one, or whose grant is revoked, is sent to `/unauthorized`.
+- An administrator approves an email on the People tab. The grant is "awaiting sign-in" until the person first signs in, which links it to their account.
 - A grant is a student, an administrator, or revoked. Only an active student can also be an event manager.
-- A student's calendar feed token is created when their grant becomes active and they have signed in, and removed when they are revoked or become an administrator. Regenerating it from Student Settings replaces it.
-- People without a grant, and revoked people, are redirected to /unauthorized.
-- Calendar feed format rules: [docs/calendar-feed.md](docs/calendar-feed.md).
-- Previews get one-click demo accounts (admin, student, event manager) instead of seeded Google accounts: see [Demo accounts on previews](docs/releases.md#demo-accounts-on-previews).
-- To bootstrap production, or a deployment without demo accounts, insert the first administrator's grant from the Convex dashboard (`accessGrants`: `email`, `status: "ACTIVE"`, `role: "ADMIN"`). They are linked when they sign in.
+- A student's calendar feed token is created when their grant is active and they have signed in, and removed when they are revoked or become an administrator. They can replace it from the Me tab.
+
+To add the first administrator to production, or to any deployment without demo accounts, insert a row in `accessGrants` from the Convex dashboard with `email` (lowercase), `status: "ACTIVE"` and `role: "ADMIN"`. It is linked when they sign in.
+
+## Browser tests
+
+Playwright specs in `e2e/` run against a throwaway local Convex backend and sign in through the real Google button, using a mock Google issuer ([ADR 0004](docs/adr/0004-browser-tests-sign-in-against-a-mock-google-issuer.md)). They need no accounts or secrets.
+
+```sh
+bunx playwright install --only-shell chromium   # once
+bun run test:e2e:local
+bun run test:e2e:local e2e/signed-in.spec.ts    # arguments pass through to Playwright
+```
+
+The command starts the backend, builds and serves the app, runs the tests, then stops everything it started, even when interrupted.
+
+- **It waits its turn.** Only one run happens at a time on a machine, across all checkouts, because each takes about 2.5 GB of memory.
+- **It needs ports 3100 and 8765 free.** It refuses to start otherwise, because Playwright would test whatever is already running there.
+- **The Convex log** is `/tmp/staffer-e2e-convex.log`.
+
+`bun run test:e2e` is Playwright alone, for when you run the backend yourself, as CI does. Outside CI it reuses an app already on port 3100, so start `bun run dev:e2e` first to keep hot reload while writing a spec.
+
+Never set `E2E_TEST` or `E2E_GOOGLE_ISSUER` on a preview or production deployment. How to write specs, and what belongs in one, is in the [testing guide](docs/agents/testing.md).
+
+## Contributing
+
+PR titles are Conventional Commits with a scope, such as `fix(signup): keep the note after an error`, because release-please builds the changelog from them. Changes to the UI need before and after screenshots in the PR. [AGENTS.md](AGENTS.md) has the full conventions, for people as well as coding agents.
+
+Merging to `main` doesn't deploy the app: merging the open release PR does, after approval. Add the `preview` label to a PR to deploy it to its own URL and backend.
+
+## More documentation
+
+- [Releases, rollbacks, previews and their setup](docs/releases.md)
+- [Testing guide](docs/agents/testing.md)
+- [Calendar feed format](docs/calendar-feed.md)
+- [Changelog](CHANGELOG.md)
