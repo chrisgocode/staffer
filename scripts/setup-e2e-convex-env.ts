@@ -65,7 +65,7 @@ async function setEnvironment(attempt: number): Promise<number> {
 		output.includes(OPTIMISTIC_CONCURRENCY_FAILURE) &&
 		attempt < ATTEMPTS;
 
-	if (!retryable) return result.exitCode;
+	if (!retryable) return result.exitCode ?? 1;
 
 	await Bun.sleep(500 * attempt);
 
