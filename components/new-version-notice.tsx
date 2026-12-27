@@ -9,6 +9,8 @@ const RETURN_EVENTS = ["focus", "online", "pageshow"] as const;
 
 export function NewVersionNotice({ currentVersion }: { currentVersion: string }) {
 	useEffect(() => {
+		let shown: ReturnType<typeof toast> | undefined;
+
 		const watch = createVersionWatch({
 			currentVersion,
 			isVisible: () => document.visibilityState === "visible",
@@ -18,15 +20,17 @@ export function NewVersionNotice({ currentVersion }: { currentVersion: string })
 
 				return () => window.clearTimeout(timer);
 			},
-			onNewVersion: () =>
-				toast("NC Staffer has been updated", {
-					id: "new-version",
+			onNewVersion: () => {
+				if (shown !== undefined) toast.dismiss(shown);
+
+				shown = toast("NC Staffer has been updated", {
 					description: "Refresh to get the latest version.",
 					icon: <RefreshCwIcon aria-hidden className="size-4" />,
 					duration: Number.POSITIVE_INFINITY,
 					action: { label: "Refresh", onClick: () => window.location.reload() },
 					cancel: { label: "Later", onClick: () => {} },
-				}),
+				});
+			},
 		});
 
 		const interval = window.setInterval(watch.check, VERSION_POLL_MS);
