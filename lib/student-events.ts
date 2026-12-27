@@ -1,9 +1,27 @@
 import { parseLocalDate } from "./date-utils";
-import { eventWeekDates, formatCalendarDate, moveEventDay } from "./event-calendar";
+import { eventWeekDates, formatCalendarDate, mondayOffset, moveEventDay } from "./event-calendar";
 
 export const LAST_EVENT_DATE = "9999-12-31";
 
-type EventsWindow = { recentFrom: string; loadedFrom: string };
+export function recentEventsFrom(today: string) {
+	return firstCalendarDay(parseLocalDate(today));
+}
+
+export function pastEventsShown(recentFrom: string, date: Date) {
+	const startDate = firstCalendarDay(date);
+
+	if (startDate >= recentFrom) return null;
+
+	const lastDay = new Date(date.getFullYear(), date.getMonth() + 1, 0);
+	const sunday = formatCalendarDate(moveEventDay(lastDay, 6 - mondayOffset(lastDay)));
+	const beforeRecent = formatCalendarDate(moveEventDay(parseLocalDate(recentFrom), -1));
+
+	return { startDate, endDate: sunday < beforeRecent ? sunday : beforeRecent };
+}
+
+export function pastEventsToPrepare(recentFrom: string, date: Date) {
+	return pastEventsShown(recentFrom, new Date(date.getFullYear(), date.getMonth() - 1, 1));
+}
 
 function firstCalendarDay(date: Date) {
 	const [monday] = eventWeekDates(new Date(date.getFullYear(), date.getMonth(), 1));
@@ -11,28 +29,7 @@ function firstCalendarDay(date: Date) {
 	return formatCalendarDate(monday);
 }
 
-export function eventsWindowAt(today: string): EventsWindow {
-	const recentFrom = firstCalendarDay(parseLocalDate(today));
-
-	return { recentFrom, loadedFrom: recentFrom };
-}
-
-export function lookBackTo(window: EventsWindow, date: Date): EventsWindow {
-	const firstDay = firstCalendarDay(date);
-
-	return firstDay < window.loadedFrom ? { ...window, loadedFrom: firstDay } : window;
-}
-
-export function pastRange({ recentFrom, loadedFrom }: EventsWindow) {
-	if (loadedFrom === recentFrom) return null;
-
-	return {
-		startDate: loadedFrom,
-		endDate: formatCalendarDate(moveEventDay(parseLocalDate(recentFrom), -1)),
-	};
-}
-
-export function eventsInWindow<T extends { startTime: string; endTime: string }>(recent: T[], past: T[]) {
+export function calendarEvents<T extends { startTime: string; endTime: string }>(recent: T[], past: T[]) {
 	return [...past, ...recent].toSorted(
 		(a, b) => a.startTime.localeCompare(b.startTime) || a.endTime.localeCompare(b.endTime),
 	);

@@ -17,14 +17,15 @@ import { EventDetailDialog } from "@/components/student/event/event-detail-dialo
 import { UpcomingEventsList } from "@/components/student/event/upcoming-events-list";
 import { FitFilterEmpty } from "@/components/student/event/fit-filter-empty";
 import { fitFilterView } from "@/lib/fit-filter";
+import { parseLocalDate } from "@/lib/date-utils";
 import { dateInNewYork } from "@/lib/read-only-schedule";
 import {
-	eventsInWindow,
-	eventsWindowAt,
+	calendarEvents,
 	LAST_EVENT_DATE,
-	lookBackTo,
 	openedEvent,
-	pastRange,
+	pastEventsShown,
+	pastEventsToPrepare,
+	recentEventsFrom,
 } from "@/lib/student-events";
 import { api } from "@/convex/_generated/api";
 import { useCalendarPreferences } from "@/hooks/use-calendar-preferences";
@@ -72,24 +73,23 @@ function useFitFilter(events: Event[]) {
 }
 
 function useStudentEvents() {
-	const [eventsWindow, setEventsWindow] = useState(() => eventsWindowAt(dateInNewYork()));
-	const lookBack = (date: Date) => setEventsWindow((current) => lookBackTo(current, date));
+	const [recentFrom] = useState(() => recentEventsFrom(dateInNewYork()));
+	const [shownDate, setShownDate] = useState(() => parseLocalDate(dateInNewYork()));
+	const recentEvents = useQuery(api.events.getEventsByDateRange, { startDate: recentFrom, endDate: LAST_EVENT_DATE });
+	const pastShown = pastEventsShown(recentFrom, shownDate);
+	const pastEvents = useQuery(api.events.getEventsByDateRange, pastShown ?? "skip");
+	const loading = recentEvents === undefined;
+	const loadingPast = pastShown !== null && pastEvents === undefined;
+	const pastToPrepare = loading || loadingPast ? null : pastEventsToPrepare(recentFrom, shownDate);
 
-	const recentEvents = useQuery(api.events.getEventsByDateRange, {
-		startDate: eventsWindow.recentFrom,
-		endDate: LAST_EVENT_DATE,
-	});
-
-	const past = pastRange(eventsWindow);
-	const pastEvents = useQuery(api.events.getEventsByDateRange, past ?? "skip");
-	const loadingPast = past !== null && pastEvents === undefined;
+	useQuery(api.events.getEventsByDateRange, pastToPrepare ?? "skip");
 
 	const events = useMemo(
-		() => eventsInWindow(recentEvents ?? [], pastEvents ?? []),
+		() => calendarEvents(recentEvents ?? [], pastEvents ?? []),
 		[recentEvents, pastEvents],
 	);
 
-	return { loading: recentEvents === undefined, events, loadingPast, lookBack };
+	return { loading, events, loadingPast, showDate: setShownDate };
 }
 
 function useOpenedEvent(eventId: string | null, events: Event[]) {
@@ -105,7 +105,7 @@ export default function StudentEventsPage() {
 	const phone = usePhone();
 	const user = useQuery(api.users.getCurrentUser);
 
-	const { loading: loadingEvents, events, loadingPast, lookBack } = useStudentEvents();
+	const { loading: loadingEvents, events, loadingPast, showDate } = useStudentEvents();
 
 	const { visible, control, empty } = useFitFilter(events);
 
@@ -139,7 +139,7 @@ export default function StudentEventsPage() {
 				<PhoneAgenda events={visible} signups={userSignups} onOpen={handleEventClick}
 					calendar={<EventCalendar events={visible} onEventClick={handleEventClick}
 						view={calendarView} onViewChange={handleViewChange}
-						loadingPast={loadingPast} onDateChange={lookBack} />}
+						loadingPast={loadingPast} onDateChange={showDate} />}
 				/>
 			) : (
 				<div className={isCalendarEnlarged ? "space-y-6" : "grid grid-cols-1 lg:grid-cols-3 gap-6"}>
@@ -152,7 +152,7 @@ export default function StudentEventsPage() {
 							view={calendarView}
 							onViewChange={handleViewChange}
 							loadingPast={loadingPast}
-							onDateChange={lookBack}
+							onDateChange={showDate}
 						/>
 					</div>
 					<div>
