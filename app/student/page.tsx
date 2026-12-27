@@ -1,3 +1,4 @@
+import { SectionBoundary } from "@/components/error-boundaries";
 import { HomeGreeting } from "@/components/student/home-greeting";
 import { NextUp } from "@/components/student/next-up";
 import Link from "next/link";
@@ -8,11 +9,15 @@ export default function StudentHomePage() {
 	return (
 		<div className="space-y-4">
 			<HomeGreeting />
-			<NextUp />
+			<SectionBoundary content="your next shift">
+				<NextUp />
+			</SectionBoundary>
 			<Button asChild>
 				<Link href="/student/events">Browse events</Link>
 			</Button>
-			<HomeSignups />
+			<SectionBoundary content="upcoming events">
+				<HomeSignups />
+			</SectionBoundary>
 		</div>
 	);
 }

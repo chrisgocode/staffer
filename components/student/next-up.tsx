@@ -1,5 +1,6 @@
 "use client";
 
+import { OptionalBoundary } from "@/components/error-boundaries";
 import { FirstRunChecklist } from "@/components/student/first-run-checklist";
 import { cn } from "@/lib/utils";
 import { NextUpSkeleton } from "@/components/loading-states";
@@ -133,7 +134,9 @@ export function NextUp() {
 						)}
 					</div>
 					<div className="flex flex-wrap gap-2 lg:flex-col">
-						<CalendarFeed />
+						<OptionalBoundary>
+							<CalendarFeed />
+						</OptionalBoundary>
 						<Button asChild variant="secondary" className="grow bg-accent-soft text-primary">
 							{next.eventId ? (
 								<Link
@@ -148,7 +151,9 @@ export function NextUp() {
 					</div>
 				</section>
 			)}
-			<FirstRunChecklist compact={!result || Boolean(next)} />
+			<OptionalBoundary>
+				<FirstRunChecklist compact={!result || Boolean(next)} />
+			</OptionalBoundary>
 			{result && !next && (
 				<section className="rounded-xl border bg-surface p-6">
 					<CalendarDays className="mb-3 text-primary" aria-hidden />

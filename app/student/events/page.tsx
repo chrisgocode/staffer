@@ -4,6 +4,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { PhoneAgenda } from "@/components/student/event/phone-agenda";
 import { usePhone } from "@/hooks/use-phone";
 
+import { OptionalBoundary } from "@/components/error-boundaries";
 import { EventsSkeleton } from "@/components/event-loading";
 import { useQuery } from "convex/react";
 import { useSheetUrl } from "@/hooks/use-sheet-url";
@@ -72,6 +73,12 @@ function useFitFilter(events: Event[]) {
 	};
 }
 
+function PreparePastEvents({ range }: { range: NonNullable<ReturnType<typeof pastEventsToPrepare>> }) {
+	useQuery(api.events.getEventsByDateRange, range);
+
+	return null;
+}
+
 function useStudentEvents() {
 	const [recentFrom] = useState(() => recentEventsFrom(dateInNewYork()));
 	const [shownDate, setShownDate] = useState(() => parseLocalDate(dateInNewYork()));
@@ -82,14 +89,12 @@ function useStudentEvents() {
 	const loadingPast = pastShown !== null && pastEvents === undefined;
 	const pastToPrepare = loading || loadingPast ? null : pastEventsToPrepare(recentFrom, shownDate);
 
-	useQuery(api.events.getEventsByDateRange, pastToPrepare ?? "skip");
-
 	const events = useMemo(
 		() => calendarEvents(recentEvents ?? [], pastEvents ?? []),
 		[recentEvents, pastEvents],
 	);
 
-	return { loading, events, loadingPast, showDate: setShownDate };
+	return { loading, events, loadingPast, pastToPrepare, showDate: setShownDate };
 }
 
 function useOpenedEvent(eventId: string | null, events: Event[]) {
@@ -105,7 +110,7 @@ export default function StudentEventsPage() {
 	const phone = usePhone();
 	const user = useQuery(api.users.getCurrentUser);
 
-	const { loading: loadingEvents, events, loadingPast, showDate } = useStudentEvents();
+	const { loading: loadingEvents, events, loadingPast, pastToPrepare, showDate } = useStudentEvents();
 
 	const { visible, control, empty } = useFitFilter(events);
 
@@ -134,6 +139,11 @@ export default function StudentEventsPage() {
 
 	return (
 		<>
+			{pastToPrepare && (
+				<OptionalBoundary key={pastToPrepare.startDate}>
+					<PreparePastEvents range={pastToPrepare} />
+				</OptionalBoundary>
+			)}
 			{control}
 			{empty ?? (phone ? (
 				<PhoneAgenda events={visible} signups={userSignups} onOpen={handleEventClick}
