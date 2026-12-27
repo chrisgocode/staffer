@@ -7,6 +7,7 @@ import { Calendar, Clock, MapPin, Users } from "lucide-react";
 import { useReducer, useState } from "react";
 import { getConvexErrorMessage } from "@/lib/convex-error";
 import { toast } from "sonner";
+import { OptionalBoundary } from "@/components/error-boundaries";
 import { undoLabel } from "@/components/ui/sonner";
 import { Button } from "@/components/ui/button";
 import { ResponsiveSheet } from "@/components/ui/responsive-sheet";
@@ -313,5 +314,9 @@ function SignupFit({ event, student, past, form, dialog, signup }: {
 	if (!student || past) return null;
 	const draft = dialog.specific ? dialog.timeslots : [];
 
-	return <EventFitNote event={event} slots={form ? draft : signup?.timeslots ?? []} />;
+	return (
+		<OptionalBoundary fallback={<output className="text-sm text-muted-foreground">Schedule checks are unavailable.</output>}>
+			<EventFitNote event={event} slots={form ? draft : signup?.timeslots ?? []} />
+		</OptionalBoundary>
+	);
 }

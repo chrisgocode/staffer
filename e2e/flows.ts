@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { z } from "zod";
 import { formatTime } from "../lib/date-utils";
 import { testIds } from "../lib/test-ids";
 
@@ -121,5 +122,67 @@ export async function holdableLiveUpdates(page: Page) {
 		} finally {
 			hold.resolve();
 		}
+	};
+}
+
+const querySetChange = z.object({
+	type: z.literal("ModifyQuerySet"),
+	modifications: z.array(
+		z.object({ type: z.string(), queryId: z.number(), udfPath: z.string().optional() }),
+	),
+});
+
+const transition = z.looseObject({
+	type: z.literal("Transition"),
+	modifications: z.array(z.looseObject({ type: z.string(), queryId: z.number() })),
+});
+
+export async function breakableQueries(page: Page) {
+	const broken = new Set<string>();
+
+	await page.routeWebSocket("**/sync", (socket) => {
+		const server = socket.connectToServer();
+		const names = new Map<number, string>();
+
+		socket.onMessage((message) => {
+			const change = querySetChange.safeParse(JSON.parse(String(message))).data;
+
+			for (const { queryId, udfPath } of change?.modifications ?? []) {
+				if (udfPath) names.set(queryId, udfPath.replace(".js:", ":"));
+			}
+
+			server.send(message);
+		});
+
+		server.onMessage((message) => {
+			const update = transition.safeParse(JSON.parse(String(message))).data;
+
+			if (!update) {
+				socket.send(message);
+
+				return;
+			}
+
+			const modifications = update.modifications.map((modification) =>
+				broken.has(names.get(modification.queryId) ?? "")
+					? {
+							type: "QueryFailed",
+							queryId: modification.queryId,
+							errorMessage: "Function execution timed out (maximum duration: 1s)",
+							logLines: [],
+							journal: null,
+						}
+					: modification,
+			);
+
+			socket.send(JSON.stringify({ ...update, modifications }));
+		});
+	});
+
+	return {
+		fail: (...queries: string[]) => {
+			for (const query of queries) broken.add(query);
+		},
+		recover: () => broken.clear(),
 	};
 }

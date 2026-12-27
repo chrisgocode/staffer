@@ -19,13 +19,14 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { type ReactNode, useId, useState } from "react";
 import { AccountMenu } from "@/components/account-menu";
+import { OptionalBoundary, SectionBoundary } from "@/components/error-boundaries";
 import { Inbox } from "@/components/inbox";
 import { InstallHint } from "@/components/install-hint";
 import { ModeToggle } from "@/components/ui/mode-toggle";
 import { api } from "@/convex/_generated/api";
 import { useOutOfView } from "@/hooks/use-out-of-view";
 import { useSidebarCollapsed } from "@/hooks/use-sidebar-collapsed";
-import { resolveAccess } from "@/lib/access";
+import { type AccessKind, resolveAccess } from "@/lib/access";
 import {
 	currentTab,
 	type NavigationTab,
@@ -94,6 +95,36 @@ function TabLink({
 	);
 }
 
+type TabsProps = { kind: AccessKind; activeKey?: NavigationTab["key"]; collapsed: boolean };
+
+function Tabs({ kind, activeKey, collapsed, pendingCount = 0 }: TabsProps & { pendingCount?: number }) {
+	return navigationTabs(kind).map((tab) => (
+		<TabLink
+			key={tab.key}
+			tab={tab}
+			current={tab.key === activeKey}
+			pendingCount={pendingCount}
+			collapsed={collapsed}
+		/>
+	));
+}
+
+function ManagerTabs(props: TabsProps) {
+	return <Tabs {...props} pendingCount={useQuery(api.signups.getPendingSignupCount, {})} />;
+}
+
+function MainTabs(props: TabsProps) {
+	const tabs = <Tabs {...props} />;
+
+	if (props.kind !== "admin" && props.kind !== "eventManager") return tabs;
+
+	return (
+		<OptionalBoundary fallback={tabs}>
+			<ManagerTabs {...props} />
+		</OptionalBoundary>
+	);
+}
+
 function SidebarBrand({ collapsed }: { collapsed: boolean }) {
 	return (
 		<div
@@ -142,12 +173,6 @@ export function AppShell({ children }: { children: ReactNode }) {
 	const routeTab = currentTab(pathname.startsWith("/student") ? "student" : "admin", pathname);
 	const reserveTitle = kind === "loading" && routeTab !== null;
 
-	const pendingCount =
-		useQuery(
-			api.signups.getPendingSignupCount,
-			kind === "admin" || kind === "eventManager" ? {} : "skip",
-		) ?? 0;
-
 	return (
 		<div
 			data-sidebar={sidebar.collapsed ? "collapsed" : "expanded"}
@@ -162,15 +187,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 				className="fixed inset-x-0 bottom-0 z-40 flex border-t border-border bg-card pb-[env(safe-area-inset-bottom)] motion-safe:transition-[width] md:inset-y-0 md:right-auto md:w-60 md:flex-col md:gap-1 md:overflow-hidden md:border-t-0 md:border-r md:p-3 md:group-data-[sidebar=collapsed]/shell:w-16"
 			>
 				<SidebarBrand collapsed={sidebar.collapsed} />
-				{navigationTabs(kind).map((tab) => (
-					<TabLink
-						key={tab.key}
-						tab={tab}
-						current={tab.key === active?.key}
-						pendingCount={pendingCount}
-						collapsed={sidebar.collapsed}
-					/>
-				))}
+				<MainTabs kind={kind} activeKey={active?.key} collapsed={sidebar.collapsed} />
 				<SidebarToggle collapsed={sidebar.collapsed} onToggle={sidebar.toggle} />
 			</nav>
 			<header className="sticky top-0 z-30 flex shrink-0 h-14 items-center gap-2 border-b border-border bg-background px-4 md:px-8">
@@ -183,7 +200,11 @@ export function AppShell({ children }: { children: ReactNode }) {
 					{active?.label}
 				</span>
 				<div className="ml-auto flex items-center gap-2">
-					{["admin", "eventManager", "student"].includes(kind) && <Inbox settingsHref={kind === "admin" ? "/admin/settings" : "/student/settings"} />}
+					{["admin", "eventManager", "student"].includes(kind) && (
+						<OptionalBoundary>
+							<Inbox settingsHref={kind === "admin" ? "/admin/settings" : "/student/settings"} />
+						</OptionalBoundary>
+					)}
 					<AccountMenu />
 					<ModeToggle />
 				</div>
@@ -198,7 +219,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 						{active.label}
 					</h1>
 				)}
-				{children}
+				<SectionBoundary content="this page">{children}</SectionBoundary>
 			</main>
 			{user && <WhatsNew key={user._id} user={user} />}
 			<InstallHint />

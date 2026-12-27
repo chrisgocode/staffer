@@ -19,6 +19,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { SectionBoundary } from "@/components/error-boundaries";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ResponsiveSheet } from "@/components/ui/responsive-sheet";
@@ -159,12 +160,18 @@ export function Inbox({ settingsHref }: { settingsHref: Route }) {
 		</Button>
 	);
 
+	const list = (
+		<SectionBoundary content="your notifications">
+			<InboxList onOpen={openItem} />
+		</SectionBoundary>
+	);
+
 	if (phone) {
 		return (
 			<>
 				{trigger}
 				<ResponsiveSheet open={open} onOpenChange={setOpen} title="Notifications" footer={<div className="flex items-center justify-between">{markAll ?? <span />}{settingsLink}</div>}>
-					{open && <InboxList onOpen={openItem} />}
+					{open && list}
 					{open && <PushInvite push={push} />}
 				</ResponsiveSheet>
 			</>
@@ -180,7 +187,7 @@ export function Inbox({ settingsHref }: { settingsHref: Route }) {
 					<div className="flex items-center">{markAll}{settingsLink}</div>
 				</div>
 				<div className="max-h-[min(70vh,32rem)] overflow-y-auto p-3">
-					{open && <InboxList onOpen={openItem} />}
+					{open && list}
 					{open && <PushInvite push={push} />}
 				</div>
 			</PopoverContent>

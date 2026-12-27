@@ -20,6 +20,7 @@ import { convexToJson } from "convex/values";
 import { posthog } from "posthog-js";
 import type { ReactNode } from "react";
 import { AnalyticsIdentity } from "@/components/analytics-identity";
+import { OptionalBoundary } from "@/components/error-boundaries";
 import { convexFailureReport } from "@/lib/error-report";
 import { createQueryKeeper, KEEP_QUERY_MS, KEPT_QUERY_LIMIT } from "@/lib/kept-queries";
 
@@ -97,7 +98,9 @@ export default function ConvexClientProvider({
 }) {
 	return (
 		<ConvexAuthNextjsProvider client={convex}>
-			<AnalyticsIdentity />
+			<OptionalBoundary>
+				<AnalyticsIdentity />
+			</OptionalBoundary>
 			{children}
 		</ConvexAuthNextjsProvider>
 	);

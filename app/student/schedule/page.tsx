@@ -2,6 +2,7 @@
 
 import { useSearchParams } from "next/navigation";
 import { z } from "zod";
+import { SectionBoundary } from "@/components/error-boundaries";
 import { CoverageSection } from "@/components/student/coverage-section";
 import { ReadOnlyScheduleCalendar } from "@/components/student/read-only-schedule-calendar";
 
@@ -10,8 +11,12 @@ export default function StudentSchedulePage() {
 
 	return (
 		<>
-			<CoverageSection />
-			<ReadOnlyScheduleCalendar key={date} linkedDate={date} />
+			<SectionBoundary content="shift coverage">
+				<CoverageSection />
+			</SectionBoundary>
+			<SectionBoundary key={date} content="the schedule">
+				<ReadOnlyScheduleCalendar linkedDate={date} />
+			</SectionBoundary>
 		</>
 	);
 }
