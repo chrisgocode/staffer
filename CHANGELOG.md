@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.2.1](https://github.com/chrisgocode/staffer/compare/v1.2.0...v1.2.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* **app:** keep an update notice that appears as the last one closes ([#336](https://github.com/chrisgocode/staffer/issues/336)) ([c137cfa](https://github.com/chrisgocode/staffer/commit/c137cfa6beb08afb4967961ac86fcc047336b2c6))
+* **app:** keep the page when one section fails to load ([#335](https://github.com/chrisgocode/staffer/issues/335)) ([ceae3d2](https://github.com/chrisgocode/staffer/commit/ceae3d285a678b29d8dd9c5fccc8e04851681f55))
+
 ## [1.2.0](https://github.com/chrisgocode/staffer/compare/v1.1.3...v1.2.0) (2026-12-27)
 
 
