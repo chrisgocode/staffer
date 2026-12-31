@@ -25,7 +25,7 @@
   "dependencies": {
     "@auth/core": "0.41.3",
     "@convex-dev/auth": "^0.0.100",
-    "@fullcalendar/core": "6.1.22",
+    "@fullcalendar/core": "7.2.0",
     "@fullcalendar/interaction": "6.1.22",
     "@fullcalendar/react": "6.1.22",
     "@fullcalendar/timegrid": "6.1.22",
