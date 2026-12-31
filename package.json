@@ -27,7 +27,7 @@
     "@convex-dev/auth": "^0.0.100",
     "@fullcalendar/core": "6.1.22",
     "@fullcalendar/interaction": "6.1.22",
-    "@fullcalendar/react": "6.1.22",
+    "@fullcalendar/react": "7.2.0",
     "@fullcalendar/timegrid": "6.1.22",
     "@hookform/resolvers": "^7.0.24",
     "@posthog/convex": "^3.1.0",
